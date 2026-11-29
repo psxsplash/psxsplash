@@ -152,14 +152,11 @@ void psxsplash::Renderer::emitPaletteUploads(OT& ot, Balloc& balloc) {
 // tag. Such primitives are drawn untagged and counted in g_captureTag.skipped.
 void psxsplash::Renderer::appendCaptureTag(psyqo::Fragments::ChainEntry& frag, unsigned fragBytes, const Tri& tri,
                                            int32_t zIndex, unsigned kind, Balloc& balloc) {
-    struct TagWords {
-        uint32_t w[2];
-    };
-    if (balloc.remaining() < sizeof(TagWords) + (m_bumpSize >> 2)) {
+    if (balloc.remaining() < sizeof(CaptureTagWords) + (m_bumpSize >> 2)) {
         m_tagSkipped++;
         return;
     }
-    auto& tag = balloc.allocate<TagWords>();
+    auto& tag = balloc.allocate<CaptureTagWords>();
     if (reinterpret_cast<uint8_t*>(&tag) != reinterpret_cast<uint8_t*>(&frag) + fragBytes) {
         // Not contiguous (cannot happen with the emitters below): leave the
         // primitive untagged; the 8 bytes stay unused.
@@ -289,12 +286,13 @@ void psxsplash::Renderer::reportPeaks() {
     // most once a second and only when a peak grew. A disc prints nothing.
     if (m_frameCount % 60 != 0 || reportsHeld() || !FileLoader::Get().overPCdrv()) return;
     // And how many triangles it lost or bent over that second, when any.
-    // The clip, split, threshold and refused fields go last, so parsers of the fields before them keep working.
-    if (m_lost.ot || m_lost.skinNear || m_lost.leaf || m_lost.clamp || m_lost.clip || m_lost.split || m_lost.refused)
+    // The clip, split, threshold, refused and full fields go last, so parsers of the fields before them keep working.
+    if (m_lost.ot || m_lost.skinNear || m_lost.leaf || m_lost.clamp || m_lost.clip || m_lost.split || m_lost.refused ||
+        m_lost.full)
         ramsyscall_printf(
-            "psxsplash: render lost ot %u skinnear %u leaf %u clamp %u of %u tris clip %u split %u eq %u %u refused %u\n",
+            "psxsplash: render lost ot %u skinnear %u leaf %u clamp %u of %u tris clip %u split %u eq %u %u refused %u full %u\n",
             m_lost.ot, m_lost.skinNear, m_lost.leaf, m_lost.clamp, m_lost.tris, m_lost.clip, m_lost.split, m_lost.eqLo,
-            m_lost.eqHi, m_lost.refused);
+            m_lost.eqHi, m_lost.refused, m_lost.full);
     m_lost = LostCounts();
     if (m_peakZ == m_reportedZ && m_peakBump == m_reportedBump) return;
     m_reportedZ = m_peakZ;
@@ -921,6 +919,17 @@ void psxsplash::Renderer::emitTriangle(const Tri& tri, const psyqo::Vertex& p0, 
                                        const psyqo::Vertex& p2, const int32_t sz[3], int32_t zIndex,
                                        int32_t fogFarSZ, OT& ot, Balloc& balloc,
                                        psyqo::PrimPieces::UVCoords uvOffset, const EnvUV* env) {
+    // The most one triangle allocates: fog pass, blend restore, shine pass and
+    // the triangle, with the capture tags of the fog pass and the triangle.
+    // Below that plus the reserve splitTriangle keeps for what draws after
+    // the world, the triangle is not drawn and counted in `full`.
+    constexpr size_t kMaxTriangleBytes = 3 * sizeof(psyqo::Fragments::SimpleFragment<psyqo::Prim::GouraudTexturedTriangle>) +
+                                         sizeof(psyqo::Fragments::SimpleFragment<psyqo::Prim::TPage>) +
+                                         2 * sizeof(CaptureTagWords);
+    if (__builtin_expect(balloc.remaining() < kMaxTriangleBytes + (m_bumpSize >> 3), 0)) {
+        RENDER_LOST(m_lost.full++);
+        return;
+    }
     // Per-vertex fog and edge fade. zIndex is at least the largest SZ: a
     // triangle wholly before the fade start pays one compare.
     int32_t fogIR[3] = {0, 0, 0};
