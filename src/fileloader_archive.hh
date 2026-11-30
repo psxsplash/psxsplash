@@ -33,7 +33,8 @@ inline constexpr unsigned c_discReadSpeedDigit = sizeof("psxsplash disc read spe
  *
  *   - from the CD drive, when the disc in it carries the archive;
  *   - otherwise over PCdrv, as PSXSPLASH_ARCHIVE_IMAGE on the host. There is
- *     no drive then: no CD-DA, no movies.
+ *     no drive then for data: no movies, no streaming from it. A disc in the
+ *     drive with audio tracks still plays CD-DA (see getCDDADevice).
  *
  * File names are the archive keys (scene_0.splashpack, ...); the index holds
  * their DJB2 hashes, so there is no directory to walk. Entries are UCL-NRV2E or
@@ -64,6 +65,10 @@ class FileLoaderArchive final : public FileLoader {
             useDrive(true);
             m_initQueue.reset();
             m_initQueue.startWith(m_device.scheduleReset())
+                .then([this](psyqo::TaskQueue::Task* inner) {
+                    m_driveReset = true;
+                    inner->resolve();
+                })
                 .then(m_archive.scheduleInitialize(kArchiveLBA, m_drive))
                 .then([this](psyqo::TaskQueue::Task* inner) {
                     inner->resolve();
@@ -78,7 +83,8 @@ class FileLoaderArchive final : public FileLoader {
                     useDrive(false);
                     // Re-entering this queue from its own catch is not safe: use the other one.
                     m_pcdrvQueue.reset();
-                    m_pcdrvQueue.startWith(m_archive.scheduleInitialize(kArchiveLBA, m_pcdrv))
+                    m_pcdrvQueue.startWith(scheduleCDDAProbe())
+                        .then(m_archive.scheduleInitialize(kArchiveLBA, m_pcdrv))
                         .then([this](psyqo::TaskQueue::Task* inner) {
                             inner->resolve();
                             initDone(true);
@@ -150,6 +156,14 @@ class FileLoaderArchive final : public FileLoader {
 
     /** The physical drive, or nullptr when the image is read over PCdrv (no CD-DA then) or before init. */
     psyqo::CDRomDevice* getCDRomDevice() { return m_ready && m_usingDrive ? &m_device : nullptr; }
+
+    /**
+     * The drive for CD-DA: the archive's, or, over PCdrv, a disc in the drive
+     * with audio tracks (the editor's Play mounts one for music). Only for CD
+     * music: the disc's LBAs are not the archive's, so movies and streaming
+     * keep to getCDRomDevice.
+     */
+    psyqo::CDRomDevice* getCDDADevice() { return m_ready && (m_usingDrive || m_cdda) ? &m_device : nullptr; }
 
     /** What the disc is set to, whatever a bad read has since slowed the drive to. */
     static bool discDoubleSpeed() { return g_discReadSpeed[c_discReadSpeedDigit] != '1'; }
@@ -357,12 +371,29 @@ class FileLoaderArchive final : public FileLoader {
         CDRomHelper::SetDriveInUse(drive);
     }
 
+    // Over PCdrv: does the drive hold a disc with a track after the first? GetTN
+    // answers an error with no disc. Never fails the init: no disc, no CD-DA.
+    psyqo::TaskQueue::Task scheduleCDDAProbe() {
+        return psyqo::TaskQueue::Task([this](psyqo::TaskQueue::Task* task) {
+            if (!m_driveReset) {
+                task->resolve();
+                return;
+            }
+            m_device.getTOCSize(&m_lastTrack, [this, task](bool ok) {
+                // The last track's number, in BCD: above 1 either way.
+                m_cdda = ok && m_lastTrack > 1;
+                task->resolve();
+            });
+        });
+    }
+
     void initDone(bool ok) {
         const char* via = m_usingDrive ? "the CD drive" : "PCdrv " PSXSPLASH_ARCHIVE_IMAGE;
         if (ok) {
             m_ready = true;
             m_overPCdrv = !m_usingDrive;
             printf("FileLoader: archive of %u files via %s\n", m_archive.getIndexCount(), via);
+            if (m_overPCdrv && m_cdda) printf("FileLoader: CD-DA from the disc in the drive\n");
             m_initTask->resolve();
         } else {
             printf("FileLoader: no archive at LBA %u via %s\n", kArchiveLBA, via);
@@ -377,6 +408,9 @@ class FileLoaderArchive final : public FileLoader {
     bool m_usingDrive = true;
     bool m_ready = false;
     bool m_overPCdrv = false;  // set once, at init
+    bool m_driveReset = false;  // the drive answered its reset at init
+    bool m_cdda = false;        // over PCdrv: the disc in the drive has audio tracks
+    unsigned m_lastTrack = 0;
 
     psyqo::paths::ArchiveManager m_archive;
     psyqo::TaskQueue m_initQueue;
