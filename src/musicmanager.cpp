@@ -17,7 +17,7 @@ MusicManager::MusicManager() {
 }
 
 void MusicManager::playCDDATrack(int trackNum, bool loop) {
-    if (!mCDRomDevice) return;  // archive image read over PCdrv: no drive, no CD-DA
+    if (!mCDRomDevice) return;  // over PCdrv with no audio disc in the drive: no CD-DA
     // A streaming scene needs the drive for data: CD-DA and streaming are
     // mutually exclusive, so such a scene uses sequenced music instead.
 #if PSXSPLASH_FEATURE_STREAMING
