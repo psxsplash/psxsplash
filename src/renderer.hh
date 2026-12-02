@@ -241,9 +241,10 @@ class Renderer final {
     // `split` the ones split against affine warp (not a loss either), `eqLo`
     // and `eqHi` the lowest and highest split threshold the frames used, in
     // quarter pixels, and `refused` the splits refused to keep the bump
-    // allocator from running out (drawn warped; may leave a T-junction).
+    // allocator from running out (drawn warped; may leave a T-junction), and
+    // `full` the triangles not drawn because the bump allocator was too full.
     struct LostCounts {
-        uint32_t ot = 0, skinNear = 0, leaf = 0, clamp = 0, tris = 0, clip = 0, split = 0, refused = 0;
+        uint32_t ot = 0, skinNear = 0, leaf = 0, clamp = 0, tris = 0, clip = 0, split = 0, refused = 0, full = 0;
         uint32_t eqLo = 0xffffffff, eqHi = 0;
     };
     LostCounts m_lost;
@@ -380,6 +381,10 @@ class Renderer final {
             m_tagPolyCount = polyCount;
         }
     }
+    // The two words appendCaptureTag adds after a fragment.
+    struct CaptureTagWords {
+        uint32_t w[2];
+    };
     // Appends the tag words to frag, the last fragment allocated and just
     // inserted at zIndex. Out of line: only reached while tagging.
     __attribute__((noinline)) void appendCaptureTag(psyqo::Fragments::ChainEntry& frag, unsigned fragBytes,

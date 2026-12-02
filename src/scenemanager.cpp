@@ -88,8 +88,8 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
     // IRQs), so a second psyqo::SPU::initialize() would only reset the voices
     // and rewrite the 16-byte dummy sample at 0x1000 again.
 
-    // Null when the image is read over PCdrv: no drive, so no CD-DA.
-    m_music.setCDRomDevice(FileLoaderArchive::Get().getCDRomDevice());
+    // Null when the image is read over PCdrv with no audio disc in the drive: no CD-DA.
+    m_music.setCDRomDevice(FileLoaderArchive::Get().getCDDADevice());
 
     // Register the Lua API
     CutscenePlayer* cutscenePlayer = nullptr;
@@ -1546,8 +1546,8 @@ void psxsplash::SceneManager::settleDrive(psyqo::GPU& gpu) {
     // A looping track (or a play queued behind one) must not start again from
     // MusicManager::tick() once the drive is handed over.
     m_music.cancelLoop();
-    // Null when the archive backend reads its image over PCdrv: no drive, no CD-DA.
-    psyqo::CDRomDevice* cdrom = FileLoaderArchive::Get().getCDRomDevice();
+    // The drive CD-DA plays on, null when there is none (see getCDDADevice).
+    psyqo::CDRomDevice* cdrom = FileLoaderArchive::Get().getCDDADevice();
     if (!cdrom) return;
     while (!cdrom->isIdle() && !m_music.isPlayingCDDA()) {
         gpu.pumpCallbacks();
@@ -2038,8 +2038,10 @@ void psxsplash::SceneManager::uploadVramData(uint8_t* vramData, int vramSize) {
                     (int16_t)fontVramX, (int16_t)(fontVramY + textureH),
                     16, 1);
             } else {
-                // Upload white CLUT (entry 0=transparent, entry 1=white)
-                static const uint16_t whiteCLUT[2] = { 0x0000, 0x7FFF };
+                // Upload white CLUT (entry 0=transparent, entry 1=white). White
+                // carries STP so a blended Text element blends; an opaque one
+                // ignores the bit.
+                static const uint16_t whiteCLUT[2] = { 0x0000, uiblend::withStp(0x7FFF) };
                 renderer.VramUpload(whiteCLUT,
                     (int16_t)fontVramX, (int16_t)fontVramY,
                     2, 1);
