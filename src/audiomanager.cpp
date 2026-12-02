@@ -16,7 +16,21 @@ uint16_t AudioManager::volToHw(int v) {
   return static_cast<uint16_t>((v * 0x3fff) / 128);
 }
 
-void AudioManager::initHardware() { psyqo::SPU::initialize(); }
+void AudioManager::initHardware() {
+  psyqo::SPU::initialize();
+  // initialize() keys every voice on (on its silent dummy block) and leaves
+  // them there; with the ADSR at reset values each envelope then sits in
+  // sustain, ENVX nonzero, so psyqo::SPU::getNextFreeChannel() finds no free
+  // voice and play() returns -1 (the boot jingle stayed silent). Fastest
+  // release, then key-off: the envelopes reach 0 within a couple of samples,
+  // long before the first clip's DMA upload is done.
+  for (int ch = 0; ch < MAX_VOICES; ch++) {
+    SPU_VOICES[ch].adsrLo = 0;
+    SPU_VOICES[ch].adsrHi = 0;
+  }
+  SPU_KEY_OFF_LOW = 0xffff;
+  SPU_KEY_OFF_HIGH = 0x00ff;
+}
 
 void AudioManager::init() {
   initHardware();
