@@ -84,6 +84,10 @@ class Lua {
     void OnSceneCreationEnd() {
         onSceneCreationEndFunctionWrapper.callFunction(*this);
     }
+    // The camera moved from one room to another; -1 (nil in Lua) is no room.
+    void OnRoomChange(int oldRoom, int newRoom) {
+        onRoomChangeFunctionWrapper.callFunction(*this, LuaRoom{oldRoom}, LuaRoom{newRoom});
+    }
     // Reliable network event delivered to the scene script (serial multiplayer).
     void OnNetEvent(int eventId, int arg) {
         onNetEventFunctionWrapper.callFunction(*this, eventId, arg);
@@ -129,6 +133,10 @@ class Lua {
         const uint8_t* data;
         uint16_t len;
     };
+    // A room index for Lua: the number, or nil when negative (no room).
+    struct LuaRoom {
+        int index;
+    };
 
     template <int methodId, typename methodName>
     struct FunctionWrapper;
@@ -161,6 +169,12 @@ class Lua {
         static void push(psxsplash::Lua& lua, int val) { lua.m_state.pushNumber(val); }
         static void push(psxsplash::Lua& lua, LuaBytes bytes) {
             lua.m_state.push(reinterpret_cast<const char*>(bytes.data), bytes.len);
+        }
+        static void push(psxsplash::Lua& lua, LuaRoom room) {
+            if (room.index < 0)
+                lua.m_state.push();
+            else
+                lua.m_state.pushNumber(room.index);
         }
         
         template <typename... Args>
@@ -203,11 +217,12 @@ class Lua {
         }
     };
 
-    // Scene-level events (methodId 1-4)
+    // Scene-level events (methodId 1-5)
     [[no_unique_address]] FunctionWrapper<1, typestring_is("onSceneCreationStart")> onSceneCreationStartFunctionWrapper;
     [[no_unique_address]] FunctionWrapper<2, typestring_is("onSceneCreationEnd")> onSceneCreationEndFunctionWrapper;
     [[no_unique_address]] FunctionWrapper<3, typestring_is("onNetEvent")> onNetEventFunctionWrapper;
     [[no_unique_address]] FunctionWrapper<4, typestring_is("onNetData")> onNetDataFunctionWrapper;
+    [[no_unique_address]] FunctionWrapper<5, typestring_is("onRoomChange")> onRoomChangeFunctionWrapper;
     
     // Object-level events
     [[no_unique_address]] FunctionWrapper<100, typestring_is("onCreate")> onCreateMethodWrapper;

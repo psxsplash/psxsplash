@@ -672,6 +672,25 @@ void LuaAPI::RegisterAll(psyqo::Lua& L, SceneManager* scene, CutscenePlayer* cut
     L.setField(-2, "GetIndex");
     
     L.setGlobal("Scene");
+
+    // ========================================================================
+    // ROOM API
+    // ========================================================================
+    L.newTable();  // Room table
+
+    L.push(Room_SetVisible);
+    L.setField(-2, "SetVisible");
+
+    L.push(Room_IsVisible);
+    L.setField(-2, "IsVisible");
+
+    L.push(Room_GetCurrent);
+    L.setField(-2, "GetCurrent");
+
+    L.push(Room_Count);
+    L.setField(-2, "Count");
+
+    L.setGlobal("Room");
     
     // ========================================================================
     // PERSIST API
@@ -4236,6 +4255,51 @@ int LuaAPI::Random_GeneratorSeed(lua_State* L) {
     s_sceneManager->m_randomGenerator.seed(newSeed);
 
     return 0;
+}
+
+// ============================================================================
+// ROOM API IMPLEMENTATION
+// ============================================================================
+
+// The room index at idx, or -1 when it is not a number or no such room.
+static int RoomArg(psyqo::Lua& lua, int idx, SceneManager* scene) {
+    if (!scene || !lua.isNumber(idx)) return -1;
+    int room = static_cast<int>(lua.toNumber(idx));
+    return (room >= 0 && room < scene->roomCount()) ? room : -1;
+}
+
+int LuaAPI::Room_SetVisible(lua_State* L) {
+    psyqo::Lua lua(L);
+    int room = RoomArg(lua, 1, s_sceneManager);
+    if (room < 0) return 0;
+    s_sceneManager->setRoomVisible(room, lua.toBoolean(2));
+    return 0;
+}
+
+int LuaAPI::Room_IsVisible(lua_State* L) {
+    psyqo::Lua lua(L);
+    int room = RoomArg(lua, 1, s_sceneManager);
+    if (room < 0)
+        lua.push();
+    else
+        lua.push(s_sceneManager->isRoomVisible(room));
+    return 1;
+}
+
+int LuaAPI::Room_GetCurrent(lua_State* L) {
+    psyqo::Lua lua(L);
+    int room = s_sceneManager ? s_sceneManager->currentRoom() : -1;
+    if (room < 0)
+        lua.push();
+    else
+        lua.pushNumber(room);
+    return 1;
+}
+
+int LuaAPI::Room_Count(lua_State* L) {
+    psyqo::Lua lua(L);
+    lua.pushNumber(s_sceneManager ? s_sceneManager->roomCount() : 0);
+    return 1;
 }
 
 // ============================================================================

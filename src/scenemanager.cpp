@@ -167,6 +167,8 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
     m_roomCellCount = sceneSetup.roomCellCount;
     m_roomPortalRefs = sceneSetup.roomPortalRefs;
     m_roomPortalRefCount = sceneSetup.roomPortalRefCount;
+    m_hiddenRooms.assign(m_roomCount, 0);
+    m_currentRoom = -1;
 
     // Configure fog and back color from splashpack data (v11+)
     {
@@ -588,6 +590,8 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
 #endif
         int room = startRoom();
         m_reverb.start(zone, room >= 0 ? m_rooms[room].reverbPreset : 0);
+        // Room.GetCurrent() in onSceneCreationEnd; the first frame corrects it.
+        m_currentRoom = room;
     }
 
     L.OnSceneCreationEnd();
@@ -746,9 +750,19 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
                 if (ri != 0xFF) camRoom = (int)ri;
             }
         }
+        renderer.SetHiddenRooms(m_hiddenRooms.data());
         renderer.RenderWithRooms(m_gameObjects, m_rooms, m_roomCount,
             m_portals, m_portalCount, m_roomTriRefs,
             m_roomCells, m_roomPortalRefs, camRoom);
+
+        // The room the renderer drew from; the catch-all is no room.
+        int room = renderer.lastCameraRoom();
+        if (room < 0 || room >= roomCount()) room = -1;
+        if (room != m_currentRoom) {
+            int oldRoom = m_currentRoom;
+            m_currentRoom = room;
+            L.OnRoomChange(oldRoom, room);
+        }
     }
     else {
         renderer.RenderWithBVH(m_gameObjects, m_bvh);
@@ -2261,6 +2275,9 @@ void psxsplash::SceneManager::clearScene() {
     m_roomCellCount = 0;
     m_roomPortalRefs = nullptr;
     m_roomPortalRefCount = 0;
+    Renderer::GetInstance().SetHiddenRooms(nullptr);
+    { eastl::vector<uint8_t> tmp; tmp.swap(m_hiddenRooms); }
+    m_currentRoom = -1;
     m_sceneType = 0;
     m_defaultAgentMoveSpeed.value = 0;
     m_defaultAgentStopDistance.value = 0;

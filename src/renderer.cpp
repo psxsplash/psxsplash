@@ -1841,6 +1841,7 @@ void psxsplash::Renderer::RenderWithRooms(eastl::vector<GameObject*>& objects,
     // clipRect is the accumulated portal clip rectangle for portal-reached rooms,
     // or the fullscreen rect for the camera room and catch-all.
     auto renderRoom = [&](int ri, const ScreenRect& clipRect) {
+        if (m_hiddenRooms && m_hiddenRooms[ri]) return;
         const RoomData& rm = rooms[ri];
         int16_t lastObj = -1;
         bool lastObjCulled = false;
@@ -1894,6 +1895,8 @@ void psxsplash::Renderer::RenderWithRooms(eastl::vector<GameObject*>& objects,
             auto processPortal = [&](int p, int other) {
                 if (other < 0 || other >= roomCount) return;
                 if (other < 32 && (visited & (1u << other))) return;
+                // A hidden room is not drawn, nor anything seen through it.
+                if (m_hiddenRooms && m_hiddenRooms[other]) return;
 
                 // Backface cull: skip portals that face away from the camera.
                 {

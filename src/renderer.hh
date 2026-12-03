@@ -149,6 +149,9 @@ class Renderer final {
     // The room the last RenderWithRooms drew from (after its AABB fallback),
     // -1 when none contained the camera.
     int lastCameraRoom() const { return m_lastCameraRoom; }
+    // One byte per room, nonzero = hidden (Room.SetVisible): its geometry is
+    // not drawn and portals do not lead into it. nullptr hides none.
+    void SetHiddenRooms(const uint8_t* hidden) { m_hiddenRooms = hidden; }
 
     void VramUpload(const uint16_t* imageData, int16_t posX, int16_t posY,
                     int16_t width, int16_t height);
@@ -358,6 +361,7 @@ class Renderer final {
     uint32_t m_visibleCapacity = 0;
     int m_frameCount = 0;
     int m_lastCameraRoom = -1;
+    const uint8_t* m_hiddenRooms = nullptr;
 
     // Capture tags (capturetag.hh). m_tagOn is latched from g_captureTag once
     // per frame; the rest is the object being drawn, set per object only while
