@@ -697,12 +697,20 @@ private:
     // ROOM API - Interior rooms, numbered from 0
     // ========================================================================
 
-    // Room.SetVisible(room, visible)
+    // Room.SetVisible(room, visible [, force])
     // A hidden room's geometry is not drawn and no portal leads into it, so
     // rooms seen only through it are not drawn either. Collision is unchanged.
+    // visible = true puts the room back to portal culling (drawn when the
+    // camera is in it or a portal leads there). With force = true a visible
+    // room is drawn every frame whatever the portals say, frustum culling
+    // still applied: rooms can be driven from Lua alone, e.g.
+    // Room.SetVisible(i, a == b, true). A forced room is not entered through
+    // portals, so unless the camera is in it, rooms seen only through it are
+    // not drawn. force with visible = false hides the room, as without it.
     static int Room_SetVisible(lua_State* L);
 
     // Room.IsVisible(room) -> bool, or nil when there is no such room.
+    // True unless the room is hidden (a forced room is visible).
     static int Room_IsVisible(lua_State* L);
 
     // Room.GetCurrent() -> number or nil

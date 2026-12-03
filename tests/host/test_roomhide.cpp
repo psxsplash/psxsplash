@@ -1,6 +1,7 @@
 // Host tests for the point-in-room test (src/roommath.hh): which room an
 // object's position lies in, and whether Room.SetVisible(room, false) hides
-// it. The renderer uses it for the moving and skinned object passes.
+// it, and the Room.SetVisible state bookkeeping (hidden / forced counts).
+// The renderer uses it for the moving and skinned object passes.
 
 #include "roommath.hh"
 
@@ -44,6 +45,37 @@ TEST(hidden_room_hides_only_its_objects) {
     CHECK(!inHiddenRoom(kRooms, 3, hidden, U, -U, 0));
     // No hidden array: nothing is hidden.
     CHECK(!inHiddenRoom(kRooms, 3, static_cast<const uint8_t*>(nullptr), U, -U, 0));
+}
+
+TEST(forced_room_hides_nothing) {
+    uint8_t states[3] = {ROOM_NORMAL, ROOM_FORCED, ROOM_HIDDEN};
+    CHECK(!inHiddenRoom(kRooms, 3, states, U, -U, 0));                 // East, forced
+    CHECK(inHiddenRoom(kRooms, 3, states, 2 * U + U / 2, -U / 2, 0));  // closet, hidden
+}
+
+TEST(set_visible_force_states) {
+    // Room.SetVisible(room, visible, force)
+    CHECK_EQ(roomStateFor(true, false), ROOM_NORMAL);
+    CHECK_EQ(roomStateFor(false, false), ROOM_HIDDEN);
+    CHECK_EQ(roomStateFor(true, true), ROOM_FORCED);
+    CHECK_EQ(roomStateFor(false, true), ROOM_HIDDEN);
+}
+
+TEST(set_room_state_keeps_counts) {
+    uint8_t states[3] = {0, 0, 0};
+    int hidden = 0, forced = 0;
+    setRoomState(states, hidden, forced, 1, ROOM_FORCED);
+    CHECK_EQ(forced, 1); CHECK_EQ(hidden, 0);
+    setRoomState(states, hidden, forced, 1, ROOM_FORCED);  // again: no change
+    CHECK_EQ(forced, 1);
+    setRoomState(states, hidden, forced, 1, ROOM_HIDDEN);  // forced -> hidden
+    CHECK_EQ(forced, 0); CHECK_EQ(hidden, 1);
+    setRoomState(states, hidden, forced, 2, ROOM_FORCED);
+    setRoomState(states, hidden, forced, 1, ROOM_NORMAL);
+    CHECK_EQ(forced, 1); CHECK_EQ(hidden, 0);
+    setRoomState(states, hidden, forced, 2, ROOM_NORMAL);  // back to plain portals
+    CHECK_EQ(forced, 0); CHECK_EQ(hidden, 0);
+    CHECK_EQ(states[0], ROOM_NORMAL); CHECK_EQ(states[1], ROOM_NORMAL); CHECK_EQ(states[2], ROOM_NORMAL);
 }
 
 int main() { return psxsplash::test::runAll(); }

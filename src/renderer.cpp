@@ -1764,7 +1764,7 @@ void psxsplash::Renderer::RenderWithRooms(eastl::vector<GameObject*>& objects,
     // Objects not drawn from the room tri-refs (moving, skinned) and shadow
     // casters are filtered by position against the hidden rooms, catch-all
     // excluded. nullptr (no room hidden) skips the test.
-    m_hideRooms = m_hiddenRooms ? rooms : nullptr;
+    m_hideRooms = m_anyHiddenRoom ? rooms : nullptr;
     m_hideRoomCount = roomCount - 1;
 #if PSXSPLASH_FEATURE_SHADOWS
     prepareShadows(objects, cameraPosition, fogFarSZ);
@@ -1836,7 +1836,7 @@ void psxsplash::Renderer::RenderWithRooms(eastl::vector<GameObject*>& objects,
     // clipRect is the accumulated portal clip rectangle for portal-reached rooms,
     // or the fullscreen rect for the camera room and catch-all.
     auto renderRoom = [&](int ri, const ScreenRect& clipRect) {
-        if (m_hiddenRooms && m_hiddenRooms[ri]) return;
+        if (m_anyHiddenRoom && m_roomStates[ri] == roommath::ROOM_HIDDEN) return;
         const RoomData& rm = rooms[ri];
         int16_t lastObj = -1;
         bool lastObjCulled = false;
@@ -1890,8 +1890,11 @@ void psxsplash::Renderer::RenderWithRooms(eastl::vector<GameObject*>& objects,
             auto processPortal = [&](int p, int other) {
                 if (other < 0 || other >= roomCount) return;
                 if (other < 32 && (visited & (1u << other))) return;
-                // A hidden room is not drawn, nor anything seen through it.
-                if (m_hiddenRooms && m_hiddenRooms[other]) return;
+                // A hidden room is not drawn, nor anything seen through it. A
+                // forced room is drawn whole after the walk, not clipped to
+                // this portal, and is no portal source (rooms seen only
+                // through it are not drawn).
+                if (m_roomStates && m_roomStates[other] != roommath::ROOM_NORMAL) return;
 
                 // Backface cull: skip portals that face away from the camera.
                 {
@@ -1968,6 +1971,17 @@ void psxsplash::Renderer::RenderWithRooms(eastl::vector<GameObject*>& objects,
                     else continue;
                     processPortal(p, other);
                 }
+            }
+        }
+
+        // Forced rooms (Room.SetVisible(room, true, true)) the walk did not
+        // reach: portals never lead into one, so only the camera room is.
+        if (m_anyForcedRoom) {
+            for (int r = 0; r < catchAllIdx; r++) {
+                if (r == cameraRoom || m_roomStates[r] != roommath::ROOM_FORCED) continue;
+                if (!isRoomPotentiallyVisible(rooms[r], camX, camY, camZ, camRot)) continue;
+                if (r < 32) visited |= (1u << r);
+                renderRoom(r, full);
             }
         }
     } else {

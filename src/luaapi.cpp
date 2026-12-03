@@ -4272,7 +4272,7 @@ int LuaAPI::Room_SetVisible(lua_State* L) {
     psyqo::Lua lua(L);
     int room = RoomArg(lua, 1, s_sceneManager);
     if (room < 0) return 0;
-    s_sceneManager->setRoomVisible(room, lua.toBoolean(2));
+    s_sceneManager->setRoomVisible(room, lua.toBoolean(2), lua.toBoolean(3));
     return 0;
 }
 
