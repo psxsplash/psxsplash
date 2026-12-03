@@ -296,7 +296,7 @@ void CutscenePlayer::applyTrack(CutsceneTrack& track) {
 
         case TrackType::CameraRotation: {
             if (!m_camera) return;
-            psxsplash::lerpKeyframesSub(track.keyframes, track.keyframeCount, m_frame, m_subFrame, track.initialValues, out);
+            psxsplash::lerpCameraRotationSub(track.keyframes, track.keyframeCount, m_frame, m_subFrame, track.initialValues, out);
             psyqo::Angle rx, ry, rz;
             rx.value = (int32_t)out[0];
             ry.value = (int32_t)out[1];

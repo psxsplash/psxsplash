@@ -1,7 +1,7 @@
 #pragma once
 
 #include <stdint.h>
-#include "cutscene.hh"
+#include "keyframe.hh"
 
 namespace psxsplash {
 
@@ -25,5 +25,9 @@ void lerpKeyframesSub(CutsceneKeyframe* kf, uint8_t count, uint16_t frame, uint1
 
 void lerpAnglesSub(CutsceneKeyframe* kf, uint8_t count, uint16_t frame, uint16_t subFrame,
                    const int16_t initial[3], int16_t out[3]);
+
+/// The CameraRotation track's blend (raw psyqo::Angle units, 2048 = 360 deg).
+void lerpCameraRotationSub(CutsceneKeyframe* kf, uint8_t count, uint16_t frame, uint16_t subFrame,
+                           const int16_t initial[3], int16_t out[3]);
 
 }  // namespace psxsplash

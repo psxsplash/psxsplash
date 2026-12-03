@@ -211,4 +211,9 @@ void lerpAnglesSub(CutsceneKeyframe* kf, uint8_t count, uint16_t frame, uint16_t
     }
 }
 
+void lerpCameraRotationSub(CutsceneKeyframe* kf, uint8_t count, uint16_t frame, uint16_t subFrame,
+                           const int16_t initial[3], int16_t out[3]) {
+    lerpKeyframesSub(kf, count, frame, subFrame, initial, out);
+}
+
 }  // namespace psxsplash
