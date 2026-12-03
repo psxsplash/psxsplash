@@ -561,7 +561,12 @@ namespace psxsplash {
         // Rooms (Room.* in Lua), numbered from 0. The exporter's catch-all room,
         // the last one in the pack, is not one of them.
         int roomCount() const { return m_roomCount > 1 ? m_roomCount - 1 : 0; }
-        void setRoomVisible(int room, bool visible) { m_hiddenRooms[room] = visible ? 0 : 1; }
+        void setRoomVisible(int room, bool visible) {
+            uint8_t hide = visible ? 0 : 1;
+            if (m_hiddenRooms[room] == hide) return;
+            m_hiddenRooms[room] = hide;
+            if (hide) m_hiddenRoomCount++; else m_hiddenRoomCount--;
+        }
         bool isRoomVisible(int room) const { return m_hiddenRooms[room] == 0; }
         // The room the camera is in, -1 when it is in none.
         int currentRoom() const { return m_currentRoom; }
@@ -656,6 +661,7 @@ namespace psxsplash {
         const RoomPortalRef* m_roomPortalRefs = nullptr;
         uint16_t m_roomPortalRefCount = 0;
         eastl::vector<uint8_t> m_hiddenRooms;  // per room, nonzero = Room.SetVisible(room, false)
+        int m_hiddenRoomCount = 0;             // nonzero entries in m_hiddenRooms
         int m_currentRoom = -1;                // as currentRoom(); onRoomChange fires when it moves
 
         eastl::vector<LuaFile*> m_luaFiles;
