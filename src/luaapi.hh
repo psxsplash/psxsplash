@@ -694,6 +694,25 @@ private:
     static int Scene_GetIndex(lua_State* L);
     
     // ========================================================================
+    // ROOM API - Interior rooms, numbered from 0
+    // ========================================================================
+
+    // Room.SetVisible(room, visible)
+    // A hidden room's geometry is not drawn and no portal leads into it, so
+    // rooms seen only through it are not drawn either. Collision is unchanged.
+    static int Room_SetVisible(lua_State* L);
+
+    // Room.IsVisible(room) -> bool, or nil when there is no such room.
+    static int Room_IsVisible(lua_State* L);
+
+    // Room.GetCurrent() -> number or nil
+    // The room the camera is in, nil outside every room or in a scene without rooms.
+    static int Room_GetCurrent(lua_State* L);
+
+    // Room.Count() -> number
+    static int Room_Count(lua_State* L);
+
+    // ========================================================================
     // PERSIST API - Data that survives scene loads
     // ========================================================================
     

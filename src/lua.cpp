@@ -362,6 +362,7 @@ void psxsplash::Lua::RegisterSceneScripts(int index) {
     onSceneCreationEndFunctionWrapper.resolveGlobal(L);
     onNetEventFunctionWrapper.resolveGlobal(L);
     onNetDataFunctionWrapper.resolveGlobal(L);
+    onRoomChangeFunctionWrapper.resolveGlobal(L);
     L.pop(3);
     // empty stack
 }

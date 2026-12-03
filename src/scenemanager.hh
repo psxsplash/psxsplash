@@ -558,6 +558,14 @@ namespace psxsplash {
         psyqo::Vec3 getPlayerRotation();
         void setPlayerRotation(psyqo::FixedPoint<12> x, psyqo::FixedPoint<12> y, psyqo::FixedPoint<12> z);
 
+        // Rooms (Room.* in Lua), numbered from 0. The exporter's catch-all room,
+        // the last one in the pack, is not one of them.
+        int roomCount() const { return m_roomCount > 1 ? m_roomCount - 1 : 0; }
+        void setRoomVisible(int room, bool visible) { m_hiddenRooms[room] = visible ? 0 : 1; }
+        bool isRoomVisible(int room) const { return m_hiddenRooms[room] == 0; }
+        // The room the camera is in, -1 when it is in none.
+        int currentRoom() const { return m_currentRoom; }
+
         // Scene loading (for multi-scene support)
         void requestSceneLoad(int sceneIndex);
         int getCurrentSceneIndex() const { return m_currentSceneIndex; }
@@ -647,6 +655,8 @@ namespace psxsplash {
         uint16_t m_roomCellCount = 0;
         const RoomPortalRef* m_roomPortalRefs = nullptr;
         uint16_t m_roomPortalRefCount = 0;
+        eastl::vector<uint8_t> m_hiddenRooms;  // per room, nonzero = Room.SetVisible(room, false)
+        int m_currentRoom = -1;                // as currentRoom(); onRoomChange fires when it moves
 
         eastl::vector<LuaFile*> m_luaFiles;
         eastl::vector<GameObject*> m_gameObjects;
