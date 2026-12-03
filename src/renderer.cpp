@@ -1761,6 +1761,11 @@ void psxsplash::Renderer::RenderWithRooms(eastl::vector<GameObject*>& objects,
 #if PSXSPLASH_FEATURE_SHINE
     beginShineFrame(ot, balloc);
 #endif
+    // Objects not drawn from the room tri-refs (moving, skinned) and shadow
+    // casters are filtered by position against the hidden rooms, catch-all
+    // excluded. nullptr (no room hidden) skips the test.
+    m_hideRooms = m_hiddenRooms ? rooms : nullptr;
+    m_hideRoomCount = roomCount - 1;
 #if PSXSPLASH_FEATURE_SHADOWS
     prepareShadows(objects, cameraPosition, fogFarSZ);
 #endif
@@ -1779,10 +1784,6 @@ void psxsplash::Renderer::RenderWithRooms(eastl::vector<GameObject*>& objects,
     }
 
     m_lastCameraRoom = cameraRoom;
-    // Moving and skinned objects are not in the room tri-refs, so a hidden
-    // room's are filtered by position below. nullptr (no room hidden) skips it.
-    m_hideRooms = m_hiddenRooms ? rooms : nullptr;
-    m_hideRoomCount = catchAllIdx;
 
     uint32_t visited = 0;
     if (catchAllIdx < 32) visited = (1u << catchAllIdx);
@@ -2215,10 +2216,10 @@ void psxsplash::Renderer::RenderWithRooms(eastl::vector<GameObject*>& objects,
 #if PSXSPLASH_FEATURE_SKIN
     renderSkinnedObjects(objects, cameraPosition, fogFarSZ, ot, balloc, &frustum);
 #endif
-    m_hideRooms = nullptr;  // only the room render filters by room
 #if PSXSPLASH_FEATURE_SHADOWS
     renderShadows(ot, balloc);
 #endif
+    m_hideRooms = nullptr;  // only the room render filters by room
 #if PSXSPLASH_FEATURE_PARTICLES
     if (m_particleSystem)
         m_particleSystem->renderOT(m_currentCamera->GetRotation(), cameraPosition, screenProjH(),

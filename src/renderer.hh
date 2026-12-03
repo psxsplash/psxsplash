@@ -365,7 +365,7 @@ class Renderer final {
     int m_frameCount = 0;
     int m_lastCameraRoom = -1;
     const uint8_t* m_hiddenRooms = nullptr;
-    // Set by RenderWithRooms for its object passes while a room is hidden,
+    // Set by RenderWithRooms for its object and shadow passes while a room is hidden,
     // nullptr otherwise: the rooms (catch-all excluded) inHiddenRoom tests.
     const RoomData* m_hideRooms = nullptr;
     int m_hideRoomCount = 0;
