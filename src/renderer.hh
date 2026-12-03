@@ -19,6 +19,7 @@
 #include "gameobject.hh"
 #include "features.hh"
 #include "lightmath.hh"
+#include "roommath.hh"
 #include "screenmode.hh"
 #include "shadowmath.hh"
 #include "shinemath.hh"
@@ -150,7 +151,9 @@ class Renderer final {
     // -1 when none contained the camera.
     int lastCameraRoom() const { return m_lastCameraRoom; }
     // One byte per room, nonzero = hidden (Room.SetVisible): its geometry is
-    // not drawn and portals do not lead into it. nullptr hides none.
+    // not drawn and portals do not lead into it, nor are the moving and
+    // skinned objects whose position lies in it. nullptr hides none, and
+    // costs those passes nothing: pass it when no room is hidden.
     void SetHiddenRooms(const uint8_t* hidden) { m_hiddenRooms = hidden; }
 
     void VramUpload(const uint16_t* imageData, int16_t posX, int16_t posY,
@@ -362,6 +365,17 @@ class Renderer final {
     int m_frameCount = 0;
     int m_lastCameraRoom = -1;
     const uint8_t* m_hiddenRooms = nullptr;
+    // Set by RenderWithRooms for its object passes while a room is hidden,
+    // nullptr otherwise: the rooms (catch-all excluded) inHiddenRoom tests.
+    const RoomData* m_hideRooms = nullptr;
+    int m_hideRoomCount = 0;
+    // A moving or skinned object (not in the room tri-refs) whose position
+    // lies in a hidden room. An object in no room is never hidden.
+    bool inHiddenRoom(const GameObject* obj) const {
+        if (m_hideRooms == nullptr) return false;
+        return roommath::inHiddenRoom(m_hideRooms, m_hideRoomCount, m_hiddenRooms,
+                                      obj->position.x.value, obj->position.y.value, obj->position.z.value);
+    }
 
     // Capture tags (capturetag.hh). m_tagOn is latched from g_captureTag once
     // per frame; the rest is the object being drawn, set per object only while

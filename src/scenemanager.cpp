@@ -168,6 +168,7 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
     m_roomPortalRefs = sceneSetup.roomPortalRefs;
     m_roomPortalRefCount = sceneSetup.roomPortalRefCount;
     m_hiddenRooms.assign(m_roomCount, 0);
+    m_hiddenRoomCount = 0;
     m_currentRoom = -1;
 
     // Configure fog and back color from splashpack data (v11+)
@@ -750,7 +751,8 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
                 if (ri != 0xFF) camRoom = (int)ri;
             }
         }
-        renderer.SetHiddenRooms(m_hiddenRooms.data());
+        // nullptr when none is hidden, so the object passes skip the room test.
+        renderer.SetHiddenRooms(m_hiddenRoomCount ? m_hiddenRooms.data() : nullptr);
         renderer.RenderWithRooms(m_gameObjects, m_rooms, m_roomCount,
             m_portals, m_portalCount, m_roomTriRefs,
             m_roomCells, m_roomPortalRefs, camRoom);
@@ -2277,6 +2279,7 @@ void psxsplash::SceneManager::clearScene() {
     m_roomPortalRefCount = 0;
     Renderer::GetInstance().SetHiddenRooms(nullptr);
     { eastl::vector<uint8_t> tmp; tmp.swap(m_hiddenRooms); }
+    m_hiddenRoomCount = 0;
     m_currentRoom = -1;
     m_sceneType = 0;
     m_defaultAgentMoveSpeed.value = 0;

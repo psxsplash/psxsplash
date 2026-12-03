@@ -7,6 +7,7 @@
 #include "fade.hh"
 #include "fileloader.hh"
 #include "otdepth.hh"
+#include "roommath.hh"
 #include "palettecycler.hh"
 
 #include <EASTL/array.h>
@@ -1774,21 +1775,14 @@ void psxsplash::Renderer::RenderWithRooms(eastl::vector<GameObject*>& objects,
     // Pick the smallest room whose AABB (with margin) contains the camera.
     if (cameraRoom < 0 || cameraRoom >= catchAllIdx) {
         constexpr int32_t ROOM_MARGIN = 2048;  // 0.5 units in fp12
-        int64_t bestVolume = 0x7FFFFFFFFFFFFFFFLL;
-        for (int r = 0; r < catchAllIdx; r++) {
-            if (camX >= rooms[r].aabbMinX - ROOM_MARGIN && camX <= rooms[r].aabbMaxX + ROOM_MARGIN &&
-                camY >= rooms[r].aabbMinY - ROOM_MARGIN && camY <= rooms[r].aabbMaxY + ROOM_MARGIN &&
-                camZ >= rooms[r].aabbMinZ - ROOM_MARGIN && camZ <= rooms[r].aabbMaxZ + ROOM_MARGIN) {
-                int64_t dx = (int64_t)(rooms[r].aabbMaxX - rooms[r].aabbMinX);
-                int64_t dy = (int64_t)(rooms[r].aabbMaxY - rooms[r].aabbMinY);
-                int64_t dz = (int64_t)(rooms[r].aabbMaxZ - rooms[r].aabbMinZ);
-                int64_t vol = dx * dy + dy * dz + dx * dz;
-                if (vol < bestVolume) { bestVolume = vol; cameraRoom = r; }
-            }
-        }
+        cameraRoom = roommath::roomContaining(rooms, catchAllIdx, camX, camY, camZ, ROOM_MARGIN);
     }
 
     m_lastCameraRoom = cameraRoom;
+    // Moving and skinned objects are not in the room tri-refs, so a hidden
+    // room's are filtered by position below. nullptr (no room hidden) skips it.
+    m_hideRooms = m_hiddenRooms ? rooms : nullptr;
+    m_hideRoomCount = catchAllIdx;
 
     uint32_t visited = 0;
     if (catchAllIdx < 32) visited = (1u << catchAllIdx);
@@ -2203,6 +2197,7 @@ void psxsplash::Renderer::RenderWithRooms(eastl::vector<GameObject*>& objects,
         GameObject* obj = objects[oi];
         if (!obj->isDrawn() || !obj->isDynamicMoved()) continue;
         if (obj->isSkinned()) continue;
+        if (inHiddenRoom(obj)) continue;
         BVHNode objBox;
         objBox.minX = obj->aabbMinX; objBox.minY = obj->aabbMinY; objBox.minZ = obj->aabbMinZ;
         objBox.maxX = obj->aabbMaxX; objBox.maxY = obj->aabbMaxY; objBox.maxZ = obj->aabbMaxZ;
@@ -2220,6 +2215,7 @@ void psxsplash::Renderer::RenderWithRooms(eastl::vector<GameObject*>& objects,
 #if PSXSPLASH_FEATURE_SKIN
     renderSkinnedObjects(objects, cameraPosition, fogFarSZ, ot, balloc, &frustum);
 #endif
+    m_hideRooms = nullptr;  // only the room render filters by room
 #if PSXSPLASH_FEATURE_SHADOWS
     renderShadows(ot, balloc);
 #endif
@@ -2310,6 +2306,7 @@ void psxsplash::Renderer::renderSkinnedObjects(
         GameObject* obj = objects[animSet.gameObjectIndex];
         if (!obj->isDrawn()) continue;
         if (animSet.clipCount == 0) continue;
+        if (inHiddenRoom(obj)) continue;
 #if PSXSPLASH_FEATURE_SHADOWS
         setCasterCap(obj);
 #endif
