@@ -150,11 +150,17 @@ class Renderer final {
     // The room the last RenderWithRooms drew from (after its AABB fallback),
     // -1 when none contained the camera.
     int lastCameraRoom() const { return m_lastCameraRoom; }
-    // One byte per room, nonzero = hidden (Room.SetVisible): its geometry is
-    // not drawn and portals do not lead into it, nor are the moving and
-    // skinned objects whose position lies in it. nullptr hides none, and
-    // costs those passes nothing: pass it when no room is hidden.
-    void SetHiddenRooms(const uint8_t* hidden) { m_hiddenRooms = hidden; }
+    // One roommath::RoomState byte per room (Room.SetVisible). A hidden room's
+    // geometry is not drawn and portals do not lead into it, nor are the
+    // moving and skinned objects whose position lies in it. A forced room is
+    // drawn every frame whether or not a portal leads there. The counts say
+    // whether any room is hidden / forced, so with none the passes pay one
+    // compare; states may be nullptr when both are zero.
+    void SetRoomStates(const uint8_t* states, int hiddenCount, int forcedCount) {
+        m_roomStates = (hiddenCount || forcedCount) ? states : nullptr;
+        m_anyHiddenRoom = m_roomStates && hiddenCount;
+        m_anyForcedRoom = m_roomStates && forcedCount;
+    }
 
     void VramUpload(const uint16_t* imageData, int16_t posX, int16_t posY,
                     int16_t width, int16_t height);
@@ -364,7 +370,9 @@ class Renderer final {
     uint32_t m_visibleCapacity = 0;
     int m_frameCount = 0;
     int m_lastCameraRoom = -1;
-    const uint8_t* m_hiddenRooms = nullptr;
+    const uint8_t* m_roomStates = nullptr;  // nullptr when every room is ROOM_NORMAL
+    bool m_anyHiddenRoom = false;
+    bool m_anyForcedRoom = false;
     // Set by RenderWithRooms for its object and shadow passes while a room is hidden,
     // nullptr otherwise: the rooms (catch-all excluded) inHiddenRoom tests.
     const RoomData* m_hideRooms = nullptr;
@@ -373,7 +381,7 @@ class Renderer final {
     // lies in a hidden room. An object in no room is never hidden.
     bool inHiddenRoom(const GameObject* obj) const {
         if (m_hideRooms == nullptr) return false;
-        return roommath::inHiddenRoom(m_hideRooms, m_hideRoomCount, m_hiddenRooms,
+        return roommath::inHiddenRoom(m_hideRooms, m_hideRoomCount, m_roomStates,
                                       obj->position.x.value, obj->position.y.value, obj->position.z.value);
     }
 
