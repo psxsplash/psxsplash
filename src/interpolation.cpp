@@ -213,7 +213,10 @@ void lerpAnglesSub(CutsceneKeyframe* kf, uint8_t count, uint16_t frame, uint16_t
 
 void lerpCameraRotationSub(CutsceneKeyframe* kf, uint8_t count, uint16_t frame, uint16_t subFrame,
                            const int16_t initial[3], int16_t out[3]) {
-    lerpKeyframesSub(kf, count, frame, subFrame, initial, out);
+    // Shortest way round: keys arrive as 0..360 Euler (325 deg = 1849), so a
+    // plain lerp from 325 to 30 would swing 295 deg through 180. The result
+    // may leave 0..2047; psyqo's trig reduces it mod 2048.
+    lerpAnglesSub(kf, count, frame, subFrame, initial, out);
 }
 
 }  // namespace psxsplash
