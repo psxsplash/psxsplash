@@ -450,6 +450,7 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
 #endif
     }
     else {
+        m_uiSystem.release();
         Renderer::GetInstance().SetUISystem(nullptr);
     }
 #endif
@@ -2226,6 +2227,12 @@ void psxsplash::SceneManager::clearScene() {
     m_reverb.reset();          // Reverb off, its zones dropped
 #if PSXSPLASH_FEATURE_COLLISION
     m_collisionSystem.init();  // Re-init collision system
+#endif
+#if PSXSPLASH_FEATURE_UI
+    // The pools go back to the heap with the scene; their names point into the
+    // splashpack, which is freed right after this.
+    m_uiSystem.release();
+    Renderer::GetInstance().SetUISystem(nullptr);
 #endif
     s_activePromptCanvas = -1; // Reset prompt tracking
 #if PSXSPLASH_FEATURE_CUTSCENE

@@ -1,5 +1,6 @@
 #include "uisystem.hh"
 
+#include <psyqo/alloc.h>
 #include <psyqo/kernel.hh>
 #include <psyqo/primitives/common.hh>
 #include <psyqo/primitives/misc.hh>
@@ -7,6 +8,7 @@
 #include <psyqo/primitives/sprites.hh>
 #include <psyqo/primitives/triangles.hh>
 #include <psyqo/primitives/lines.hh>
+#include <psyqo/xprintf.h>
 #include "screenmode.hh"
 #include "streq.hh"
 
@@ -17,7 +19,17 @@ namespace psxsplash {
 // ============================================================================
 
 void UISystem::init(psyqo::Font<>& systemFont) {
+    release();
     m_systemFont = &systemFont;
+}
+
+void UISystem::release() {
+    if (m_pool) psyqo_free(m_pool);
+    m_pool = nullptr;
+    m_poolBytes = 0;
+    m_canvases = nullptr;
+    m_elements = nullptr;
+    m_pendingTexts = nullptr;
     m_canvasCount  = 0;
     m_elementCount = 0;
     m_pendingTextCount = 0;
@@ -88,6 +100,27 @@ void UISystem::loadFromSplashpack(uint8_t* data, uint16_t canvasCount,
     // struct { uint32_t dataOffset; uint8_t nameLen; uint8_t sortOrder;
     //          uint8_t elementCount; uint8_t flags; uint32_t nameOffset; }
     uint8_t* tablePtr = ptr; // starts after font descriptors AND pixel data
+
+    // Size the pools from the table: elementCount is byte 6 of each entry.
+    int elementTotal = 0;
+    for (int ci = 0; ci < canvasCount; ci++) elementTotal += tablePtr[ci * 12 + 6];
+    if (elementTotal > UI_MAX_ELEMENTS) elementTotal = UI_MAX_ELEMENTS;
+
+    static_assert(sizeof(UICanvas) % alignof(UIElement) == 0, "pool layout");
+    static_assert(sizeof(UIElement) % alignof(PendingText) == 0, "pool layout");
+    uint32_t bytes = canvasCount * sizeof(UICanvas) +
+                     elementTotal * (sizeof(UIElement) + sizeof(PendingText));
+    m_pool = psyqo_malloc(bytes);
+    if (!m_pool) {
+        printf("UI: no heap for %d canvases / %d elements (%u bytes), UI disabled\n",
+               canvasCount, elementTotal, (unsigned)bytes);
+        return;
+    }
+    m_poolBytes = bytes;
+    m_canvases = static_cast<UICanvas*>(m_pool);
+    m_elements = reinterpret_cast<UIElement*>(m_canvases + canvasCount);
+    m_pendingTexts = reinterpret_cast<PendingText*>(m_elements + elementTotal);
+
     m_canvasCount = canvasCount;
     m_elementCount = 0;
 
@@ -108,8 +141,8 @@ void UISystem::loadFromSplashpack(uint8_t* data, uint16_t canvasCount,
         cv.elements   = &m_elements[m_elementCount];
 
         // Cap element count against pool
-        if (m_elementCount + elementCount > UI_MAX_ELEMENTS)
-            elementCount = (uint8_t)(UI_MAX_ELEMENTS - m_elementCount);
+        if (m_elementCount + elementCount > elementTotal)
+            elementCount = (uint8_t)(elementTotal - m_elementCount);
         cv.elementCount = elementCount;
 
         // Parse element array (48 bytes per entry)
@@ -484,7 +517,7 @@ void UISystem::renderElement(UIElement& el,
             renderProportionalText(fi - 1, x, y,
                                    el.colorR, el.colorG, el.colorB,
                                    el.blend, el.textBuf, ot, balloc);
-        } else if (m_pendingTextCount < UI_MAX_ELEMENTS) {
+        } else if (m_pendingTextCount < m_elementCount) {
             // System font: queue for renderText phase (chainprintf), which
             // draws opaque whatever el.blend says (see insertBlendMode).
             m_pendingTexts[m_pendingTextCount++] = {
