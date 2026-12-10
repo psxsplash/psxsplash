@@ -1,7 +1,9 @@
 #include "collision.hh"
 #include "scenemanager.hh"
 
+#include <psyqo/alloc.h>
 #include <psyqo/fixed-point.hh>
+#include <psyqo/xprintf.h>
 
 using FP = psyqo::FixedPoint<12>;
 
@@ -122,7 +124,58 @@ int SpatialGrid::queryAABB(const AABB& bounds, uint16_t* output, int maxResults)
 // CollisionSystem Implementation
 // ============================================================================
 
-void CollisionSystem::init() {
+void CollisionSystem::init(int colliderCount, int triggerBoxCount) {
+    release();
+    if (colliderCount > MAX_COLLIDERS) colliderCount = MAX_COLLIDERS;
+    if (triggerBoxCount > MAX_TRIGGER_BOXES) triggerBoxCount = MAX_TRIGGER_BOXES;
+    if (colliderCount <= 0) colliderCount = 0;
+    if (triggerBoxCount <= 0) triggerBoxCount = 0;
+    if (colliderCount == 0 && triggerBoxCount == 0) return;
+
+    static_assert(alignof(SpatialGrid) <= 8 && alignof(CollisionResult) <= 4 && alignof(CollisionData) <= 4 &&
+                      alignof(TriggerBoxData) <= 4 && alignof(TriggerPair) <= 4,
+                  "storage layout assumes 4-byte alignment");
+    const uint32_t gridBytes = colliderCount ? sizeof(SpatialGrid) : 0;
+    const uint32_t resultBytes = colliderCount ? MAX_COLLISION_RESULTS * sizeof(CollisionResult) : 0;
+    const uint32_t bytes = gridBytes + resultBytes + colliderCount * sizeof(CollisionData) +
+                           triggerBoxCount * (sizeof(TriggerBoxData) + sizeof(TriggerPair));
+    m_storage = psyqo_malloc(bytes);
+    if (!m_storage) {
+        printf("Collision: no heap for %d colliders / %d triggers (%u bytes), collision disabled\n", colliderCount,
+               triggerBoxCount, (unsigned)bytes);
+        return;
+    }
+    m_storageBytes = bytes;
+    uint8_t* p = static_cast<uint8_t*>(m_storage);
+    if (colliderCount) {
+        m_grid = reinterpret_cast<SpatialGrid*>(p);
+        p += gridBytes;
+        m_results = reinterpret_cast<CollisionResult*>(p);
+        p += resultBytes;
+        m_colliders = reinterpret_cast<CollisionData*>(p);
+        p += colliderCount * sizeof(CollisionData);
+    }
+    if (triggerBoxCount) {
+        m_triggerBoxes = reinterpret_cast<TriggerBoxData*>(p);
+        p += triggerBoxCount * sizeof(TriggerBoxData);
+        m_triggerPairs = reinterpret_cast<TriggerPair*>(p);
+    }
+    m_colliderCapacity = colliderCount;
+    m_triggerBoxCapacity = triggerBoxCount;
+    reset();
+}
+
+void CollisionSystem::release() {
+    if (m_storage) psyqo_free(m_storage);
+    m_storage = nullptr;
+    m_storageBytes = 0;
+    m_colliders = nullptr;
+    m_triggerBoxes = nullptr;
+    m_grid = nullptr;
+    m_results = nullptr;
+    m_triggerPairs = nullptr;
+    m_colliderCapacity = 0;
+    m_triggerBoxCapacity = 0;
     reset();
 }
 
@@ -131,12 +184,12 @@ void CollisionSystem::reset() {
     m_triggerBoxCount = 0;
     m_resultCount = 0;
     m_triggerPairCount = 0;
-    m_grid.clear();
+    if (m_grid) m_grid->clear();
 }
 
 void CollisionSystem::registerCollider(uint16_t gameObjectIndex, const AABB& localBounds,
                                         CollisionType type, CollisionMask mask) {
-    if (m_colliderCount >= MAX_COLLIDERS) return;
+    if (m_colliderCount >= m_colliderCapacity) return;
 
     CollisionData& data = m_colliders[m_colliderCount++];
     data.localBounds = localBounds;
@@ -147,7 +200,7 @@ void CollisionSystem::registerCollider(uint16_t gameObjectIndex, const AABB& loc
 }
 
 void CollisionSystem::registerTriggerBox(const AABB& bounds, int16_t luaFileIndex, uint16_t followObject) {
-    if (m_triggerBoxCount >= MAX_TRIGGER_BOXES) return;
+    if (m_triggerBoxCount >= m_triggerBoxCapacity) return;
 
     TriggerBoxData& tb = m_triggerBoxes[m_triggerBoxCount++];
     tb.bounds = bounds;
@@ -170,19 +223,20 @@ int CollisionSystem::detectCollisions(const AABB& playerAABB, psyqo::Vec3& pushB
     m_resultCount = 0;
     const FP zero(0);
     pushBack = psyqo::Vec3{zero, zero, zero};
+    if (!m_grid) return 0;
 
     // Rebuild spatial grid with active colliders only
-    m_grid.clear();
+    m_grid->clear();
     for (int i = 0; i < m_colliderCount; i++) {
         auto* go = scene.getGameObject(m_colliders[i].gameObjectIndex);
         if (go && go->isActive()) {
-            m_grid.insert(i, m_colliders[i].bounds);
+            m_grid->insert(i, m_colliders[i].bounds);
         }
     }
     
     // Test player AABB against all colliders for push-back
     uint16_t nearby[32];
-    int nearbyCount = m_grid.queryAABB(playerAABB, nearby, 32);
+    int nearbyCount = m_grid->queryAABB(playerAABB, nearby, 32);
     
     for (int j = 0; j < nearbyCount; j++) {
         int idx = nearby[j];
@@ -249,7 +303,7 @@ void CollisionSystem::detectTriggers(const AABB& playerAABB, SceneManager& scene
         }
         
         // New pair: enter
-        if (!found && m_triggerPairCount < MAX_TRIGGER_PAIRS) {
+        if (!found && m_triggerPairCount < m_triggerBoxCapacity) {
             TriggerPair& pair = m_triggerPairs[m_triggerPairCount++];
             pair.triggerIndex = ti;
             pair.padding = 0;

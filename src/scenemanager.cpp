@@ -487,7 +487,7 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
     m_dt12 = 4096;  // Default: 1.0 frame
 
 #if PSXSPLASH_FEATURE_COLLISION
-    m_collisionSystem.init();
+    m_collisionSystem.init(int(sceneSetup.colliders.size()), int(sceneSetup.triggerBoxes.size()));
 
     for (size_t i = 0; i < sceneSetup.colliders.size(); i++) {
         SPLASHPACKCollider* collider = sceneSetup.colliders[i];
@@ -2226,7 +2226,7 @@ void psxsplash::SceneManager::clearScene() {
     m_audio.reset();           // Free SPU RAM and stop all voices
     m_reverb.reset();          // Reverb off, its zones dropped
 #if PSXSPLASH_FEATURE_COLLISION
-    m_collisionSystem.init();  // Re-init collision system
+    m_collisionSystem.release();  // Its storage goes back to the heap with the scene
 #endif
 #if PSXSPLASH_FEATURE_UI
     // The pools go back to the heap with the scene; their names point into the
