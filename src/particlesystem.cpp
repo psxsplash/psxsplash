@@ -175,17 +175,34 @@ void ParticleSystem::renderOT(const psyqo::Matrix33& rotation, const psyqo::Vec3
             uint32_t uz;
             read<Register::SZ3>(&uz);
             const int32_t sz = (int32_t)uz;
-            // Too near for an exact projection, past the table or the fog wall.
-            if (sz <= nearSZ || sz >= otSize) continue;
+            // Behind the eye (SZ clamps at 0), past the table or the fog wall.
+            if (sz <= 0 || sz >= otSize) continue;
             if (fogFarSZ > 0 && sz >= fogFarSZ) continue;
-            psyqo::Vertex c;
-            read<Register::SXY2>(&c.packed);
+            int32_t cx, cy;
+            if (sz >= nearSZ) {
+                psyqo::Vertex c;
+                read<Register::SXY2>(&c.packed);
+                cx = c.x;
+                cy = c.y;
+            } else {
+                // The GTE's H/SZ overflows at SZ <= H/2, so its SXY is wrong
+                // here: project the centre from its view position (MAC1-2)
+                // instead. A billboard faces the camera, so it is whole.
+                // |x| under 2^21 keeps x*H (H < 1024) inside 32 bits.
+                int32_t vx = (int32_t)readRaw<Register::MAC1, Safe>();
+                int32_t vy = (int32_t)readRaw<Register::MAC2, Safe>();
+                const int32_t lim = (1 << 21) - 1;
+                vx = vx < -lim ? -lim : vx > lim ? lim : vx;
+                vy = vy < -lim ? -lim : vy > lim ? lim : vy;
+                cx = ((int32_t)readRaw<Register::OFX, Safe>() >> 16) + vx * projH / sz;
+                cy = ((int32_t)readRaw<Register::OFY, Safe>() >> 16) + vy * projH / sz;
+            }
             int32_t w = sizeW * projH / sz, h = sizeH * projH / sz;
             if (w < 1) w = 1;
             if (h < 1) h = 1;
             if (w > 256) w = 256;
             if (h > 256) h = 256;
-            const int32_t x0 = c.x - w / 2, y0 = c.y - h / 2;
+            const int32_t x0 = cx - w / 2, y0 = cy - h / 2;
             if (x0 + w < 0 || x0 >= screen.width || y0 + h < 0 || y0 >= screen.height) continue;
             if (balloc.remaining() < PARTICLE_BUMP_BYTES * 4) return;
 
