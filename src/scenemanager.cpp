@@ -14,6 +14,7 @@
 #include "gtemath.hh"
 #include "interactmath.hh"
 #include "networkmanager.hh"
+#include "memorycardmanager.hh"
 #if defined(PSXSPLASH_PROFILER)
 #include "common/syscalls/syscalls.h"
 #endif
@@ -2207,6 +2208,10 @@ void psxsplash::SceneManager::clearScene() {
     // 1. Shut down the Lua VM first - frees ALL Lua-allocated memory
     //    (bytecode, strings, tables, registry) in one shot via lua_close.
     L.Shutdown();
+#if PSXSPLASH_FEATURE_MEMCARD
+    // The save buffer, if a script used the card this scene.
+    MemoryCardManager::Get().releaseBuffer();
+#endif
 
     // Streamed geometry pool (StreamReader was drained before we got here).
 #if PSXSPLASH_FEATURE_STREAMING

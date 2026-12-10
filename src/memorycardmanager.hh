@@ -90,8 +90,20 @@ class MemoryCardManager {
     /** Builds the Sony filename (region + product + key) into out[21]. */
     void buildFilename(const char* key, char out[21]);
 
+    /**
+     * Frees the save/load scratch buffer. The first save or load of a scene
+     * allocates it, and the scene teardown gives it back, so a scene that never
+     * touches the card does not hold it.
+     */
+    void releaseBuffer();
+
+    static constexpr uint32_t c_bufferSize = 16384;
+
   private:
     MemoryCardManager() = default;
+
+    uint8_t* buffer();
+    uint8_t* m_buffer = nullptr;
 
     psyqo::GPU* m_gpu = nullptr;
     psyqo::MemoryCard m_card;

@@ -1,5 +1,6 @@
 #include "memorycardmanager.hh"
 
+#include <psyqo/alloc.h>
 #include <psyqo/gpu.hh>
 
 #include "luatableserializer.hh"
@@ -7,12 +8,24 @@
 namespace psxsplash {
 
 // Scratch buffer for serialize/deserialize. 16 KiB comfortably covers a couple
-// of card blocks of game state while staying tiny relative to the 2 MiB of RAM.
-static uint8_t s_buffer[16384];
+// of card blocks of game state. It lives on the heap from the scene's first
+// save or load until the scene is torn down (SceneManager::clearScene), so it
+// is freed before the splashpack under it and leaves no hole.
+static const char* const c_noBuffer = "not enough memory for the save buffer";
 
 MemoryCardManager& MemoryCardManager::Get() {
     static MemoryCardManager instance;
     return instance;
+}
+
+uint8_t* MemoryCardManager::buffer() {
+    if (!m_buffer) m_buffer = static_cast<uint8_t*>(psyqo_malloc(c_bufferSize));
+    return m_buffer;
+}
+
+void MemoryCardManager::releaseBuffer() {
+    if (m_buffer) psyqo_free(m_buffer);
+    m_buffer = nullptr;
 }
 
 void MemoryCardManager::prepare(psyqo::GPU& gpu) {
@@ -66,9 +79,11 @@ const char* MemoryCardManager::format(Port port) {
 
 const char* MemoryCardManager::save(Port port, const char* key, const char* titleOrNull, psyqo::Lua& lua,
                                     int tableIdx) {
+    uint8_t* buf = buffer();
+    if (!buf) return c_noBuffer;
     uint32_t size = 0;
     const char* serError = nullptr;
-    if (!LuaTableSerializer::serialize(lua, tableIdx, s_buffer, sizeof(s_buffer), &size, &serError)) {
+    if (!LuaTableSerializer::serialize(lua, tableIdx, buf, c_bufferSize, &size, &serError)) {
         return serError ? serError : "failed to serialize save data";
     }
 
@@ -80,22 +95,24 @@ const char* MemoryCardManager::save(Port port, const char* key, const char* titl
     buildFilename(key, filename);
 
     psyqo::MemoryCard::Error error =
-        m_fs.writeFileBlocking(*m_gpu, port, filename, title, m_config.icon, s_buffer, size);
+        m_fs.writeFileBlocking(*m_gpu, port, filename, title, m_config.icon, buf, size);
     if (error != psyqo::MemoryCard::Error::OK) return psyqo::MemoryCard::errorMessage(error);
     return nullptr;
 }
 
 const char* MemoryCardManager::load(Port port, const char* key, psyqo::Lua& lua) {
+    uint8_t* buf = buffer();
+    if (!buf) return c_noBuffer;
     char filename[21];
     buildFilename(key, filename);
 
     uint32_t length = 0;
     psyqo::MemoryCard::Error error =
-        m_fs.readFileBlocking(*m_gpu, port, filename, s_buffer, sizeof(s_buffer), &length);
+        m_fs.readFileBlocking(*m_gpu, port, filename, buf, c_bufferSize, &length);
     if (error != psyqo::MemoryCard::Error::OK) return psyqo::MemoryCard::errorMessage(error);
 
     const char* deError = nullptr;
-    if (!LuaTableSerializer::deserialize(lua, s_buffer, length, &deError)) {
+    if (!LuaTableSerializer::deserialize(lua, buf, length, &deError)) {
         return deError ? deError : "failed to deserialize save data";
     }
     return nullptr;
