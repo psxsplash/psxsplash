@@ -325,13 +325,30 @@ class Renderer final {
     const ShadowRecord* m_shadows = nullptr;
     int m_shadowCount = 0;
     const NavRegionSystem* m_shadowNav = nullptr;
-    // A blob that will be drawn this frame: its bucket, darkness and fan.
+    // A shadow that will be drawn this frame: its bucket and darkness, and for
+    // a blob its fan, for a silhouette the flatten matrix and the floor point
+    // it is relative to (shadowmath.hh).
     struct ShadowDraw {
         const GameObject* obj;
         int32_t bucket;
         uint8_t dark;
+        uint8_t mode;
+        uint16_t objectIndex;
         psyqo::Vertex sxy[1 + shadowmath::kRimVerts];
+        int16_t flat[9];
+        int32_t floorX, floorY, floorZ;
     };
+    psyqo::Vec3 m_shadowCameraPosition;
+    // A silhouette's triangles, between its mask passes.
+    void renderSilhouette(const ShadowDraw& d, OT& ot, Balloc& balloc);
+    void prepareSilhouette(const ShadowRecord& rec, GameObject* obj, int32_t cx, int32_t middle, int32_t cz,
+                           int32_t floorY, uint16_t region, int32_t fade, const psyqo::Vec3& cameraPosition,
+                           int32_t fogFarSZ);
+    // Rotation and translation for vertices in a frame with rotation rot
+    // and origin pos (world space): flattened, then through the camera.
+    // Also returns them, for a skin's per-bone transforms.
+    void silhouetteTransform(const ShadowDraw& d, const psyqo::Matrix33& rot, const psyqo::Vec3& pos,
+                             psyqo::Matrix33& outRot, psyqo::Vec3& outTrans);
     ShadowDraw m_shadowDraws[MAX_SCENE_SHADOWS];
     int m_shadowDrawCount = 0;
     // The deepest bucket the current object's triangles may take: one in
