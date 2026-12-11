@@ -19,7 +19,9 @@ namespace psxsplash {
 // authors its panels - a bezel, a gauge, four keys and their lamps - spends
 // dozens per panel, so the pool is the budget for the whole approach. 256
 // elements is ~29 KB of static RAM, which buys every canvas in a scene being
-// authored rather than a handful.
+// authored rather than a handful. The pools are allocated on the heap when a scene
+// (or a loading screen) has canvases, sized to what it authored, so a game that
+// builds no UI does not pay for them.
 static constexpr int UI_MAX_CANVASES  = 24;
 static constexpr int UI_MAX_ELEMENTS  = 256;
 static constexpr int UI_TEXT_BUF      = 64;
@@ -101,7 +103,20 @@ struct UIFontDesc {
 
 class UISystem {
 public:
+    UISystem() = default;
+    ~UISystem() { release(); }
+    UISystem(const UISystem&) = delete;
+    UISystem& operator=(const UISystem&) = delete;
+
+    /// Frees the canvas/element pools from the previous load (if any).
     void init(psyqo::Font<>& systemFont);
+
+    /// Frees the canvas/element pools and forgets every canvas. Must run
+    /// before the splashpack the names point into is freed.
+    void release();
+
+    /// Heap bytes held by the pools (0 when nothing is loaded).
+    uint32_t poolBytes() const { return m_poolBytes; }
 
     /// Called from SplashPackLoader after splashpack is loaded.
     /// Parses font descriptors (before canvas data) and canvas/element tables.
@@ -169,14 +184,18 @@ private:
     UIFontDesc m_fontDescs[UI_MAX_FONTS - 1]; // descriptors from splashpack
     int m_fontCount = 0; // number of custom fonts (0-3)
 
-    UICanvas  m_canvases[UI_MAX_CANVASES];
-    UIElement m_elements[UI_MAX_ELEMENTS];
+    // One heap block, sized at load: canvases, then elements, then one pending
+    // text slot per element. Null with zero counts when nothing is loaded.
+    struct PendingText { int16_t x, y; uint8_t r, g, b; const char* text; };
+    void*      m_pool = nullptr;
+    uint32_t   m_poolBytes = 0;
+    UICanvas*  m_canvases = nullptr;
+    UIElement* m_elements = nullptr;
     int m_canvasCount  = 0;
     int m_elementCount = 0;
 
     // Pending text for system font only (custom fonts render in OT)
-    struct PendingText { int16_t x, y; uint8_t r, g, b; const char* text; };
-    PendingText m_pendingTexts[UI_MAX_ELEMENTS];
+    PendingText* m_pendingTexts = nullptr;
     int m_pendingTextCount = 0;
 
     /// Resolve which Font to use for system font (fontIndex 0).

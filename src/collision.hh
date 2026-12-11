@@ -99,9 +99,20 @@ public:
     static constexpr int MAX_COLLISION_RESULTS = 32;
 
     CollisionSystem() = default;
+    ~CollisionSystem() { release(); }
+    CollisionSystem(const CollisionSystem&) = delete;
+    CollisionSystem& operator=(const CollisionSystem&) = delete;
 
-    void init();
+    /// Allocates room for a scene's colliders and trigger boxes (capped at
+    /// MAX_COLLIDERS / MAX_TRIGGER_BOXES) in one heap block. A scene with
+    /// neither allocates nothing, and every query below is then a no-op.
+    void init(int colliderCount, int triggerBoxCount);
+    /// Frees the block. Runs with the scene teardown.
+    void release();
     void reset();
+
+    /// Heap bytes held for the loaded scene (0 when it has no colliders/triggers).
+    uint32_t storageBytes() const { return m_storageBytes; }
 
     void registerCollider(uint16_t gameObjectIndex, const AABB& localBounds,
                           CollisionType type, CollisionMask mask);
@@ -122,18 +133,26 @@ public:
     int getColliderCount() const { return m_colliderCount; }
 
 private:
-    CollisionData m_colliders[MAX_COLLIDERS];
+    // All of these point into m_storage (null when the scene has none). The grid
+    // and results exist only with colliders; the pairs only with trigger boxes
+    // (each box makes at most one pair with the player).
+    void* m_storage = nullptr;
+    uint32_t m_storageBytes = 0;
+
+    CollisionData* m_colliders = nullptr;
+    int m_colliderCapacity = 0;
     int m_colliderCount = 0;
 
-    TriggerBoxData m_triggerBoxes[MAX_TRIGGER_BOXES];
+    TriggerBoxData* m_triggerBoxes = nullptr;
+    int m_triggerBoxCapacity = 0;
     int m_triggerBoxCount = 0;
 
-    SpatialGrid m_grid;
+    SpatialGrid* m_grid = nullptr;
 
-    CollisionResult m_results[MAX_COLLISION_RESULTS];
+    CollisionResult* m_results = nullptr;
     int m_resultCount = 0;
 
-    TriggerPair m_triggerPairs[MAX_TRIGGER_PAIRS];
+    TriggerPair* m_triggerPairs = nullptr;
     int m_triggerPairCount = 0;
 
     bool testAABB(const AABB& a, const AABB& b,

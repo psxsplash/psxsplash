@@ -374,7 +374,10 @@ void LoadingScreen::renderInitialAndFree(psyqo::GPU& gpu) {
     // Restore normal scissor for the active framebuffer
     gpu.enableScissor();
 
-    // FREE all loaded data - the splashpack needs this memory
+    // FREE all loaded data - the splashpack needs this memory. The UI pools
+    // were allocated after the pack, so both blocks go back together and
+    // updateProgress only reads the cached bar layout from here on.
+    m_ui.release();
     FileLoader::Get().FreeFile(m_data);
     m_data = nullptr;
     m_dataSize = 0;
