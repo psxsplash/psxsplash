@@ -36,7 +36,10 @@ static constexpr int MAX_SCENE_SHADOWS = 32;
 enum ShadowMode : uint8_t {
     SHADOW_OFF = 0,
     SHADOW_BLOB = 1,
-    SHADOW_SILHOUETTE = 2,  ///< reserved; drawn as nothing, like any unknown mode
+    /// The caster's own triangles flattened onto the floor plane along the
+    /// main light, drawn with the GPU mask bit set and checked so overlapping
+    /// triangles darken each pixel once (shadowrender.cpp).
+    SHADOW_SILHOUETTE = 2,
 };
 
 /// A shadow as stored in the splashpack (v28). The shadow table is a uint16
@@ -57,9 +60,9 @@ static constexpr int kRimVerts = 8;
 static constexpr int32_t kRimCos[kRimVerts] = {4096, 2896, 0, -2896, -4096, -2896, 0, 2896};
 static constexpr int32_t kRimSin[kRimVerts] = {0, 2896, 4096, 2896, 0, -2896, -4096, -2896};
 
-/// Copies the blob records of a shadow table (`table` points at its count)
-/// whose object index is below objectCount into out, at most max of them, and
-/// returns how many. Records of any other mode are left out.
+/// Copies the blob and silhouette records of a shadow table (`table` points at
+/// its count) whose object index is below objectCount into out, at most max of
+/// them, and returns how many. Records of any other mode are left out.
 inline int parseTable(const uint8_t* table, uint16_t objectCount, ShadowRecord* out, int max) {
     uint16_t count = (uint16_t)(table[0] | (table[1] << 8));
     const uint8_t* p = table + 4;
@@ -71,7 +74,7 @@ inline int parseTable(const uint8_t* table, uint16_t objectCount, ShadowRecord* 
         r.darkness = p[3];
         r.size = (uint16_t)(p[4] | (p[5] << 8));
         r.fadeHeight = (uint16_t)(p[6] | (p[7] << 8));
-        if (r.mode != SHADOW_BLOB || r.gameObjectIndex >= objectCount) continue;
+        if ((r.mode != SHADOW_BLOB && r.mode != SHADOW_SILHOUETTE) || r.gameObjectIndex >= objectCount) continue;
         out[n++] = r;
     }
     return n;
@@ -108,6 +111,70 @@ inline uint8_t blobDarkness(uint8_t darkness, int32_t fade, int32_t edge, int32_
     if (d < 0) d = 0;
     if (d > 255) d = 255;
     return (uint8_t)d;
+}
+
+// Silhouettes. A point p goes along the light L (Y down, so L.y > 0 for a
+// light above) until it meets the floor plane through the point under the
+// caster. Relative to that point the plane is y = a*x + b*z, and with the
+// light's slopes sx = L.x / L.y, sz = L.z / L.y the move is p' = p + d * (sx,
+// 1, sz) where d = (a*x + b*z - y) / k, k = 1 - a*sx - b*sz. That is linear in
+// p, so it is a 3x3 matrix the renderer folds into the GTE rotation, and the
+// caster's own vertices go through RTPT unchanged.
+
+/// Light slopes are clamped to this (4.12): a light lower than about 27
+/// degrees above the horizon casts as if it were at 27 degrees.
+static constexpr int32_t kMaxLightSlope = 2 * 4096;
+/// Floor slopes are clamped to this (4.12, 45 degrees).
+static constexpr int32_t kMaxFloorSlope = 4096;
+/// Below this k (4.12) the light grazes the floor and the shadow is skipped.
+static constexpr int32_t kMinFlattenK = 1024;
+
+/// Slopes (4.12) of the light direction (dx, dy, dz) from the light to the
+/// caster. A light level with the caster or below it gives straight down.
+inline void lightSlopes(int32_t dx, int32_t dy, int32_t dz, int32_t& sx, int32_t& sz) {
+    sx = sz = 0;
+    if (dy <= 0) return;
+    // Bring every component under 2^18 so the << 12 fits 32 bits.
+    while (dy >= (1 << 18) || dx >= (1 << 18) || dx <= -(1 << 18) || dz >= (1 << 18) || dz <= -(1 << 18)) {
+        dx >>= 1; dy >>= 1; dz >>= 1;
+    }
+    if (dy <= 0) return;
+    sx = (dx << 12) / dy;
+    sz = (dz << 12) / dy;
+    if (sx > kMaxLightSlope) sx = kMaxLightSlope;
+    if (sx < -kMaxLightSlope) sx = -kMaxLightSlope;
+    if (sz > kMaxLightSlope) sz = kMaxLightSlope;
+    if (sz < -kMaxLightSlope) sz = -kMaxLightSlope;
+}
+
+inline int16_t clamp16(int32_t v) { return (int16_t)(v > 0x7FFF ? 0x7FFF : v < -0x7FFF ? -0x7FFF : v); }
+
+/// The flatten matrix (4.12, row-major) for light slopes sx, sz and floor
+/// slopes a, b. Returns false when the light grazes the floor (no shadow).
+inline bool flattenMatrix(int32_t sx, int32_t sz, int32_t a, int32_t b, int16_t out[9]) {
+    if (a > kMaxFloorSlope) a = kMaxFloorSlope;
+    if (a < -kMaxFloorSlope) a = -kMaxFloorSlope;
+    if (b > kMaxFloorSlope) b = kMaxFloorSlope;
+    if (b < -kMaxFloorSlope) b = -kMaxFloorSlope;
+    const int32_t k = 4096 - ((a * sx + b * sz) >> 12);
+    if (k < kMinFlattenK) return false;
+    out[0] = clamp16(4096 + (sx * a) / k);
+    out[1] = clamp16(-(sx << 12) / k);
+    out[2] = clamp16((sx * b) / k);
+    out[3] = clamp16((a << 12) / k);
+    out[4] = clamp16(4096 - (4096 << 12) / k);
+    out[5] = clamp16((b << 12) / k);
+    out[6] = clamp16((sz * a) / k);
+    out[7] = clamp16(-(sz << 12) / k);
+    out[8] = clamp16(4096 + (sz * b) / k);
+    return true;
+}
+
+/// out = m * v, m 4.12, v and out in position units.
+inline void apply(const int16_t m[9], int32_t vx, int32_t vy, int32_t vz, int32_t& ox, int32_t& oy, int32_t& oz) {
+    ox = (int32_t)(((int64_t)m[0] * vx + (int64_t)m[1] * vy + (int64_t)m[2] * vz) >> 12);
+    oy = (int32_t)(((int64_t)m[3] * vx + (int64_t)m[4] * vy + (int64_t)m[5] * vz) >> 12);
+    oz = (int32_t)(((int64_t)m[6] * vx + (int64_t)m[7] * vy + (int64_t)m[8] * vz) >> 12);
 }
 
 }  // namespace shadowmath
