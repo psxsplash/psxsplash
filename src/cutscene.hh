@@ -131,6 +131,14 @@ struct Cutscene {
 void captureLightTrack(CutsceneTrack& track, const PointLight* light);
 void applyLightTrack(CutsceneTrack& track, PointLight* light, uint16_t frame, uint16_t subFrame);
 
+/// Object, UI, rumble and light tracks: the ones cutscenes and animations both
+/// play. Capture reads the current state into initialValues; apply writes the
+/// state at frame/subFrame, for a track with keyframes. Other track types are
+/// left alone. ui, controls and sceneMgr may be null.
+void captureSharedTrack(CutsceneTrack& track, UISystem* ui, SceneManager* sceneMgr);
+void applySharedTrack(CutsceneTrack& track, uint16_t frame, uint16_t subFrame, UISystem* ui,
+                      Controls* controls, SceneManager* sceneMgr, const psyqo::Trig<>& trig);
+
 /// Screen effect tracks (cutscenes only). Capture reads the current effect
 /// state into initialValues; apply writes the state at frame/subFrame.
 namespace screenfx { struct State; }
