@@ -65,8 +65,6 @@ class TileSystem {
                   Renderer::Balloc& balloc);
 
   private:
-    psyqo::PrimPieces::TPageAttr makeTPage() const;
-
     const TileCell* m_cells = nullptr;      // points into splashpack data
     const TileObject* m_objects = nullptr;  // points into splashpack data
     int m_objectCount = 0;

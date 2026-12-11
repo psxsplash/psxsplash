@@ -114,6 +114,8 @@ class SpriteSystem {
     /// Resolved atlas coordinates for a sheet, or null if out of range. The tile
     /// system uses this to draw a tilemap from a sheet it does not itself own.
     const SpriteSheet* sheet(int i) const;
+    /// The texture page a sheet is drawn from; the tile system draws with it too.
+    static psyqo::PrimPieces::TPageAttr makeTPage(const SpriteSheet& sheet);
 
   private:
     bool valid(int id) const { return id >= 0 && id < SPRITE_MAX && m_sprites[id].active; }
@@ -121,8 +123,6 @@ class SpriteSystem {
     void renderSprite(SpriteInstance& s, int depth,
                       Renderer::OT& ot,
                       Renderer::Balloc& balloc);
-
-    static psyqo::PrimPieces::TPageAttr makeTPage(const SpriteSheet& sheet);
 
     SpriteSheet m_sheets[SPRITE_MAX_SHEETS];
     SpriteAnim m_anims[SPRITE_MAX_ANIMS];

@@ -12,31 +12,21 @@ void BVHManager::initialize(const BVHNode *nodes, uint16_t nodeCount,
 }
 
 
-int BVHManager::cullFrustum(const Frustum &frustum, TriangleRef *outRefs,
-                            int maxRefs) const {
-  if (!isLoaded() || m_nodeCount == 0)
-    return 0;
-
-  return traverseFrustum(0, frustum, outRefs, 0, maxRefs);
-}
-
-int BVHManager::traverseFrustum(int nodeIndex, const Frustum &frustum,
-                                TriangleRef *outRefs, int currentCount,
-                                int maxRefs) const {
-
+template <typename Test>
+int BVHManager::collect(const Test &test, TriangleRef *outRefs,
+                        int maxRefs) const {
+  // Iterative traversal using explicit stack.
   uint16_t stack[32];
   int top = 0;
+  int currentCount = 0;
 
-  if (nodeIndex < 0 || nodeIndex >= m_nodeCount)
-    return currentCount;
-
-  stack[top++] = (uint16_t)nodeIndex;
+  stack[top++] = 0;
 
   while (top > 0 && currentCount < maxRefs) {
     uint16_t idx = stack[--top];
     const BVHNode &node = m_nodes[idx];
 
-    if (!frustum.testAABB(node))
+    if (!test(node))
       continue;
 
     if (node.isLeaf()) {
@@ -63,57 +53,26 @@ int BVHManager::traverseFrustum(int nodeIndex, const Frustum &frustum,
   return currentCount;
 }
 
+int BVHManager::cullFrustum(const Frustum &frustum, TriangleRef *outRefs,
+                            int maxRefs) const {
+  if (!isLoaded() || m_nodeCount == 0)
+    return 0;
+
+  return collect([&](const BVHNode &node) { return frustum.testAABB(node); },
+                 outRefs, maxRefs);
+}
+
 int BVHManager::queryRegion(int32_t minX, int32_t minY, int32_t minZ,
                             int32_t maxX, int32_t maxY, int32_t maxZ,
                             TriangleRef *outRefs, int maxRefs) const {
   if (!isLoaded() || m_nodeCount == 0)
     return 0;
 
-  return traverseRegion(0, minX, minY, minZ, maxX, maxY, maxZ, outRefs, 0,
-                        maxRefs);
-}
-
-int BVHManager::traverseRegion(int nodeIndex, int32_t qMinX, int32_t qMinY,
-                               int32_t qMinZ, int32_t qMaxX, int32_t qMaxY,
-                               int32_t qMaxZ, TriangleRef *outRefs,
-                               int currentCount, int maxRefs) const {
-  // Iterative traversal using explicit stack.
-  uint16_t stack[32];
-  int top = 0;
-
-  if (nodeIndex < 0 || nodeIndex >= m_nodeCount)
-    return currentCount;
-
-  stack[top++] = (uint16_t)nodeIndex;
-
-  while (top > 0 && currentCount < maxRefs) {
-    uint16_t idx = stack[--top];
-    const BVHNode &node = m_nodes[idx];
-
-    if (!aabbOverlap(node, qMinX, qMinY, qMinZ, qMaxX, qMaxY, qMaxZ))
-      continue;
-
-    if (node.isLeaf()) {
-      int count = node.triangleCount;
-      int available = maxRefs - currentCount;
-      if (count > available)
-        count = available;
-      for (int i = 0; i < count; i++) {
-        outRefs[currentCount + i] = m_triangleRefs[node.firstTriangle + i];
-      }
-      currentCount += count;
-      continue;
-    }
-
-    if (node.rightChild != 0xFFFF && top < 32) {
-      stack[top++] = node.rightChild;
-    }
-    if (node.leftChild != 0xFFFF && top < 32) {
-      stack[top++] = node.leftChild;
-    }
-  }
-
-  return currentCount;
+  return collect(
+      [&](const BVHNode &node) {
+        return aabbOverlap(node, minX, minY, minZ, maxX, maxY, maxZ);
+      },
+      outRefs, maxRefs);
 }
 
 bool BVHManager::aabbOverlap(const BVHNode &node, int32_t qMinX, int32_t qMinY,
