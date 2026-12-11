@@ -58,10 +58,10 @@ void putRecord(uint8_t* p, uint16_t obj, uint8_t mode, uint8_t dark, uint16_t si
 }
 }  // namespace
 
-TEST(table_parse_keeps_blobs_only) {
+TEST(table_parse_keeps_blobs_and_silhouettes) {
     uint8_t t[4 + 4 * 8] = {4, 0, 0, 0};
     putRecord(t + 4, 3, SHADOW_BLOB, 153, 20, 102);
-    putRecord(t + 12, 4, SHADOW_SILHOUETTE, 200, 20, 102);  // reserved: off
+    putRecord(t + 12, 4, 7, 200, 20, 102);                  // unknown mode: off
     putRecord(t + 20, 900, SHADOW_BLOB, 10, 20, 102);       // past the objects
     putRecord(t + 28, 0x0102, SHADOW_BLOB, 255, 0x1234, 0xBEEF);
     ShadowRecord out[4];
@@ -74,6 +74,12 @@ TEST(table_parse_keeps_blobs_only) {
     CHECK_EQ(out[1].gameObjectIndex, 0x0102);
     CHECK_EQ(out[1].size, 0x1234);
     CHECK_EQ(out[1].fadeHeight, 0xBEEF);
+    // A silhouette record is kept with its mode.
+    putRecord(t + 12, 4, SHADOW_SILHOUETTE, 200, 20, 102);
+    CHECK_EQ(parseTable(t, 500, out, 4), 3);
+    CHECK_EQ(out[1].gameObjectIndex, 4);
+    CHECK_EQ(out[1].mode, SHADOW_SILHOUETTE);
+    CHECK_EQ(out[1].darkness, 200);
     // The cap.
     CHECK_EQ(parseTable(t, 500, out, 1), 1);
     // Empty table.
@@ -124,6 +130,59 @@ TEST(rim_is_a_circle) {
         CHECK(fabs(kRimCos[i] - 4096 * cos(a)) < 1);
         CHECK(fabs(kRimSin[i] - 4096 * sin(a)) < 1);
     }
+}
+
+// A flattened point lies on the floor plane and moved along the light.
+static void checkFlatten(int32_t sx, int32_t sz, int32_t a, int32_t b) {
+    int16_t m[9] = {};
+    CHECK(flattenMatrix(sx, sz, a, b, m));
+    const int32_t pts[4][3] = {{0, -40960, 0}, {8192, -20480, -4096}, {-12288, -4096, 16384}, {3000, 0, -7000}};
+    for (const auto& p : pts) {
+        int32_t x, y, z;
+        apply(m, p[0], p[1], p[2], x, y, z);
+        // On the plane y = (a x + b z) / 4096.
+        const int64_t onPlane = ((int64_t)a * x + (int64_t)b * z) >> 12;
+        CHECK(llabs(y - onPlane) <= 24);
+        // Moved along (sx, 4096, sz): dx * 4096 == sx * dy (and z).
+        const int64_t dy = y - p[1];
+        CHECK(llabs((int64_t)(x - p[0]) * 4096 - (int64_t)sx * dy) <= 4096LL * 24);
+        CHECK(llabs((int64_t)(z - p[2]) * 4096 - (int64_t)sz * dy) <= 4096LL * 24);
+    }
+}
+
+TEST(silhouette_flatten) {
+    // Straight down onto flat ground: x and z kept, y to 0.
+    int16_t m[9] = {};
+    CHECK(flattenMatrix(0, 0, 0, 0, m));
+    CHECK_EQ(m[0], 4096); CHECK_EQ(m[1], 0); CHECK_EQ(m[2], 0);
+    CHECK_EQ(m[3], 0); CHECK_EQ(m[4], 0); CHECK_EQ(m[5], 0);
+    CHECK_EQ(m[6], 0); CHECK_EQ(m[7], 0); CHECK_EQ(m[8], 4096);
+    checkFlatten(0, 0, 0, 0);
+    checkFlatten(2048, -1024, 0, 0);
+    checkFlatten(4096, 4096, 0, 0);
+    checkFlatten(0, 0, 1024, -512);
+    checkFlatten(-3000, 1500, 800, 400);
+    // A light grazing a floor that faces away from it casts nothing.
+    CHECK(!flattenMatrix(kMaxLightSlope, 0, kMaxFloorSlope, 0, m));
+}
+
+TEST(silhouette_light_slopes) {
+    int32_t sx, sz;
+    lightSlopes(0, 4096, 0, sx, sz);
+    CHECK_EQ(sx, 0); CHECK_EQ(sz, 0);
+    lightSlopes(2048, 4096, -4096, sx, sz);
+    CHECK_EQ(sx, 2048); CHECK_EQ(sz, -4096);
+    // Level with or below the caster: straight down.
+    lightSlopes(4096, 0, 0, sx, sz);
+    CHECK_EQ(sx, 0);
+    lightSlopes(4096, -100, 0, sx, sz);
+    CHECK_EQ(sx, 0);
+    // Low lights clamp; big world distances do not overflow.
+    lightSlopes(40960000, 4096000, 0, sx, sz);
+    CHECK_EQ(sx, kMaxLightSlope);
+    lightSlopes(-300000000, 400000000, 100000000, sx, sz);
+    CHECK(sx > -3100 && sx < -3040);
+    CHECK(sz > 1000 && sz < 1050);
 }
 
 int main() { return psxsplash::test::runAll(); }
