@@ -1299,14 +1299,13 @@ void psxsplash::Renderer::clipTriangle(const Tri& tri, const psyqo::Vertex proje
 // Render paths
 // ============================================================================
 
-void psxsplash::Renderer::Render(eastl::vector<GameObject*>& objects) {
-    psyqo::Kernel::assert(m_currentCamera != nullptr, "PSXSPLASH: Tried to render without an active camera");
+uint8_t psxsplash::Renderer::beginFrame() {
     // Re-sync GTE H register each frame (supports dynamic FOV / cutscene H tracks)
     setProjectionH(screenProjH());
     ScreenFx::get().beginFrame();
     beginSplitFrame();
     uint8_t parity = m_gpu.getParity();
-    auto& ot = *m_ots[parity]; auto& clear = m_clear[parity]; auto& balloc = *m_ballocs[parity];
+    auto& ot = *m_ots[parity]; auto& balloc = *m_ballocs[parity];
     notePeakBump(balloc);
     balloc.reset();
     auto& ditherCmd = balloc.allocateFragment<psyqo::Prim::TPage>();
@@ -1314,6 +1313,72 @@ void psxsplash::Renderer::Render(eastl::vector<GameObject*>& objects) {
     ditherCmd.primitive.attr.set(psyqo::Prim::TPageAttr::FullBackAndFullFront);
     ot.insert(ditherCmd, m_otSize - 1);
     beginCaptureTags();
+    return parity;
+}
+
+void psxsplash::Renderer::endFrame(uint8_t parity) {
+    auto& ot = *m_ots[parity]; auto& clear = m_clear[parity]; auto& balloc = *m_ballocs[parity];
+    // Sprites go in before the UI: both head-insert, so inserting the UI
+    // later is what keeps it on top within its band.
+    ScreenFx::get().drawWorld(ot, balloc, parity, m_otSize);
+#if PSXSPLASH_FEATURE_SPRITES
+    if (m_tileSystem) m_tileSystem->renderOT(ot, balloc);
+    if (m_spriteSystem) m_spriteSystem->renderOT(ot, balloc);
+#endif
+#if PSXSPLASH_FEATURE_UI
+    if (m_uiSystem) m_uiSystem->renderOT(m_gpu, ot, balloc);
+#endif
+#ifdef PSXSPLASH_MEMOVERLAY
+    if (m_memOverlay) m_memOverlay->renderOT(ot, balloc);
+#endif
+#ifdef PSXSPLASH_PROFILER
+    psxsplash::debug::Profiler::getInstance().renderOT(ot, balloc);
+#endif
+    endCaptureTags();
+    frameClear(clear.primitive);
+    emitPaletteUploads(ot, balloc);
+    m_gpu.chain(clear); m_gpu.chain(ot);
+#if PSXSPLASH_FEATURE_UI
+    if (m_uiSystem) m_uiSystem->renderText(m_gpu);
+#endif
+#ifdef PSXSPLASH_MEMOVERLAY
+    if (m_memOverlay) m_memOverlay->renderText(m_gpu);
+#endif
+#ifdef PSXSPLASH_PROFILER
+    psxsplash::debug::Profiler::getInstance().renderText(m_gpu);
+#endif
+    ScreenFx::get().drawOverlay(m_gpu, balloc);
+    reportPeaks();
+    m_frameCount++;
+}
+
+void psxsplash::Renderer::renderMovedObjects(eastl::vector<GameObject*>& objects, const Frustum& frustum,
+                                             const psyqo::Vec3& cameraPosition, int32_t fogFarSZ,
+                                             OT& ot, Balloc& balloc) {
+    for (size_t oi = 0; oi < objects.size(); oi++) {
+        GameObject* obj = objects[oi];
+        if (!obj->isDrawn() || !obj->isDynamicMoved()) continue;
+        if (obj->isSkinned()) continue;
+        if (inHiddenRoom(obj)) continue;
+        BVHNode objBox;
+        objBox.minX = obj->aabbMinX; objBox.minY = obj->aabbMinY; objBox.minZ = obj->aabbMinZ;
+        objBox.maxX = obj->aabbMaxX; objBox.maxY = obj->aabbMaxY; objBox.maxZ = obj->aabbMaxZ;
+        if (!frustum.testAABB(objBox)) continue;
+        setupObjectTransform(obj, cameraPosition);
+        tagObject(oi, obj->polygons, obj->polyCount);
+        RENDER_LOST(m_lost.tris += obj->polyCount);
+        onScratchpadStack([&] {
+            for (int t = 0; t < obj->polyCount; t++) {
+                processTriangle(obj->polygons[t], fogFarSZ, ot, balloc, obj->uvOffset);
+            }
+        });
+    }
+}
+
+void psxsplash::Renderer::Render(eastl::vector<GameObject*>& objects) {
+    psyqo::Kernel::assert(m_currentCamera != nullptr, "PSXSPLASH: Tried to render without an active camera");
+    uint8_t parity = beginFrame();
+    auto& ot = *m_ots[parity]; auto& balloc = *m_ballocs[parity];
 
     psyqo::Vec3 cameraPosition = computeCameraViewPos();
     int32_t fogFarSZ = m_fog.fogFarSZ;
@@ -1351,56 +1416,14 @@ void psxsplash::Renderer::Render(eastl::vector<GameObject*>& objects) {
         m_particleSystem->renderOT(m_currentCamera->GetRotation(), cameraPosition, screenProjH(),
                                    m_nearSZ, (int32_t)m_otSize, fogFarSZ, ot, balloc);
 #endif
-    // Sprites go in before the UI: both head-insert, so inserting the UI
-    // later is what keeps it on top within its band.
-    ScreenFx::get().drawWorld(ot, balloc, parity, m_otSize);
-#if PSXSPLASH_FEATURE_SPRITES
-    if (m_tileSystem) m_tileSystem->renderOT(ot, balloc);
-    if (m_spriteSystem) m_spriteSystem->renderOT(ot, balloc);
-#endif
-#if PSXSPLASH_FEATURE_UI
-    if (m_uiSystem) m_uiSystem->renderOT(m_gpu, ot, balloc);
-#endif
-#ifdef PSXSPLASH_MEMOVERLAY
-    if (m_memOverlay) m_memOverlay->renderOT(ot, balloc);
-#endif
-#ifdef PSXSPLASH_PROFILER
-    psxsplash::debug::Profiler::getInstance().renderOT(ot, balloc);
-#endif
-    endCaptureTags();
-    frameClear(clear.primitive);
-    emitPaletteUploads(ot, balloc);
-    m_gpu.chain(clear); m_gpu.chain(ot);
-#if PSXSPLASH_FEATURE_UI
-    if (m_uiSystem) m_uiSystem->renderText(m_gpu);
-#endif
-#ifdef PSXSPLASH_MEMOVERLAY
-    if (m_memOverlay) m_memOverlay->renderText(m_gpu);
-#endif
-#ifdef PSXSPLASH_PROFILER
-    psxsplash::debug::Profiler::getInstance().renderText(m_gpu);
-#endif
-    ScreenFx::get().drawOverlay(m_gpu, balloc);
-    reportPeaks();
-    m_frameCount++;
+    endFrame(parity);
 }
 
 void psxsplash::Renderer::RenderWithBVH(eastl::vector<GameObject*>& objects, const BVHManager& bvh) {
     psyqo::Kernel::assert(m_currentCamera != nullptr, "PSXSPLASH: Tried to render without an active camera");
     if (!bvh.isLoaded()) { Render(objects); return; }
-    // Re-sync GTE H register each frame (supports dynamic FOV / cutscene H tracks)
-    setProjectionH(screenProjH());
-    ScreenFx::get().beginFrame();
-    beginSplitFrame();
-    uint8_t parity = m_gpu.getParity();
-    auto& ot = *m_ots[parity]; auto& clear = m_clear[parity]; auto& balloc = *m_ballocs[parity];
-    notePeakBump(balloc);
-    balloc.reset();
-    auto& ditherCmd2 = balloc.allocateFragment<psyqo::Prim::TPage>();
-    ditherCmd2.primitive.attr.setDithering(true);
-    ditherCmd2.primitive.attr.set(psyqo::Prim::TPageAttr::FullBackAndFullFront);
-    ot.insert(ditherCmd2, m_otSize - 1);
-    beginCaptureTags();
+    uint8_t parity = beginFrame();
+    auto& ot = *m_ots[parity]; auto& balloc = *m_ballocs[parity];
 
     Frustum frustum; m_currentCamera->ExtractFrustum(frustum);
     int visibleCount = bvh.cullFrustum(frustum, m_visibleRefs, m_visibleCapacity);
@@ -1450,23 +1473,7 @@ void psxsplash::Renderer::RenderWithBVH(eastl::vector<GameObject*>& objects, con
 
     // Second pass: render dynamically-moved objects (their BVH references are stale).
     // Uses per-object AABB frustum test then renders all triangles - like the non-BVH path.
-    for (size_t oi = 0; oi < objects.size(); oi++) {
-        GameObject* obj = objects[oi];
-        if (!obj->isDrawn() || !obj->isDynamicMoved()) continue;
-        if (obj->isSkinned()) continue;
-        BVHNode objBox;
-        objBox.minX = obj->aabbMinX; objBox.minY = obj->aabbMinY; objBox.minZ = obj->aabbMinZ;
-        objBox.maxX = obj->aabbMaxX; objBox.maxY = obj->aabbMaxY; objBox.maxZ = obj->aabbMaxZ;
-        if (!frustum.testAABB(objBox)) continue;
-        setupObjectTransform(obj, cameraPosition);
-        tagObject(oi, obj->polygons, obj->polyCount);
-        RENDER_LOST(m_lost.tris += obj->polyCount);
-        onScratchpadStack([&] {
-            for (int t = 0; t < obj->polyCount; t++) {
-                processTriangle(obj->polygons[t], fogFarSZ, ot, balloc, obj->uvOffset);
-            }
-        });
-    }
+    renderMovedObjects(objects, frustum, cameraPosition, fogFarSZ, ot, balloc);
 
 #if PSXSPLASH_FEATURE_SKIN
     renderSkinnedObjects(objects, cameraPosition, fogFarSZ, ot, balloc, &frustum);
@@ -1485,38 +1492,7 @@ void psxsplash::Renderer::RenderWithBVH(eastl::vector<GameObject*>& objects, con
 #if PSXSPLASH_FEATURE_BACKGROUNDS
     if (m_backgroundSystem) m_backgroundSystem->renderOT(ot, balloc, m_otSize);
 #endif
-    // Sprites go in before the UI: both head-insert, so inserting the UI
-    // later is what keeps it on top within its band.
-    ScreenFx::get().drawWorld(ot, balloc, parity, m_otSize);
-#if PSXSPLASH_FEATURE_SPRITES
-    if (m_tileSystem) m_tileSystem->renderOT(ot, balloc);
-    if (m_spriteSystem) m_spriteSystem->renderOT(ot, balloc);
-#endif
-#if PSXSPLASH_FEATURE_UI
-    if (m_uiSystem) m_uiSystem->renderOT(m_gpu, ot, balloc);
-#endif
-#ifdef PSXSPLASH_MEMOVERLAY
-    if (m_memOverlay) m_memOverlay->renderOT(ot, balloc);
-#endif
-#ifdef PSXSPLASH_PROFILER
-    psxsplash::debug::Profiler::getInstance().renderOT(ot, balloc);
-#endif
-    endCaptureTags();
-    frameClear(clear.primitive);
-    emitPaletteUploads(ot, balloc);
-    m_gpu.chain(clear); m_gpu.chain(ot);
-#if PSXSPLASH_FEATURE_UI
-    if (m_uiSystem) m_uiSystem->renderText(m_gpu);
-#endif
-#ifdef PSXSPLASH_MEMOVERLAY
-    if (m_memOverlay) m_memOverlay->renderText(m_gpu);
-#endif
-#ifdef PSXSPLASH_PROFILER
-    psxsplash::debug::Profiler::getInstance().renderText(m_gpu);
-#endif
-    ScreenFx::get().drawOverlay(m_gpu, balloc);
-    reportPeaks();
-    m_frameCount++;
+    endFrame(parity);
 }
 
 // ============================================================================
@@ -1734,26 +1710,36 @@ static bool projectAABBToScreen(
 // entire rooms through tiny distant slivers or nearly-closed doors.
 static constexpr int16_t MIN_PORTAL_SCREEN_DIM = 8;
 
+#ifdef PSXSPLASH_ROOM_DEBUG
+// One overlay line, clamped to the screen: a triangle with two corners on it.
+static void drawDebugLine(int16_t x0, int16_t y0, int16_t x1, int16_t y1, psyqo::Color color,
+                          psxsplash::Renderer::OT& ot, psxsplash::Renderer::Balloc& balloc) {
+    const int16_t maxX = currentScreen().width - 1, maxY = currentScreen().height - 1;
+    if (x0 < 0) x0 = 0; if (x0 > maxX) x0 = maxX;
+    if (y0 < 0) y0 = 0; if (y0 > maxY) y0 = maxY;
+    if (x1 < 0) x1 = 0; if (x1 > maxX) x1 = maxX;
+    if (y1 < 0) y1 = 0; if (y1 > maxY) y1 = maxY;
+
+    auto& tri = balloc.allocateFragment<psyqo::Prim::GouraudTriangle>();
+    tri.primitive.pointA.x = x0; tri.primitive.pointA.y = y0;
+    tri.primitive.pointB.x = x1; tri.primitive.pointB.y = y1;
+    tri.primitive.pointC.x = x1; tri.primitive.pointC.y = (int16_t)(y1 + 1);
+    tri.primitive.setColorA(color);
+    tri.primitive.setColorB(color);
+    tri.primitive.setColorC(color);
+    tri.primitive.setOpaque();
+    ot.insert(tri, 0);
+}
+#endif
+
 void psxsplash::Renderer::RenderWithRooms(eastl::vector<GameObject*>& objects,
     const RoomData* rooms, int roomCount, const PortalData* portals, int portalCount,
     const TriangleRef* roomTriRefs, const RoomCell* cells,
     const RoomPortalRef* roomPortalRefs, int cameraRoom) {
     psyqo::Kernel::assert(m_currentCamera != nullptr, "PSXSPLASH: Tried to render without an active camera");
     if (roomCount == 0 || rooms == nullptr) { Render(objects); return; }
-    // Re-sync GTE H register each frame (supports dynamic FOV / cutscene H tracks)
-    setProjectionH(screenProjH());
-    ScreenFx::get().beginFrame();
-    beginSplitFrame();
-
-    uint8_t parity = m_gpu.getParity();
-    auto& ot = *m_ots[parity]; auto& clear = m_clear[parity]; auto& balloc = *m_ballocs[parity];
-    notePeakBump(balloc);
-    balloc.reset();
-    auto& ditherCmd3 = balloc.allocateFragment<psyqo::Prim::TPage>();
-    ditherCmd3.primitive.attr.setDithering(true);
-    ditherCmd3.primitive.attr.set(psyqo::Prim::TPageAttr::FullBackAndFullFront);
-    ot.insert(ditherCmd3, m_otSize - 1);
-    beginCaptureTags();
+    uint8_t parity = beginFrame();
+    auto& ot = *m_ots[parity]; auto& balloc = *m_ballocs[parity];
 
     psyqo::Vec3 cameraPosition = computeCameraViewPos();
     int32_t fogFarSZ = m_fog.fogFarSZ;
@@ -2135,22 +2121,7 @@ void psxsplash::Renderer::RenderWithRooms(eastl::vector<GameObject*>& objects,
             for (int i = 0; i < 4; i++) {
                 int j = (i + 1) % 4;
                 if (!vis[i] || !vis[j]) continue;
-                int16_t x0 = sx[i], y0 = sy[i], x1 = sx[j], y1 = sy[j];
-                const int16_t maxX = currentScreen().width - 1, maxY = currentScreen().height - 1;
-                if (x0 < 0) x0 = 0; if (x0 > maxX) x0 = maxX;
-                if (y0 < 0) y0 = 0; if (y0 > maxY) y0 = maxY;
-                if (x1 < 0) x1 = 0; if (x1 > maxX) x1 = maxX;
-                if (y1 < 0) y1 = 0; if (y1 > maxY) y1 = maxY;
-
-                auto& tri = balloc.allocateFragment<psyqo::Prim::GouraudTriangle>();
-                tri.primitive.pointA.x = x0; tri.primitive.pointA.y = y0;
-                tri.primitive.pointB.x = x1; tri.primitive.pointB.y = y1;
-                tri.primitive.pointC.x = x1; tri.primitive.pointC.y = (int16_t)(y1 + 1);
-                tri.primitive.setColorA(lineColor);
-                tri.primitive.setColorB(lineColor);
-                tri.primitive.setColorC(lineColor);
-                tri.primitive.setOpaque();
-                ot.insert(tri, 0);
+                drawDebugLine(sx[i], sy[i], sx[j], sy[j], lineColor, ot, balloc);
             }
         }
 
@@ -2186,46 +2157,14 @@ void psxsplash::Renderer::RenderWithRooms(eastl::vector<GameObject*>& objects,
             for (int e = 0; e < 12; e++) {
                 int a = edges[e][0], b = edges[e][1];
                 if (!cvis[a] || !cvis[b]) continue;
-                int16_t x0 = csx[a], y0 = csy[a], x1 = csx[b], y1 = csy[b];
-                const int16_t maxX = currentScreen().width - 1, maxY = currentScreen().height - 1;
-                if (x0 < 0) x0 = 0; if (x0 > maxX) x0 = maxX;
-                if (y0 < 0) y0 = 0; if (y0 > maxY) y0 = maxY;
-                if (x1 < 0) x1 = 0; if (x1 > maxX) x1 = maxX;
-                if (y1 < 0) y1 = 0; if (y1 > maxY) y1 = maxY;
-
-                auto& tri = balloc.allocateFragment<psyqo::Prim::GouraudTriangle>();
-                tri.primitive.pointA.x = x0; tri.primitive.pointA.y = y0;
-                tri.primitive.pointB.x = x1; tri.primitive.pointB.y = y1;
-                tri.primitive.pointC.x = x1; tri.primitive.pointC.y = (int16_t)(y1 + 1);
-                tri.primitive.setColorA(boxColor);
-                tri.primitive.setColorB(boxColor);
-                tri.primitive.setColorC(boxColor);
-                tri.primitive.setOpaque();
-                ot.insert(tri, 0);
+                drawDebugLine(csx[a], csy[a], csx[b], csy[b], boxColor, ot, balloc);
             }
         }
     }
 #endif
 
     // Render dynamically-moved objects that bypass room/portal culling
-    for (size_t oi = 0; oi < objects.size(); oi++) {
-        GameObject* obj = objects[oi];
-        if (!obj->isDrawn() || !obj->isDynamicMoved()) continue;
-        if (obj->isSkinned()) continue;
-        if (inHiddenRoom(obj)) continue;
-        BVHNode objBox;
-        objBox.minX = obj->aabbMinX; objBox.minY = obj->aabbMinY; objBox.minZ = obj->aabbMinZ;
-        objBox.maxX = obj->aabbMaxX; objBox.maxY = obj->aabbMaxY; objBox.maxZ = obj->aabbMaxZ;
-        if (!frustum.testAABB(objBox)) continue;
-        setupObjectTransform(obj, cameraPosition);
-        tagObject(oi, obj->polygons, obj->polyCount);
-        RENDER_LOST(m_lost.tris += obj->polyCount);
-        onScratchpadStack([&] {
-            for (int t = 0; t < obj->polyCount; t++) {
-                processTriangle(obj->polygons[t], fogFarSZ, ot, balloc, obj->uvOffset);
-            }
-        });
-    }
+    renderMovedObjects(objects, frustum, cameraPosition, fogFarSZ, ot, balloc);
 
 #if PSXSPLASH_FEATURE_SKIN
     renderSkinnedObjects(objects, cameraPosition, fogFarSZ, ot, balloc, &frustum);
@@ -2245,38 +2184,7 @@ void psxsplash::Renderer::RenderWithRooms(eastl::vector<GameObject*>& objects,
 #if PSXSPLASH_FEATURE_BACKGROUNDS
     if (m_backgroundSystem) m_backgroundSystem->renderOT(ot, balloc, m_otSize);
 #endif
-    // Sprites go in before the UI: both head-insert, so inserting the UI
-    // later is what keeps it on top within its band.
-    ScreenFx::get().drawWorld(ot, balloc, parity, m_otSize);
-#if PSXSPLASH_FEATURE_SPRITES
-    if (m_tileSystem) m_tileSystem->renderOT(ot, balloc);
-    if (m_spriteSystem) m_spriteSystem->renderOT(ot, balloc);
-#endif
-#if PSXSPLASH_FEATURE_UI
-    if (m_uiSystem) m_uiSystem->renderOT(m_gpu, ot, balloc);
-#endif
-#ifdef PSXSPLASH_MEMOVERLAY
-    if (m_memOverlay) m_memOverlay->renderOT(ot, balloc);
-#endif
-#ifdef PSXSPLASH_PROFILER
-    psxsplash::debug::Profiler::getInstance().renderOT(ot, balloc);
-#endif
-    endCaptureTags();
-    frameClear(clear.primitive);
-    emitPaletteUploads(ot, balloc);
-    m_gpu.chain(clear); m_gpu.chain(ot);
-#if PSXSPLASH_FEATURE_UI
-    if (m_uiSystem) m_uiSystem->renderText(m_gpu);
-#endif
-#ifdef PSXSPLASH_MEMOVERLAY
-    if (m_memOverlay) m_memOverlay->renderText(m_gpu);
-#endif
-#ifdef PSXSPLASH_PROFILER
-    psxsplash::debug::Profiler::getInstance().renderText(m_gpu);
-#endif
-    ScreenFx::get().drawOverlay(m_gpu, balloc);
-    reportPeaks();
-    m_frameCount++;
+    endFrame(parity);
 }
 
 #if PSXSPLASH_FEATURE_SKIN

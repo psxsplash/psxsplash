@@ -238,6 +238,17 @@ class Renderer final {
     psyqo::Fragments::SimpleFragment<psyqo::Prim::FastFill> m_clear[2];
     Balloc* m_ballocs[2] = {nullptr, nullptr};
     uint32_t m_otSize = 0;
+
+    // What every Render* path does first and last. beginFrame resets this
+    // frame's OT and allocator and puts the dither page under everything; it
+    // returns the parity they are picked by. endFrame adds the 2D layers and
+    // overlays, chains the frame to the GPU and draws the text.
+    uint8_t beginFrame();
+    void endFrame(uint8_t parity);
+    // Objects that moved since the BVH or room data was built: culled by their
+    // own AABB, then drawn whole. Objects in a hidden room are skipped.
+    void renderMovedObjects(eastl::vector<GameObject*>& objects, const Frustum& frustum,
+                            const psyqo::Vec3& cameraPosition, int32_t fogFarSZ, OT& ot, Balloc& balloc);
     uint32_t m_bumpSize = 0;
     uint32_t m_peakBump = 0;
     int32_t m_peakZ = 0;
