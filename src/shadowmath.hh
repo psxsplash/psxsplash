@@ -2,6 +2,8 @@
 
 #include <stdint.h>
 
+#include "fade.hh"
+
 // Blob shadow arithmetic, free of psyqo and the GTE so that
 // tests/host/test_shadow.cpp compiles this exact code natively. The renderer
 // (renderer.cpp renderShadows) finds the floor and projects; what a blob looks
@@ -94,15 +96,7 @@ inline int32_t edgeFade(int32_t edgeDist, int32_t radius) {
 }
 
 /// The renderer's per-vertex fog amount at depth sz (processTriangle), 4.12.
-inline int32_t fogAmount(int32_t sz, int32_t fogFarSZ) {
-    if (fogFarSZ <= 0) return 0;
-    int32_t fogNear = fogFarSZ >> 3;
-    int32_t range = fogFarSZ - fogNear;
-    if (range < 1) range = 1;
-    if (sz <= fogNear) return 0;
-    if (sz >= fogFarSZ) return 4096;
-    return ((sz - fogNear) * 4096) / range;
-}
+inline int32_t fogAmount(int32_t sz, int32_t fogFarSZ) { return fade::fogIR(sz, fogFarSZ); }
 
 inline int32_t blobRadius(uint16_t size, int32_t fade) { return (int32_t)(((int64_t)size * fade) >> 12); }
 

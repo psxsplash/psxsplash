@@ -115,19 +115,6 @@ void TileSystem::objectCenterPixel(int i, int32_t* px, int32_t* pz) const {
 // Rendering
 // ============================================================================
 
-psyqo::PrimPieces::TPageAttr TileSystem::makeTPage() const {
-    psyqo::PrimPieces::TPageAttr attr;
-    attr.setPageX(m_sheet.texpageX);
-    attr.setPageY(m_sheet.texpageY);
-    switch (m_sheet.bitDepth) {
-        case 0: attr.set(psyqo::Prim::TPageAttr::Tex4Bits); break;
-        case 1: attr.set(psyqo::Prim::TPageAttr::Tex8Bits); break;
-        default: attr.set(psyqo::Prim::TPageAttr::Tex16Bits); break;
-    }
-    attr.setDithering(false);
-    return attr;
-}
-
 void TileSystem::renderOT(Renderer::OT& ot,
                           Renderer::Balloc& balloc) {
     if (!m_cells || !m_haveSheet || m_tileW == 0 || m_tileH == 0) return;
@@ -184,7 +171,7 @@ void TileSystem::renderOT(Renderer::OT& ot,
     // One TPage for the whole floor. Inserted last at this depth, so it draws
     // first - the LIFO trick the sprite system and the font both rely on.
     auto& tp = balloc.allocateFragment<psyqo::Prim::TPage>();
-    tp.primitive.attr = makeTPage();
+    tp.primitive.attr = SpriteSystem::makeTPage(m_sheet);
     ot.insert(tp, depth);
 }
 

@@ -109,20 +109,10 @@ private:
     uint16_t m_nodeCount = 0;
     uint16_t m_triangleRefCount = 0;
 
-    /// Recursive frustum culling traversal
-    int traverseFrustum(int nodeIndex,
-                        const Frustum& frustum,
-                        TriangleRef* outRefs,
-                        int currentCount,
-                        int maxRefs) const;
-
-    /// Recursive region query traversal
-    int traverseRegion(int nodeIndex,
-                       int32_t qMinX, int32_t qMinY, int32_t qMinZ,
-                       int32_t qMaxX, int32_t qMaxY, int32_t qMaxZ,
-                       TriangleRef* outRefs,
-                       int currentCount,
-                       int maxRefs) const;
+    /// Walk the tree from the root, skipping any subtree whose node fails
+    /// test, and copy the refs of each leaf that passes into outRefs.
+    template <typename Test>
+    int collect(const Test& test, TriangleRef* outRefs, int maxRefs) const;
 
     /// Test if two AABBs overlap
     static bool aabbOverlap(const BVHNode& node,
