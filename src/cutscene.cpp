@@ -70,78 +70,15 @@ bool CutscenePlayer::play(const char* name, bool loop) {
                             track.initialValues[0] = (int16_t)m_camera->GetProjectionH();
                         }
                         break;
-                    case TrackType::ObjectPosition:
-                        if (track.target) {
-                            track.initialValues[0] = (int16_t)track.target->position.x.value;
-                            track.initialValues[1] = (int16_t)track.target->position.y.value;
-                            track.initialValues[2] = (int16_t)track.target->position.z.value;
-                        }
-                        break;
-                    case TrackType::ObjectRotation:
-                        // Initial rotation angles: 0,0,0 (no way to extract Euler from matrix)
-                        break;
-                    case TrackType::ObjectActive:
-                        if (track.target) {
-                            track.initialValues[0] = track.target->isActive() ? 1 : 0;
-                        }
-                        break;
-                    case TrackType::ObjectUVOffset: {
-                        if (track.target) {
-                            track.initialValues[0] = track.target->uvOffset.u;
-                            track.initialValues[1] = track.target->uvOffset.v;
-                        }
-                        break;
-                    }
-                    case TrackType::UICanvasVisible:
-                        if (ui()) {
-                            track.initialValues[0] = ui()->isCanvasVisible(track.uiHandle) ? 1 : 0;
-                        }
-                        break;
-                    case TrackType::UIElementVisible:
-                        if (ui()) {
-                            track.initialValues[0] = ui()->isElementVisible(track.uiHandle) ? 1 : 0;
-                        }
-                        break;
-                    case TrackType::UIProgress:
-                        if (ui()) {
-                            track.initialValues[0] = ui()->getProgress(track.uiHandle);
-                        }
-                        break;
-                    case TrackType::UIPosition:
-                        if (ui()) {
-                            int16_t px, py;
-                            ui()->getPosition(track.uiHandle, px, py);
-                            track.initialValues[0] = px;
-                            track.initialValues[1] = py;
-                        }
-                        break;
-                    case TrackType::UIColor:
-                        if (ui()) {
-                            uint8_t cr, cg, cb;
-                            ui()->getColor(track.uiHandle, cr, cg, cb);
-                            track.initialValues[0] = cr;
-                            track.initialValues[1] = cg;
-                            track.initialValues[2] = cb;
-                        }
-                        break;
-                    case TrackType::RumbleSmall:
-                    case TrackType::RumbleLarge:
-                        // Motors always start at 0 (off)
-                        track.initialValues[0] = 0;
-                        break;
-                    case TrackType::LightPosition:
-                    case TrackType::LightColor:
-                    case TrackType::LightIntensity:
-                    case TrackType::LightRadius:
-                    case TrackType::LightEnabled:
-                        if (m_sceneMgr) captureLightTrack(track, m_sceneMgr->getPointLight(track.uiHandle));
-                        break;
                     case TrackType::ScreenFade:
                     case TrackType::ScreenFadeColor:
                     case TrackType::Letterbox:
                     case TrackType::Shake:
                     case TrackType::Trail:
                         captureScreenTrack(track, ScreenFx::get().state());
+                        break;
+                    default:
+                        captureSharedTrack(track, ui(), m_sceneMgr);
                         break;
                 }
             }
@@ -315,9 +252,101 @@ void CutscenePlayer::applyTrack(CutsceneTrack& track) {
             break;
         }
 
+        case TrackType::ScreenFade:
+        case TrackType::ScreenFadeColor:
+        case TrackType::Letterbox:
+        case TrackType::Shake:
+        case TrackType::Trail:
+            applyScreenTrack(track, ScreenFx::get().state(), m_frame, m_subFrame, ScreenFx::get().height());
+            break;
+
+        default:
+            applySharedTrack(track, m_frame, m_subFrame, ui(), m_controls, m_sceneMgr, m_trig);
+            break;
+    }
+}
+
+void captureSharedTrack(CutsceneTrack& track, UISystem* ui, SceneManager* sceneMgr) {
+    switch (track.trackType) {
+        case TrackType::ObjectPosition:
+            if (track.target) {
+                track.initialValues[0] = (int16_t)track.target->position.x.value;
+                track.initialValues[1] = (int16_t)track.target->position.y.value;
+                track.initialValues[2] = (int16_t)track.target->position.z.value;
+            }
+            break;
+        case TrackType::ObjectRotation:
+            // Initial rotation angles: 0,0,0 (no way to extract Euler from matrix)
+            break;
+        case TrackType::ObjectActive:
+            if (track.target) {
+                track.initialValues[0] = track.target->isActive() ? 1 : 0;
+            }
+            break;
+        case TrackType::ObjectUVOffset: {
+            if (track.target) {
+                track.initialValues[0] = track.target->uvOffset.u;
+                track.initialValues[1] = track.target->uvOffset.v;
+            }
+            break;
+        }
+        case TrackType::UICanvasVisible:
+            if (ui) {
+                track.initialValues[0] = ui->isCanvasVisible(track.uiHandle) ? 1 : 0;
+            }
+            break;
+        case TrackType::UIElementVisible:
+            if (ui) {
+                track.initialValues[0] = ui->isElementVisible(track.uiHandle) ? 1 : 0;
+            }
+            break;
+        case TrackType::UIProgress:
+            if (ui) {
+                track.initialValues[0] = ui->getProgress(track.uiHandle);
+            }
+            break;
+        case TrackType::UIPosition:
+            if (ui) {
+                int16_t px, py;
+                ui->getPosition(track.uiHandle, px, py);
+                track.initialValues[0] = px;
+                track.initialValues[1] = py;
+            }
+            break;
+        case TrackType::UIColor:
+            if (ui) {
+                uint8_t cr, cg, cb;
+                ui->getColor(track.uiHandle, cr, cg, cb);
+                track.initialValues[0] = cr;
+                track.initialValues[1] = cg;
+                track.initialValues[2] = cb;
+            }
+            break;
+        case TrackType::RumbleSmall:
+        case TrackType::RumbleLarge:
+            // Motors always start at 0 (off)
+            track.initialValues[0] = 0;
+            break;
+        case TrackType::LightPosition:
+        case TrackType::LightColor:
+        case TrackType::LightIntensity:
+        case TrackType::LightRadius:
+        case TrackType::LightEnabled:
+            if (sceneMgr) captureLightTrack(track, sceneMgr->getPointLight(track.uiHandle));
+            break;
+        default:
+            break;
+    }
+}
+
+void applySharedTrack(CutsceneTrack& track, uint16_t frame, uint16_t subFrame, UISystem* ui,
+                      Controls* controls, SceneManager* sceneMgr, const psyqo::Trig<>& trig) {
+    int16_t out[3];
+
+    switch (track.trackType) {
         case TrackType::ObjectPosition: {
             if (!track.target) return;
-            psxsplash::lerpKeyframesSub(track.keyframes, track.keyframeCount, m_frame, m_subFrame, track.initialValues, out);
+            psxsplash::lerpKeyframesSub(track.keyframes, track.keyframeCount, frame, subFrame, track.initialValues, out);
             // Compute delta and shift AABB for frustum culling
             int32_t dx = (int32_t)out[0] - track.target->position.x.value;
             int32_t dy = (int32_t)out[1] - track.target->position.y.value;
@@ -334,14 +363,14 @@ void CutscenePlayer::applyTrack(CutsceneTrack& track) {
 
         case TrackType::ObjectRotation: {
             if (!track.target) return;
-            psxsplash::lerpKeyframesSub(track.keyframes, track.keyframeCount, m_frame, m_subFrame, track.initialValues, out);
+            psxsplash::lerpKeyframesSub(track.keyframes, track.keyframeCount, frame, subFrame, track.initialValues, out);
             psyqo::Angle rx, ry, rz;
             rx.value = (int32_t)out[0];
             ry.value = (int32_t)out[1];
             rz.value = (int32_t)out[2];
-            auto matY = psyqo::SoftMath::generateRotationMatrix33(ry, psyqo::SoftMath::Axis::Y, m_trig);
-            auto matX = psyqo::SoftMath::generateRotationMatrix33(rx, psyqo::SoftMath::Axis::X, m_trig);
-            auto matZ = psyqo::SoftMath::generateRotationMatrix33(rz, psyqo::SoftMath::Axis::Z, m_trig);
+            auto matY = psyqo::SoftMath::generateRotationMatrix33(ry, psyqo::SoftMath::Axis::Y, trig);
+            auto matX = psyqo::SoftMath::generateRotationMatrix33(rx, psyqo::SoftMath::Axis::X, trig);
+            auto matZ = psyqo::SoftMath::generateRotationMatrix33(rz, psyqo::SoftMath::Axis::Z, trig);
             psyqo::Matrix33 temp;
             psyqo::GteMath::multiplyMatrix33(matY, matX, &temp);
             // Aliasing out onto an input is explicitly supported.
@@ -354,11 +383,11 @@ void CutscenePlayer::applyTrack(CutsceneTrack& track) {
             if (!track.target) return;
             CutsceneKeyframe* kf = track.keyframes;
             uint8_t count = track.keyframeCount;
-            int16_t activeVal = (count > 0 && m_frame < kf[0].getFrame())
+            int16_t activeVal = (count > 0 && frame < kf[0].getFrame())
                 ? track.initialValues[0]
                 : kf[0].values[0];
             for (uint8_t i = 0; i < count; i++) {
-                if (kf[i].getFrame() <= m_frame) {
+                if (kf[i].getFrame() <= frame) {
                     activeVal = kf[i].values[0];
                 } else {
                     break;
@@ -370,7 +399,7 @@ void CutscenePlayer::applyTrack(CutsceneTrack& track) {
 
         case TrackType::ObjectUVOffset: {
             if (!track.target) return;
-            psxsplash::lerpKeyframesSub(track.keyframes, track.keyframeCount, m_frame, m_subFrame, track.initialValues, out);
+            psxsplash::lerpKeyframesSub(track.keyframes, track.keyframeCount, frame, subFrame, track.initialValues, out);
             uint8_t u = (out[0] < 0) ? 0 : ((out[0] > 255) ? 255 : (uint8_t)out[0]);
             uint8_t v = (out[1] < 0) ? 0 : ((out[1] > 255) ? 255 : (uint8_t)out[1]);
 
@@ -381,85 +410,85 @@ void CutscenePlayer::applyTrack(CutsceneTrack& track) {
         // -- UI track types --
 
         case TrackType::UICanvasVisible: {
-            if (!ui()) return;
+            if (!ui) return;
             CutsceneKeyframe* kf = track.keyframes;
             uint8_t count = track.keyframeCount;
-            int16_t val = (count > 0 && m_frame < kf[0].getFrame())
+            int16_t val = (count > 0 && frame < kf[0].getFrame())
                 ? track.initialValues[0] : kf[0].values[0];
             for (uint8_t i = 0; i < count; i++) {
-                if (kf[i].getFrame() <= m_frame) val = kf[i].values[0];
+                if (kf[i].getFrame() <= frame) val = kf[i].values[0];
                 else break;
             }
-            ui()->setCanvasVisible(track.uiHandle, val != 0);
+            ui->setCanvasVisible(track.uiHandle, val != 0);
             break;
         }
 
         case TrackType::UIElementVisible: {
-            if (!ui()) return;
+            if (!ui) return;
             CutsceneKeyframe* kf = track.keyframes;
             uint8_t count = track.keyframeCount;
-            int16_t val = (count > 0 && m_frame < kf[0].getFrame())
+            int16_t val = (count > 0 && frame < kf[0].getFrame())
                 ? track.initialValues[0] : kf[0].values[0];
             for (uint8_t i = 0; i < count; i++) {
-                if (kf[i].getFrame() <= m_frame) val = kf[i].values[0];
+                if (kf[i].getFrame() <= frame) val = kf[i].values[0];
                 else break;
             }
-            ui()->setElementVisible(track.uiHandle, val != 0);
+            ui->setElementVisible(track.uiHandle, val != 0);
             break;
         }
 
         case TrackType::UIProgress: {
-            if (!ui()) return;
-            psxsplash::lerpKeyframesSub(track.keyframes, track.keyframeCount, m_frame, m_subFrame, track.initialValues, out);
+            if (!ui) return;
+            psxsplash::lerpKeyframesSub(track.keyframes, track.keyframeCount, frame, subFrame, track.initialValues, out);
             int16_t v = out[0];
             if (v < 0) v = 0;
             if (v > 100) v = 100;
-            ui()->setProgress(track.uiHandle, (uint8_t)v);
+            ui->setProgress(track.uiHandle, (uint8_t)v);
             break;
         }
 
         case TrackType::UIPosition: {
-            if (!ui()) return;
-            psxsplash::lerpKeyframesSub(track.keyframes, track.keyframeCount, m_frame, m_subFrame, track.initialValues, out);
-            ui()->setPosition(track.uiHandle, out[0], out[1]);
+            if (!ui) return;
+            psxsplash::lerpKeyframesSub(track.keyframes, track.keyframeCount, frame, subFrame, track.initialValues, out);
+            ui->setPosition(track.uiHandle, out[0], out[1]);
             break;
         }
 
         case TrackType::UIColor: {
-            if (!ui()) return;
-            psxsplash::lerpKeyframesSub(track.keyframes, track.keyframeCount, m_frame, m_subFrame, track.initialValues, out);
+            if (!ui) return;
+            psxsplash::lerpKeyframesSub(track.keyframes, track.keyframeCount, frame, subFrame, track.initialValues, out);
             uint8_t cr = (out[0] < 0) ? 0 : ((out[0] > 255) ? 255 : (uint8_t)out[0]);
             uint8_t cg = (out[1] < 0) ? 0 : ((out[1] > 255) ? 255 : (uint8_t)out[1]);
             uint8_t cb = (out[2] < 0) ? 0 : ((out[2] > 255) ? 255 : (uint8_t)out[2]);
-            ui()->setColor(track.uiHandle, cr, cg, cb);
+            ui->setColor(track.uiHandle, cr, cg, cb);
             break;
         }
 
         // -- Vibration track types --
 
         case TrackType::RumbleSmall: {
-            if (!m_controls) return;
+            if (!controls) return;
             // Step semantics: on/off, no interpolation
             CutsceneKeyframe* kf = track.keyframes;
             uint8_t count = track.keyframeCount;
-            int16_t val = (count > 0 && m_frame < kf[0].getFrame())
+            int16_t val = (count > 0 && frame < kf[0].getFrame())
                 ? track.initialValues[0] : kf[0].values[0];
             for (uint8_t i = 0; i < count; i++) {
-                if (kf[i].getFrame() <= m_frame) val = kf[i].values[0];
+                if (kf[i].getFrame() <= frame) val = kf[i].values[0];
                 else break;
             }
-            m_controls->setSmallMotor((uint8_t)(val != 0 ? 1 : 0));
+            controls->setSmallMotor((uint8_t)(val != 0 ? 1 : 0));
             break;
         }
 
         case TrackType::RumbleLarge: {
-            if (!m_controls) return;
+            if (!controls) return;
             // Interpolated: 0-255 motor speed
-            psxsplash::lerpKeyframesSub(track.keyframes, track.keyframeCount, m_frame, m_subFrame, track.initialValues, out);
+            psxsplash::lerpKeyframesSub(track.keyframes, track.keyframeCount, frame, subFrame, track.initialValues, out);
             int16_t v = out[0];
             if (v < 0) v = 0;
             if (v > 255) v = 255;
-            m_controls->setLargeMotor((uint8_t)v);
+            controls->setLargeMotor((uint8_t)v);
             break;
         }
 
@@ -468,15 +497,10 @@ void CutscenePlayer::applyTrack(CutsceneTrack& track) {
         case TrackType::LightIntensity:
         case TrackType::LightRadius:
         case TrackType::LightEnabled:
-            if (m_sceneMgr) applyLightTrack(track, m_sceneMgr->getPointLight(track.uiHandle), m_frame, m_subFrame);
+            if (sceneMgr) applyLightTrack(track, sceneMgr->getPointLight(track.uiHandle), frame, subFrame);
             break;
 
-        case TrackType::ScreenFade:
-        case TrackType::ScreenFadeColor:
-        case TrackType::Letterbox:
-        case TrackType::Shake:
-        case TrackType::Trail:
-            applyScreenTrack(track, ScreenFx::get().state(), m_frame, m_subFrame, ScreenFx::get().height());
+        default:
             break;
     }
 }
