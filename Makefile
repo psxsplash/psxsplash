@@ -26,7 +26,8 @@ src/profiler.cpp \
 src/bvh.cpp \
 src/memoverlay.cpp \
 src/musicmanager.cpp \
-src/loadbuffer_patch.cpp
+src/loadbuffer_patch.cpp \
+src/psexetag.cpp
 
 # FEATURES     → Engine subsystems to compile in (see src/features.hh), space or
 #                comma separated. Unset builds all of them. SplashEdit passes
