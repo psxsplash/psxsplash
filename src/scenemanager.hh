@@ -455,6 +455,9 @@ namespace psxsplash {
 #if PSXSPLASH_FEATURE_LIGHTS
         int findPointLight(const char* name) const;
 #endif
+#if PSXSPLASH_FEATURE_PARTICLES
+        ParticleSystem* getParticleSystem() { return &m_particleSystem; }
+#endif
         PointLight* getPointLight(int index) {
 #if PSXSPLASH_FEATURE_LIGHTS
             return (index >= 0 && index < m_pointLightCount) ? &m_pointLights[index] : nullptr;
