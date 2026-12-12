@@ -1,0 +1,16 @@
+{
+  "ignore": [
+    "**/third_party/**",
+    "**/node_modules/**",
+    "**/*.json",
+    "**/*.md",
+    "**/*.yml",
+    "**/*.yaml",
+    "**/*.txt",
+    "**/src/fixedpoint_patch.h",
+    "**/src/gameobject_bytecode.h",
+    "**/tests/boot/**/*.splashpack",
+    "**/tests/boot/**/*.spu",
+    "**/tests/boot/**/*.vram"
+  ]
+}

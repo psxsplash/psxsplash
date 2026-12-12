@@ -1,0 +1,12 @@
+name: Duplicate check
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  dup-check:
+    uses: pcsx-redux/.github/.github/workflows/dup-check.yml@02a84d7aa759169338107dd4c1e97213e7519153
