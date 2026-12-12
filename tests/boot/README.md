@@ -39,6 +39,15 @@ moves Bone 6 m away at update 240:
 
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 300 tests/boot/fixture-agents 'BOOT OK: agents'
 
+`fixture-cutscene-particles/` drives emitters from particle tracks (TrackType 24). Its three
+emitters are mesh-less and none autoplays: a cutscene bursts 7 on `Sparks` (table index 1) at frame
+10 and plays it at frame 30, an animation bursts 4 on `Spray` (index 2) at frame 5, and `Fountain`
+(index 0) is never driven. The scene script plays both; the crate's script passes once Sparks has
+held exactly the burst while stopped and then played, Spray has held its burst, and Fountain stayed
+idle. An engine without particle tracks skips them and prints `BOOT FAIL cutscene particles`:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 300 tests/boot/fixture-cutscene-particles 'BOOT OK: cutscene particles'
+
 A fourth, `fixture-movie/`, plays `CLIP` with `Movie.Play`, then `TV` on a crate with
 `Movie.PlayOn`, and prints `BOOT OK: movies`. Movies stream off the drive (over PCdrv, off a disc of movies in it, as SplashEdit's Play mounts), and
 the engine finds `MOVIES/CLIP.STR` as a stream entry of the archive (raw Form 2 sectors, so its
@@ -84,5 +93,10 @@ a project has breakpoints); `fixture-luadebug/luabp.txt` is written by hand.
     build/cli/splashpack-cli export tests/boot/scene/particles.scene -o tests/boot/fixture-particles/scene_0.splashpack
 
     build/cli/splashpack-cli export tests/boot/scene/agent.scene -o tests/boot/fixture-agents/scene_0.splashpack
+
+The particle tracks fixture needs a splashedit-ng with particle tracks; `build` stores its Lua
+compiled. Copy its `scene_0.splashpack`, `scene_0.vram` and `scene_0.spu` into the fixture:
+
+    build/cli/splashpack-cli build tests/boot/scene/cutscene-particles.scene -o <dir>
 
 The export writes `scene_0.vram` and `scene_0.spu` beside the `.splashpack`. Commit all three.
