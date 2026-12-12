@@ -23,9 +23,9 @@ CXXFLAGS ?= -std=c++20 -O1 -g -Wall -Wextra -Wno-unused-parameter -I. -I$(SRC_DI
 NET_SRCS    := $(SRC_DIR)/netlink.cpp
 SPRITE_SRCS := $(SRC_DIR)/spritemath.cpp
 TILE_SRCS   := $(SRC_DIR)/tilemath.cpp
-LIGHT_SRCS  := $(SRC_DIR)/lightmath.cpp
+LIGHT_SRCS  := $(SRC_DIR)/lightmath.cpp isqrt_host.cpp
 STREAM_SRCS := $(SRC_DIR)/streamplanner.cpp
-SKIN_SRCS   := $(SRC_DIR)/skinpose.cpp
+SKIN_SRCS   := $(SRC_DIR)/skinpose.cpp isqrt_host.cpp
 INTERP_SRCS := $(SRC_DIR)/interpolation.cpp
 SRT_SRCS    := $(SRC_DIR)/srt.cpp
 SCREEN_SRCS := $(SRC_DIR)/screenmode.cpp

@@ -5016,19 +5016,6 @@ int LuaAPI::SkinnedAnim_IsPlaying(lua_State* L) {
     return 1;
 }
 
-static uint32_t isqrt32(uint32_t v) {
-    uint32_t r = 0;
-    for (uint32_t bit = 1u << 30; bit; bit >>= 2) {
-        if (v >= r + bit) {
-            v -= r + bit;
-            r = (r >> 1) + bit;
-        } else {
-            r >>= 1;
-        }
-    }
-    return r;
-}
-
 // A joint's posed world transform. The skin matrix M (rotation boneRot,
 // translation t) carries the joint's bind position, plus an offset given in the
 // bone's own frame, into object space; the object's transform then takes it to
@@ -5071,7 +5058,7 @@ static bool SkinBoneWorld(const SkinAnimSet& set, const SkinAnimState& state, co
 // units Entity.SetRotation takes.
 static psyqo::Vec3 RotationToPiUnits(const psyqo::Matrix33& rot) {
     int32_t r10 = rot.vs[1].x.value, r11 = rot.vs[1].y.value, r12 = rot.vs[1].z.value;
-    int32_t c = isqrt32(static_cast<uint32_t>(r10 * r10) + static_cast<uint32_t>(r11 * r11));
+    int32_t c = psyqo::SoftMath::squareRoot(static_cast<uint32_t>(r10 * r10) + static_cast<uint32_t>(r11 * r11));
     psyqo::Angle rx = psyqo::atan2(-r12, c);
     psyqo::Angle ry, rz;
     if (c > 16) {

@@ -1,5 +1,7 @@
 #include "lightmath.hh"
 
+#include "isqrt.hh"
+
 namespace psxsplash {
 namespace lightmath {
 
@@ -37,21 +39,6 @@ uint32_t pow2Div(int p, uint32_t d) {
         }
     }
     return q;
-}
-
-uint32_t isqrt(uint32_t n) {
-    uint32_t root = 0, bit = 1u << 30;
-    while (bit > n) bit >>= 2;
-    while (bit) {
-        if (n >= root + bit) {
-            n -= root + bit;
-            root = (root >> 1) + bit;
-        } else {
-            root >>= 1;
-        }
-        bit >>= 2;
-    }
-    return root;
 }
 
 inline int32_t iabs(int32_t v) { return v < 0 ? -v : v; }

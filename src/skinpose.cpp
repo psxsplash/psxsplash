@@ -1,5 +1,7 @@
 #include "skinpose.hh"
 
+#include "isqrt.hh"
+
 namespace psxsplash {
 
 bool SkinPose_ClipFrames(const SkinAnimSet& set, uint8_t clipIdx, uint16_t frame, uint16_t subFrame,
@@ -88,20 +90,6 @@ static inline int32_t fadeLerp(int32_t a, int32_t b, int32_t w) { return a + rou
 
 static inline int16_t clamp16(int32_t v) { return (int16_t)(v > 32767 ? 32767 : (v < -32768 ? -32768 : v)); }
 
-// floor(sqrt(v)), shift-subtract, 16 iterations, no multiply or divide.
-static uint32_t isqrt32(uint32_t v) {
-    uint32_t r = 0;
-    for (uint32_t bit = 1u << 30; bit; bit >>= 2) {
-        if (v >= r + bit) {
-            v -= r + bit;
-            r = (r >> 1) + bit;
-        } else {
-            r >>= 1;
-        }
-    }
-    return r;
-}
-
 // Quaternions in 2.14 (16384 = 1.0), order w, x, y, z.
 static constexpr int32_t kQ1 = 16384;
 
@@ -141,7 +129,7 @@ static bool matToQuat(const int16_t* m, int32_t q[4]) {
     }
     if (r <= 0) return false;
     // The big component sqrt(r) / 2 in 2.14 is sqrt(r_4.12 * 2^14); r < 2^17.
-    int32_t c = (int32_t)isqrt32((uint32_t)r << 14);
+    int32_t c = (int32_t)isqrt((uint32_t)r << 14);
     if (c < kQ1 / 4) return false;
     // The others are d / (4 c): in 2.14 that is d_4.12 * 2^14 / c_2.14.
     int32_t inv = (1 << 30) / c;
