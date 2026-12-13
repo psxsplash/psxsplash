@@ -42,6 +42,18 @@ idle. An engine without particle tracks skips them and prints `BOOT FAIL cutscen
 
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 300 tests/boot/fixture-cutscene-particles 'BOOT OK: cutscene particles'
 
+`fixture-timeline-events/` drives rooms and the scene script from room tracks (TrackType 25) and Lua
+event tracks (26). It has two rooms (`Room West` 0, `Room East` 1) and three named events whose ids
+are not their list positions (Door 3, Alarm 1, Bell 7), which the export hands to scripts as
+`TimelineEvents`. Cutscene `Doors` hides room 1 at frame 10 and fires Door -7, Alarm 250, then Door 2
+and Bell 9 on one frame; animation `Ping` fires Bell 42 and Alarm 99. The Door 2 callback stops
+`Doors` and plays `Tail` (Alarm 5 at frame 0), the Bell 42 callback stops `Ping`. The crate's script
+passes when `onTimelineEvent` got `3:-7 7:42 1:250 3:2 done 7:9 1:5` (built from the constants'
+names; `done` is the stopped cutscene's onComplete, Alarm 99 never comes) and room 1 was hidden when
+Alarm 250 came. An engine without these tracks prints `BOOT FAIL timeline events`:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 300 tests/boot/fixture-timeline-events 'BOOT OK: timeline events'
+
 A fourth, `fixture-movie/`, plays `CLIP` with `Movie.Play`, then `TV` on a crate with
 `Movie.PlayOn`, and prints `BOOT OK: movies`. Movies stream off the drive and never over PCdrv, and
 the engine finds `MOVIES/CLIP.STR` as a stream entry of the archive (raw Form 2 sectors, so its
@@ -90,5 +102,10 @@ The particle tracks fixture needs a splashedit-ng with particle tracks; `build` 
 compiled. Copy its `scene_0.splashpack`, `scene_0.vram` and `scene_0.spu` into the fixture:
 
     build/cli/splashpack-cli build tests/boot/scene/cutscene-particles.scene -o <dir>
+
+The timeline events fixture is built the same way with a splashedit-ng with room and Lua event
+tracks:
+
+    build/cli/splashpack-cli build tests/boot/scene/timeline-events.scene -o <dir>
 
 The export writes `scene_0.vram` and `scene_0.spu` beside the `.splashpack`. Commit all three.
