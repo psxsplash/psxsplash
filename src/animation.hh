@@ -60,7 +60,7 @@ private:
         uint16_t   subFrame = 0;       // 0..4095 (0.12 fp fraction)
         bool       loop     = false;
         uint8_t    nextSkinAnim = 0;
-        uint16_t   particleFrom = 0;   // First frame whose particle keys have not fired
+        uint16_t   commandFrom = 0;    // First frame whose command keys have not fired
         int        onCompleteRef = LUA_NOREF;
     };
 
@@ -80,6 +80,7 @@ private:
     void applySlotFrame(ActiveSlot& slot);
     void captureInitialValues(Animation* anim);
     void fireSlotComplete(ActiveSlot& slot);
+    void callSlotComplete(int ref);
 };
 
 }  // namespace psxsplash

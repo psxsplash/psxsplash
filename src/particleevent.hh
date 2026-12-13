@@ -11,7 +11,7 @@
 
 #include <stdint.h>
 
-#include "keyframe.hh"
+#include "commandkeys.hh"
 
 namespace psxsplash {
 
@@ -23,21 +23,16 @@ enum class ParticleAction : int16_t {
 };
 
 /// Calls fire(action, count) for every keyframe whose frame lies in
-/// [from, to], in keyframe order. A player passes the first frame it has not
-/// fired yet as `from` and its current frame as `to`, so a tick that steps
-/// over several frames still fires every key it passed, and applying the same
-/// frame twice fires nothing the second time. Unknown actions are skipped.
+/// [from, to], in keyframe order (the window rule is commandkeys.hh
+/// fireCommandKeys, shared by all command tracks). Unknown actions are skipped.
 template <typename Fire>
 void fireParticleKeys(const CutsceneKeyframe* keys, int count, uint16_t from, uint16_t to, Fire&& fire) {
-    if (!keys || from > to) return;
-    for (int i = 0; i < count; i++) {
-        const uint16_t f = keys[i].getFrame();
-        if (f < from || f > to) continue;
-        const int16_t action = keys[i].values[0];
-        if (action < 0 || action > static_cast<int16_t>(ParticleAction::Clear)) continue;
-        const int16_t n = keys[i].values[1];
+    fireCommandKeys(keys, count, from, to, [&](const CutsceneKeyframe& k) {
+        const int16_t action = k.values[0];
+        if (action < 0 || action > static_cast<int16_t>(ParticleAction::Clear)) return;
+        const int16_t n = k.values[1];
         fire(static_cast<ParticleAction>(action), n > 0 ? static_cast<uint32_t>(n) : 0u);
-    }
+    });
 }
 
 }  // namespace psxsplash

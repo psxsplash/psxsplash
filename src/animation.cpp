@@ -55,7 +55,7 @@ bool AnimationPlayer::play(const char* name, bool loop) {
     slot.subFrame = 0;
     slot.loop  = loop;
     slot.nextSkinAnim = 0;
-    slot.particleFrom = 0;
+    slot.commandFrom = 0;
     // onCompleteRef is set separately via setOnCompleteRef before play()
 
     captureInitialValues(anim);
@@ -111,10 +111,10 @@ void AnimationPlayer::applySlotFrame(ActiveSlot& slot) {
     // Apply all tracks
     for (uint8_t ti = 0; ti < slot.anim->trackCount; ti++) {
         applyTrack(slot.anim->tracks[ti], slot.frame, slot.subFrame);
-        if (isParticleTrackType(slot.anim->tracks[ti].trackType))
-            fireParticleTrack(slot.anim->tracks[ti], slot.particleFrom, slot.frame, m_sceneMgr);
+        if (isCommandTrackType(slot.anim->tracks[ti].trackType))
+            fireCommandTrack(slot.anim->tracks[ti], slot.commandFrom, slot.frame, m_sceneMgr);
     }
-    slot.particleFrom = slot.frame + 1;
+    slot.commandFrom = slot.frame + 1;
 
     // Process skin animation events
     while (slot.nextSkinAnim < slot.anim->skinAnimEventCount) {
@@ -149,7 +149,13 @@ void AnimationPlayer::tick(int32_t dt12) {
         ActiveSlot& slot = m_slots[i];
         if (!slot.anim) continue;
 
+        // Lua event keys reached this tick: [luaFrom, luaTo] of `anim`,
+        // delivered at the end of this slot's turn, once its state is settled.
+        const Animation* anim = slot.anim;
+        const uint16_t luaFrom = slot.commandFrom;
         applySlotFrame(slot);
+        uint16_t luaTo = slot.frame;
+        int completeRef = LUA_NOREF;
 
         // Advance frame using dt12
         uint32_t accum = (uint32_t)slot.subFrame + (uint32_t)dt12;
@@ -162,21 +168,29 @@ void AnimationPlayer::tick(int32_t dt12) {
                 slot.frame = 0;
                 slot.subFrame = 0;
                 slot.nextSkinAnim = 0;
-                slot.particleFrom = 0;
+                slot.commandFrom = 0;
             } else {
                 // A tick can step over the last frame on a slow frame; land
                 // on it once so its keys and events still apply.
                 slot.frame = slot.anim->totalFrames;
                 slot.subFrame = 0;
                 applySlotFrame(slot);
-                Animation* finished = slot.anim;
+                luaTo = slot.frame;
                 slot.anim = nullptr;
                 // Stop vibration when animation ends naturally
                 if (m_controls) m_controls->stopMotors();
-                fireSlotComplete(slot);
-                (void)finished;
+                // One-shot: detached before any Lua runs. A callback that plays
+                // an animation can reuse this slot and set a new ref on it.
+                completeRef = slot.onCompleteRef;
+                slot.onCompleteRef = LUA_NOREF;
             }
         }
+
+        // The events first, then onComplete. A callback may play or stop
+        // animations (this slot too); nothing below reads the slot, and the
+        // loop goes on with the next slot as the callback left it.
+        deliverLuaEvents(anim->tracks, anim->trackCount, luaFrom, luaTo, m_sceneMgr);
+        if (completeRef != LUA_NOREF) callSlotComplete(completeRef);
     }
 }
 
@@ -199,6 +213,11 @@ void AnimationPlayer::fireSlotComplete(ActiveSlot& slot) {
     // animation can reuse this slot and set a new ref on it.
     int ref = slot.onCompleteRef;
     slot.onCompleteRef = LUA_NOREF;
+    callSlotComplete(ref);
+}
+
+void AnimationPlayer::callSlotComplete(int ref) {
+    if (ref == LUA_NOREF || !m_luaState) return;
     psyqo::Lua L(m_luaState);
     L.rawGetI(LUA_REGISTRYINDEX, ref);
     if (L.isFunction(-1)) {
