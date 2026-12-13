@@ -92,6 +92,13 @@ class Lua {
     void OnNetEvent(int eventId, int arg) {
         onNetEventFunctionWrapper.callFunction(*this, eventId, arg);
     }
+    // A Lua event key of a cutscene or animation (TrackType::LuaEvent) was
+    // reached: the scene script's onTimelineEvent(id, arg). Called by the
+    // players from their tick (SceneManager::GameTick), after their own state
+    // for the tick is settled.
+    void OnTimelineEvent(int eventId, int arg) {
+        onTimelineEventFunctionWrapper.callFunction(*this, eventId, arg);
+    }
     // Reliable opaque application payload delivered to the scene script as a
     // binary string. The engine assigns it no meaning; games layer their own
     // protocol (lobbies, room lists, roles, votes) on top.
@@ -223,6 +230,7 @@ class Lua {
     [[no_unique_address]] FunctionWrapper<3, typestring_is("onNetEvent")> onNetEventFunctionWrapper;
     [[no_unique_address]] FunctionWrapper<4, typestring_is("onNetData")> onNetDataFunctionWrapper;
     [[no_unique_address]] FunctionWrapper<5, typestring_is("onRoomChange")> onRoomChangeFunctionWrapper;
+    [[no_unique_address]] FunctionWrapper<6, typestring_is("onTimelineEvent")> onTimelineEventFunctionWrapper;
     
     // Object-level events
     [[no_unique_address]] FunctionWrapper<100, typestring_is("onCreate")> onCreateMethodWrapper;
