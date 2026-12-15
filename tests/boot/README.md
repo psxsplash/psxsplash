@@ -34,7 +34,7 @@ one from Lua at update 240 and passes once its particles have all lived out thei
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 300 tests/boot/fixture-particles 'BOOT OK: particles'
 
 A fourth, `fixture-movie/`, plays `CLIP` with `Movie.Play`, then `TV` on a crate with
-`Movie.PlayOn`, and prints `BOOT OK: movies`. Movies stream off the drive and never over PCdrv, and
+`Movie.PlayOn`, and prints `BOOT OK: movies`. Movies stream off the drive (over PCdrv, off a disc of movies in it, as SplashEdit's Play mounts), and
 the engine finds `MOVIES/CLIP.STR` as a stream entry of the archive (raw Form 2 sectors, so its
 audio stays interleaved). `authoring` writes no stream entries, so `mkdisc.py` leaves `.STR` files
 out and CI does not boot this fixture; it gets a CI run once Redux's authoring tool encodes movies

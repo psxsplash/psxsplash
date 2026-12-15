@@ -1596,9 +1596,9 @@ void psxsplash::SceneManager::settleDrive(psyqo::GPU& gpu) {
 #if PSXSPLASH_FEATURE_MOVIE
 void psxsplash::SceneManager::startMovie(psyqo::GPU& gpu) {
     const MoviePlayer::Request& request = m_movie.takeRequest();
-    // Movies stream off the drive. Over PCdrv there is none, and they fail as
-    // they always have there, before anything of the scene is touched.
-    if (!FileLoaderArchive::Get().getCDRomDevice()) {
+    // Movies stream off the drive. Over PCdrv with no movie disc in it there is
+    // none, and they fail there before anything of the scene is touched.
+    if (!FileLoaderArchive::Get().getMovieDevice()) {
         finishMovie(gpu, MoviePlayer::Result::FAILED);
         return;
     }
@@ -1644,8 +1644,8 @@ void psxsplash::SceneManager::startMovie(psyqo::GPU& gpu) {
 
 bool psxsplash::SceneManager::playMovieOn(const char* name, const GameObject* target,
                                           const MovieTexture::Options& options) {
-    // Movies are a disc's: over PCdrv there are none (see startMovie).
-    if (!FileLoaderArchive::Get().getCDRomDevice()) return false;
+    // Movies are a disc's (see startMovie).
+    if (!FileLoaderArchive::Get().getMovieDevice()) return false;
     // Lua runs with the drive's interrupts off (SilenceDrive), and the read needs them.
     CDRomHelper::WakeDrive();
     const bool playing = m_movieTexture.play(name, target, options);
@@ -1655,7 +1655,7 @@ bool psxsplash::SceneManager::playMovieOn(const char* name, const GameObject* ta
 
 bool psxsplash::SceneManager::playMovieOnImage(const char* name, int element, const MovieTexture::Options& options) {
 #if PSXSPLASH_FEATURE_UI
-    if (!FileLoaderArchive::Get().getCDRomDevice()) return false;
+    if (!FileLoaderArchive::Get().getMovieDevice()) return false;
     const UIImageData* image = m_uiSystem.getImageData(element);
     if (!image || image->bitDepth != 2) {
         printf("Movie %s: the target needs a 16-bit image\n", name);
@@ -1751,7 +1751,7 @@ void psxsplash::SceneManager::finishMovie(psyqo::GPU& gpu, MoviePlayer::Result r
         }
     }
     // Without a drive startMovie left the scene alone, and it stays.
-    psyqo::CDRomDevice* cdrom = FileLoaderArchive::Get().getCDRomDevice();
+    psyqo::CDRomDevice* cdrom = FileLoaderArchive::Get().getMovieDevice();
     if (cdrom && request.thenScene >= 0) {
         m_movie.restoreDisplay();
         m_movieSceneVideoMode = VIDEO_MODE_320x240;
@@ -1777,8 +1777,8 @@ void psxsplash::SceneManager::finishMovie(psyqo::GPU& gpu, MoviePlayer::Result r
 }
 
 int psxsplash::SceneManager::readSpeed() {
-    // 0 over PCdrv: there is no drive.
-    psyqo::CDRomDevice* cdrom = FileLoaderArchive::Get().getCDRomDevice();
+    // 0 when there is no drive to play movies from.
+    psyqo::CDRomDevice* cdrom = FileLoaderArchive::Get().getMovieDevice();
     return cdrom ? (cdrom->isDoubleSpeed() ? 2 : 1) : 0;
 }
 

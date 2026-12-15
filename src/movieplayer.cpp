@@ -140,14 +140,14 @@ void psxsplash::MoviePlayer::loadSubtitles(FileLoaderArchive& loader, Request& r
 bool psxsplash::MoviePlayer::start(psyqo::GPU& gpu, Controls& pad) {
     m_gpu = &gpu;
     auto& loader = FileLoaderArchive::Get();
-    psyqo::CDRomDevice* cdrom = loader.getCDRomDevice();
-    if (!cdrom) return false;  // over PCdrv: SceneManager::startMovie does not get here
+    psyqo::CDRomDevice* cdrom = loader.getMovieDevice();
+    if (!cdrom) return false;  // no drive: SceneManager::startMovie does not get here
 
     // A STREAM entry of the archive: raw sectors from an absolute LBA.
     char path[24];
     snprintf(path, sizeof path, "MOVIES/%s.STR", m_request.name);
     uint32_t lba = 0, sectors = 0;
-    if (!psyqo::paths::resolveMovie(loader.archive(), eastl::string_view(path), &lba, &sectors)) {
+    if (!psyqo::paths::resolveMovie(loader.movieArchive(), eastl::string_view(path), &lba, &sectors)) {
         printf("Movie %s: not on the disc\n", m_request.name);
         return false;
     }
