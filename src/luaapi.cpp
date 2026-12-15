@@ -228,6 +228,22 @@ void LuaAPI::RegisterAll(psyqo::Lua& L, SceneManager* scene, CutscenePlayer* cut
     L.push(Agent_SetPatrolEnabled);
     L.setField(-2, "SetPatrolEnabled");
 
+    // State numbers for GetState / SetState and the onStateEnter / onStateExit
+    // arguments, from SceneManager::AgentState.
+    {
+        using SM = psxsplash::SceneManager;
+        static const struct { const char* name; SM::AgentState state; } kStates[] = {
+            {"IDLE", SM::AGENT_STATE_IDLE},     {"PATROL", SM::AGENT_STATE_PATROL},
+            {"SEEK", SM::AGENT_STATE_SEEK},     {"FLEE", SM::AGENT_STATE_FLEE},
+            {"ATTACK", SM::AGENT_STATE_ATTACK}, {"WANDER", SM::AGENT_STATE_WANDER},
+            {"INVESTIGATE", SM::AGENT_STATE_INVESTIGATE}, {"CUSTOM", SM::AGENT_STATE_CUSTOM},
+        };
+        for (const auto& s : kStates) {
+            L.pushNumber(static_cast<lua_Number>(s.state));
+            L.setField(-2, s.name);
+        }
+    }
+
     L.setGlobal("Agent");
 #else
     RegisterCompiledOut(L, "Agent", "agents");

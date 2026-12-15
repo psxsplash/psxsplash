@@ -33,6 +33,12 @@ one from Lua at update 240 and passes once its particles have all lived out thei
 
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 300 tests/boot/fixture-particles 'BOOT OK: particles'
 
+`fixture-agents/` has a crate, Hound, following another, Bone, with `Agent.SetTarget` (called
+again every frame). `onTargetReached` must fire once on the catch, then once more after the script
+moves Bone 6 m away at update 240:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 300 tests/boot/fixture-agents 'BOOT OK: agents'
+
 A fourth, `fixture-movie/`, plays `CLIP` with `Movie.Play`, then `TV` on a crate with
 `Movie.PlayOn`, and prints `BOOT OK: movies`. Movies stream off the drive and never over PCdrv, and
 the engine finds `MOVIES/CLIP.STR` as a stream entry of the archive (raw Form 2 sectors, so its
@@ -76,5 +82,7 @@ reading the committed version (the job then fails with the engine's own version 
 `--lua-debug` keeps the line numbers and local names the debugger needs (Play does the same while
 a project has breakpoints); `fixture-luadebug/luabp.txt` is written by hand.
     build/cli/splashpack-cli export tests/boot/scene/particles.scene -o tests/boot/fixture-particles/scene_0.splashpack
+
+    build/cli/splashpack-cli export tests/boot/scene/agent.scene -o tests/boot/fixture-agents/scene_0.splashpack
 
 The export writes `scene_0.vram` and `scene_0.spu` beside the `.splashpack`. Commit all three.

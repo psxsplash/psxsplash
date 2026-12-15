@@ -10,6 +10,7 @@
 #include "features.hh"
 #include "random.hh"
 #include "gtemath.hh"
+#include "agentmath.hh"
 #include "jumpmath.hh"
 #include "bvh.hh"
 #include "camera.hh"
@@ -285,6 +286,7 @@ namespace psxsplash {
                 agent.path.stepCount = 0;
                 agent.currentPathIndex = 0;
                 agent.targetActorId = 0xFFFF;
+                agent.targetArrived = false;
             }
 
             if (agent.moveSpeed.value == 0) agent.moveSpeed = m_defaultAgentMoveSpeed;
@@ -298,6 +300,7 @@ namespace psxsplash {
             agent.flags &= ~AGENT_FLAG_TARGET_ACTOR;
             agent.flags |= AGENT_FLAG_MOVING;
             agent.targetActorId = 0xFFFF;
+            agent.targetArrived = false;
             agent.targetPosition = targetPosition;
             agent.repathCounter = 0;
             return rebuildAgentPath(actorId, agent);
@@ -307,6 +310,11 @@ namespace psxsplash {
             if (!setActorAgentEnabled(actorId, true)) return false;
 
             auto& agent = *findAgent(actorId);
+            // Setting the target it already follows again (a script calling
+            // SetTarget every frame) keeps the arrival, so it fires only once.
+            if ((agent.flags & AGENT_FLAG_TARGET_ACTOR) == 0 || agent.targetActorId != targetActorId) {
+                agent.targetArrived = false;
+            }
             agent.flags |= AGENT_FLAG_MOVING | AGENT_FLAG_TARGET_ACTOR;
             agent.targetActorId = targetActorId;
             agent.repathCounter = 0;
@@ -321,6 +329,7 @@ namespace psxsplash {
             agent.currentPathIndex = 0;
             agent.repathCounter = 0;
             agent.targetActorId = 0xFFFF;
+            agent.targetArrived = false;
             agent.path.stepCount = 0;
         }
         bool setActorMoveSpeed(uint16_t actorId, psyqo::FixedPoint<12> speed) {
@@ -831,6 +840,7 @@ namespace psxsplash {
             psyqo::FixedPoint<12, uint16_t> hearingRange = 0;  // 0 = disabled
             uint16_t alertTimeoutFrames = 0;
             uint8_t  visionRegionDepth = 0;  // max nav region BFS hops for LOS
+            bool     targetArrived    = false;  // onTargetReached fired for the followed actor (agentmath)
             // ---- Per-state animation clips ----
             uint8_t  stateAnimClip[AGENT_STATE_COUNT] = {};  // 0xFF = none
             // ---- Positions ----
