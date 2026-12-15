@@ -25,7 +25,8 @@ namespace psxsplash {
  * sides have to be multiples of 16. The texture keeps the last frame shown until
  * the scene reloads. A 16-bit UI image takes one the same way, by its own rectangle.
  *
- * One at a time. Disc builds only, and it needs the drive for a moment to read
+ * One at a time. From a disc only (the game's, or a movie disc in the drive
+ * over PCdrv), and it needs the drive for a moment to read
  * the file: start it before CD music does, which is why this reads the file as it
  * is asked rather than at the end of the frame.
  */

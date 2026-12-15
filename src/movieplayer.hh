@@ -17,7 +17,8 @@ namespace psxsplash {
  * MoviePlayer - full-screen STR movies off the disc, through psyqo's StrPlayer.
  *
  * A movie is the archive's STREAM entry MOVIES/<NAME>.STR (raw Form 2 sectors),
- * so it plays from a disc only, never over PCdrv. It plays one of two ways:
+ * so it plays from a disc only: the game's, or over PCdrv a disc of movies in
+ * the drive (FileLoaderArchive::getMovieDevice). It plays one of two ways:
  *
  *  - In place: the scene stays in RAM and simply stops ticking, and the game
  *    carries on from where it was when the movie ends. The picture is 15-bit,
@@ -30,8 +31,8 @@ namespace psxsplash {
  *    into VRAM the next scene reloads anyway, and it fits with a scene of any
  *    size. This is the one for logos and chapter cutscenes.
  *
- * Disc builds only: the player streams sectors off the drive, which a PCdrv
- * build does not have.
+ * The player streams sectors off the drive, which a PCdrv build has only with
+ * a movie disc in it.
  *
  * Nothing else runs while a movie plays: no game logic, no scene audio, and no
  * Lua but the movie's own onUpdate. Scene voices and CD music are stopped first;

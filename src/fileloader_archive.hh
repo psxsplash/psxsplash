@@ -33,8 +33,10 @@ inline constexpr unsigned c_discReadSpeedDigit = sizeof("psxsplash disc read spe
  *
  *   - from the CD drive, when the disc in it carries the archive;
  *   - otherwise over PCdrv, as PSXSPLASH_ARCHIVE_IMAGE on the host. There is
- *     no drive then for data: no movies, no streaming from it. A disc in the
- *     drive with audio tracks still plays CD-DA (see getCDDADevice).
+ *     no drive then for data: no streaming from it. A disc in the drive with
+ *     audio tracks still plays CD-DA (see getCDDADevice), and one whose
+ *     archive has no scene_0.splashpack (the editor's Play mounts one) holds
+ *     the movies (see getMovieDevice).
  *
  * File names are the archive keys (scene_0.splashpack, ...); the index holds
  * their DJB2 hashes, so there is no directory to walk. Entries are UCL-NRV2E or
@@ -71,6 +73,15 @@ class FileLoaderArchive final : public FileLoader {
                 })
                 .then(m_archive.scheduleInitialize(kArchiveLBA, m_drive))
                 .then([this](psyqo::TaskQueue::Task* inner) {
+                    // A disc of movies and no game: the scenes come over PCdrv,
+                    // the movies from this disc, read again into their own index.
+                    if (!m_archive.getIndexEntry("scene_0.splashpack")) {
+                        m_media.initialize(kArchiveLBA, m_drive, [this, inner](bool ok) {
+                            m_hasMedia = ok;
+                            inner->reject();
+                        });
+                        return;
+                    }
                     inner->resolve();
                     initDone(true);
                 })
@@ -113,16 +124,17 @@ class FileLoaderArchive final : public FileLoader {
                                       const LoadProgressInfo* progress) override {
         outSize = 0;
         if (!m_ready || !m_gpu) return nullptr;
-        auto* entry = findLoadable(filename);
+        const Loadable found = findLoadable(filename);
+        const IndexEntry* entry = found.entry;
         if (!entry) return nullptr;
 
         // ArchiveManager reads (and decompresses in place) into the buffer it is
         // handed when one is set; an external Buffer is never reallocated or
         // freed, so it must already be the size the manager computes for it.
-        const uint32_t bytes = loadBytes(entry);
+        const uint32_t bytes = loadBytes(found);
         uint8_t* buf = new uint8_t[bytes];
         if (!buf) return nullptr;
-        m_archive.setBuffer(psyqo::Buffer<uint8_t>(buf, bytes));
+        found.archive->setBuffer(psyqo::Buffer<uint8_t>(buf, bytes));
 
         bool done = false;
         uint32_t size = 0;
@@ -130,7 +142,7 @@ class FileLoaderArchive final : public FileLoader {
         m_progressSectors = entry->getCompressedSize();
         m_progressDone = 0;
         CDRomHelper::WakeDrive();
-        m_archive.readFile(entry, *m_cd, [&done, &size](psyqo::Buffer<uint8_t>&& data) {
+        found.archive->readFile(entry, *found.cd, [&done, &size](psyqo::Buffer<uint8_t>&& data) {
             size = data.size();
             done = true;
         });
@@ -160,18 +172,26 @@ class FileLoaderArchive final : public FileLoader {
     /**
      * The drive for CD-DA: the archive's, or, over PCdrv, a disc in the drive
      * with audio tracks (the editor's Play mounts one for music). Only for CD
-     * music: the disc's LBAs are not the archive's, so movies and streaming
-     * keep to getCDRomDevice.
+     * music: the disc's LBAs are not the archive's, so streaming keeps to
+     * getCDRomDevice and movies to getMovieDevice.
      */
     psyqo::CDRomDevice* getCDDADevice() { return m_ready && (m_usingDrive || m_cdda) ? &m_device : nullptr; }
+
+    /**
+     * The drive movies play from: the archive's, or, over PCdrv, a disc in the
+     * drive whose archive has movies and no game (the editor's Play mounts
+     * one). Their entries are in movieArchive(), at that disc's LBAs.
+     */
+    psyqo::CDRomDevice* getMovieDevice() { return m_ready && (m_usingDrive || m_hasMedia) ? &m_device : nullptr; }
 
     /** What the disc is set to, whatever a bad read has since slowed the drive to. */
     static bool discDoubleSpeed() { return g_discReadSpeed[c_discReadSpeedDigit] != '1'; }
 
     /** The bytes LoadFileSync allocates for `path`, 0 when it is not a loadable entry. */
-    uint32_t loadSize(const char* path) const {
-        auto* entry = m_ready ? findLoadable(path) : nullptr;
-        return entry ? loadBytes(entry) : 0;
+    uint32_t loadSize(const char* path) {
+        if (!m_ready) return 0;
+        const Loadable found = findLoadable(path);
+        return found.entry ? loadBytes(found) : 0;
     }
 
     /** First sector and size of a STORED entry, for StreamReader. */
@@ -188,8 +208,8 @@ class FileLoaderArchive final : public FileLoader {
         return true;
     }
 
-    /** The index, for psyqo::paths::resolveMovie. */
-    const psyqo::paths::ArchiveManager& archive() const { return m_archive; }
+    /** The index movies are in, for psyqo::paths::resolveMovie (see getMovieDevice). */
+    const psyqo::paths::ArchiveManager& movieArchive() const { return m_usingDrive ? m_archive : m_media; }
 
     /** Raw sector read of the image, blocking, with the drive's retries. */
     bool readSectorsBlocking(uint32_t lba, uint32_t count, void* buffer) {
@@ -326,17 +346,27 @@ class FileLoaderArchive final : public FileLoader {
         int m_fd = -1;
     };
 
-    const IndexEntry* findLoadable(const char* path) const {
-        auto* entry = m_archive.getIndexEntry(eastl::string_view(path));
+    // An entry, the index it is in and the reader of that index's image.
+    struct Loadable {
+        const IndexEntry* entry;
+        psyqo::paths::ArchiveManager* archive;
+        psyqo::CDRom* cd;
+    };
+
+    // The archive first; a file it does not have (a movie's .SRT or .SBS) can be on the movie disc.
+    Loadable findLoadable(const char* path) {
+        Loadable found = {m_archive.getIndexEntry(eastl::string_view(path)), &m_archive, m_cd};
+        if (!found.entry && m_hasMedia) found = {m_media.getIndexEntry(eastl::string_view(path)), &m_media, &m_drive};
         // A STREAM entry (a movie) is raw sectors, not a file to load.
-        if (entry && entry->getCompressionMethod() == IndexEntry::Method::STREAM) return nullptr;
-        return entry;
+        if (found.entry && found.entry->getCompressionMethod() == IndexEntry::Method::STREAM) found.entry = nullptr;
+        return found;
     }
 
-    uint32_t loadBytes(const IndexEntry* entry) const {
+    uint32_t loadBytes(const Loadable& found) const {
+        const IndexEntry* entry = found.entry;
         uint32_t bytes = entry->getCompressedSize() * 2048;
         if (entry->getCompressionMethod() != IndexEntry::Method::NONE) {
-            uint32_t need = ((entry->getDecompSize() + 3) & ~3) + m_archive.getSafeMarginLength();
+            uint32_t need = ((entry->getDecompSize() + 3) & ~3) + found.archive->getSafeMarginLength();
             if (need > bytes) bytes = need;
         }
         return bytes;
@@ -394,6 +424,9 @@ class FileLoaderArchive final : public FileLoader {
             m_overPCdrv = !m_usingDrive;
             printf("FileLoader: archive of %u files via %s\n", m_archive.getIndexCount(), via);
             if (m_overPCdrv && m_cdda) printf("FileLoader: CD-DA from the disc in the drive\n");
+            // The editor looks for this line in the engine before it mounts a movie disc for Play.
+            if (m_overPCdrv && m_hasMedia)
+                printf("FileLoader: movies from the disc in the drive, %u files\n", m_media.getIndexCount());
             m_initTask->resolve();
         } else {
             printf("FileLoader: no archive at LBA %u via %s\n", kArchiveLBA, via);
@@ -410,9 +443,11 @@ class FileLoaderArchive final : public FileLoader {
     bool m_overPCdrv = false;  // set once, at init
     bool m_driveReset = false;  // the drive answered its reset at init
     bool m_cdda = false;        // over PCdrv: the disc in the drive has audio tracks
+    bool m_hasMedia = false;    // over PCdrv: the disc in the drive has movies, in m_media
     unsigned m_lastTrack = 0;
 
     psyqo::paths::ArchiveManager m_archive;
+    psyqo::paths::ArchiveManager m_media;
     psyqo::TaskQueue m_initQueue;
     psyqo::TaskQueue m_pcdrvQueue;
     psyqo::TaskQueue::Task* m_initTask = nullptr;

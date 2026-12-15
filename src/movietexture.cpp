@@ -144,8 +144,8 @@ bool psxsplash::MovieTexture::play(const char* name, int16_t x, int16_t y, uint3
     }
 
     auto& loader = FileLoaderArchive::Get();
-    psyqo::CDRomDevice* cdrom = loader.getCDRomDevice();
-    if (!cdrom) return false;  // over PCdrv: SceneManager does not get here
+    psyqo::CDRomDevice* cdrom = loader.getMovieDevice();
+    if (!cdrom) return false;  // no drive: SceneManager does not get here
     if (!cdrom->isIdle()) {
         printf("Movie %s: the drive is busy, start it before CD music\n", name);
         return false;
