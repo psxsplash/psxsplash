@@ -1377,10 +1377,25 @@ void psxsplash::SceneManager::tickAgents() {
         int32_t distance = adx > adz ? adx : adz;
         int32_t stopDistance = agent.stopDistance.value;
 
+        if (agent.flags & AGENT_FLAG_TARGET_ACTOR) {
+            agentmath::trackSeparation(
+                agent.targetArrived,
+                agentmath::xzDistance(agent.targetPosition.x.value - actorPosition.x.value,
+                                      agent.targetPosition.z.value - actorPosition.z.value),
+                stopDistance);
+        }
+
         if (distance <= stopDistance) {
             if (agent.currentPathIndex > 0 && agent.currentPathIndex < agent.path.stepCount - 1) {
                 ++agent.currentPathIndex;
-            } else if ((agent.flags & AGENT_FLAG_TARGET_ACTOR) == 0) {
+            } else if (agent.flags & AGENT_FLAG_TARGET_ACTOR) {
+                // Parked at the actor it follows: it keeps following, and
+                // onTargetReached fires once per arrival (agentmath.hh).
+                if (agent.currentState != AGENT_STATE_FLEE && agentmath::arrive(agent.targetArrived)) {
+                    GameObject* go = getActorGameObject(actorId);
+                    if (go) L.OnAgentTargetReached(go);
+                }
+            } else {
                 // Reached final position
                 if (agent.currentState == AGENT_STATE_PATROL) {
                     // Advance patrol
@@ -1395,13 +1410,13 @@ void psxsplash::SceneManager::tickAgents() {
                         agent.currentPathIndex = 0;
                         agent.repathCounter = 0;
                     }
-                } else if (agent.currentState == AGENT_STATE_INVESTIGATE ||
-                           agent.currentState == AGENT_STATE_SEEK ||
-                           agent.currentState == AGENT_STATE_WANDER) {
-                    // Fire target reached for non-patrol goals
+                } else if (agent.currentState != AGENT_STATE_FLEE) {
+                    // Every position goal but a patrol point (onPatrolPoint):
+                    // Agent.MoveTo in any state, Seek, Wander and Investigate.
+                    // Stop first so a callback that sets a new goal keeps it.
+                    stopActor(actorId);
                     GameObject* go = getActorGameObject(actorId);
                     if (go) L.OnAgentTargetReached(go);
-                    stopActor(actorId);
                 } else {
                     stopActor(actorId);
                 }
