@@ -15,7 +15,7 @@ namespace psxsplash {
 /**
  * MovieTexture - a small movie on a mesh, with the game running around it.
  *
- * The movie is MOVIES/<NAME>.SBS (psxavenc -t sbs -a <bytes>): a row of MDEC
+ * The movie is MOVIES/<NAME>.SBS: a row of MDEC
  * frames of one size, each complete in itself. The file is read into the heap
  * when it starts, and a frame at a time decodes straight into the target's
  * texture where it sits in VRAM, so the mesh needs no new material and the

@@ -54,9 +54,9 @@ engine read it:
 
     tests/boot/boot-archive.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120
 
-Both clips are ffmpeg's test pattern, made with psxavenc: `CLIP.STR` one second of `testsrc2` at 160x112 and 15 fps
-with a 440 Hz tone (`-t str -v v2 -f 37800 -b 4 -c 2 -s 160x112 -r 15`, 12 frames), `TV.SBS` four seconds at 64x64
-(`-t sbs -v v2 -s 64x64 -a 1024`, 58 frames). The scene is `scene/movie.scene`, the boot scene with the crate on a
+The two clips are not checked in; they come back once Redux's own encoder can write them. `CLIP.STR`
+is STR v2, 160x112 at 15 fps, 12 frames, with stereo 4-bit XA at 37800 Hz; `TV.SBS` is 58 frames of
+64x64, 1024 bytes each. Drop both into `fixture-movie/` to boot the fixture. The scene is `scene/movie.scene`, the boot scene with the crate on a
 16-bit texture for `Movie.PlayOn`:
 
     build/cli/splashpack-cli export tests/boot/scene/movie.scene -o tests/boot/fixture-movie/scene_0.splashpack
