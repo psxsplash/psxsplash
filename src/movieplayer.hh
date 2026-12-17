@@ -66,7 +66,7 @@ class MoviePlayer {
         bool rgb24 = false;
         bool loop = false;
         bool overlay = false;
-        uint8_t speed = 0;  // 1 for a movie made with psxavenc -x 1, 2 for -x 2, 0 for the disc's
+        uint8_t speed = 0;  // 1 for a movie encoded for single speed, 2 for double, 0 for the disc's
         Subtitle* subtitles = nullptr;  // from psyqo_malloc; the player frees them
         uint16_t subtitleCount = 0;
         // A 16-bit UI image's rectangle, for a movie that plays behind the scene.
