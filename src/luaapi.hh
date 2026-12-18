@@ -568,13 +568,29 @@ private:
     // AUDIO API - Sound playback (placeholder for SPU)
     // ========================================================================
     
-    // Audio.Play(soundId, volume, pan) -> channelId
-    // soundId can be a number (clip index) or string (clip name)
+    // Audio.Play(sound, volume, pan) -> channelId
+    // sound is a handle from Audio.Find (a scene clip's handle is its index) or
+    // a name: "clip" (the scene's clips, then the loaded banks') or "bank/clip".
+    // A clip whose bank is not loaded plays nothing and returns -1.
     static int Audio_Play(lua_State* L);
     
-    // Audio.Find(name) -> clipIndex or nil
-    // Finds audio clip by name, returns its index for use with Play/Stop/etc.
+    // Audio.Find(name[, bank]) -> handle or nil
+    // The handle for Play; with `bank`, only that bank's clip of that name.
     static int Audio_Find(lua_State* L);
+
+    // Audio.LoadBank(name) -> boolean
+    // Reads BANKS/<name>.SPB off the disc into sound RAM, now. It cannot while CD
+    // music plays, a movie streams or a streaming scene is reading; a bank the
+    // scene preloads avoids all three. False (with the reason printed) when it
+    // cannot load; true if it is loaded, including already.
+    static int Audio_LoadBank(lua_State* L);
+
+    // Audio.UnloadBank(name) -> boolean
+    // Stops its voices and frees its sound RAM; its handles play nothing after.
+    static int Audio_UnloadBank(lua_State* L);
+
+    // Audio.IsBankLoaded(name) -> boolean
+    static int Audio_IsBankLoaded(lua_State* L);
     
     // Audio.Stop(channelId)
     static int Audio_Stop(lua_State* L);
