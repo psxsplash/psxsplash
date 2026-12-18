@@ -85,4 +85,11 @@ a project has breakpoints); `fixture-luadebug/luabp.txt` is written by hand.
 
     build/cli/splashpack-cli export tests/boot/scene/agent.scene -o tests/boot/fixture-agents/scene_0.splashpack
 
+    build/cli/splashpack-cli export tests/boot/scene/banks.scene -o tests/boot/fixture-banks/scene_0.splashpack
+    python3 tests/boot/mkbanks.py tests/boot/fixture-banks
+
+`mkbanks.py` writes the two sample banks of `fixture-banks/` (`pre.SPB`, `swap.SPB`: one square-wave
+clip each, 441 and 882 Hz) and puts `pre` on the scene's preload list; the script loads, plays,
+unloads and reloads `swap`, and checks that a clip of an unloaded bank plays nothing.
+
 The export writes `scene_0.vram` and `scene_0.spu` beside the `.splashpack`. Commit all three.

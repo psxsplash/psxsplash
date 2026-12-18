@@ -2193,6 +2193,96 @@ void psxsplash::SceneManager::uploadSpuData(uint8_t* spuData, int spuSize) {
         uintptr_t addr = reinterpret_cast<uintptr_t>(ptr);
         ptr = reinterpret_cast<uint8_t*>((addr + 3) & ~3);
     }
+
+    // The banks the scene starts with (soundbank.hh, preload list). The drive
+    // is awake: this runs inside the scene load, before SilenceDrive.
+    uint32_t end = soundbank::sceneClipsEnd(spuData, uint32_t(spuSize));
+    soundbank::Preloads preloads;
+    if (!end || !preloads.parse(spuData, uint32_t(spuSize), end)) {
+        printf("psxsplash: the scene's bank list is damaged, no banks preloaded\n");
+        return;
+    }
+    uint32_t at = preloads.at;
+    for (uint8_t i = 0; i < preloads.count; i++) {
+        char name[soundbank::kNameMax + 1];
+        preloads.next(at, name);
+        readSoundBank(name);
+    }
+}
+
+// The banks' file: BANKS/<name>.SPB, beside the scenes.
+bool psxsplash::SceneManager::readSoundBank(const char* name) {
+    if (m_audio.isBankLoaded(name)) return true;
+    char key[soundbank::kNameMax + 1];
+    if (!soundbank::bankName(name, key)) {
+        printf("Audio bank %s: a name is 1-15 letters, digits, '_' or '-'\n", name ? name : "(nil)");
+        return false;
+    }
+    char path[32];
+    snprintf(path, sizeof path, "BANKS/%s.SPB", key);
+    int size = 0;
+    uint8_t* file = FileLoader::Get().LoadFileSyncIfThere(path, size);
+    if (!file) {
+        printf("Audio bank %s: %s is not on the disc, or does not fit in the heap\n", name, path);
+        return false;
+    }
+    // Under the scene's reservation (AudioManager) and the reverb's work area
+    // while one is playing.
+    uint32_t ceiling = reverb::kSpuRamEnd - reverb::workAreaBytes(m_reverb.active());
+    AudioManager::BankResult result = m_audio.loadBank(name, file, uint32_t(size), ceiling);
+    FileLoader::Get().FreeFile(file);
+    switch (result) {
+        case AudioManager::BankResult::Loaded:
+            m_reverb.setClipsEnd(m_audio.getClipsEnd());
+            printf("Audio bank %s: loaded, %u bytes of sound RAM in use\n", name, unsigned(m_audio.getUsedSPURam()));
+            return true;
+        case AudioManager::BankResult::AlreadyLoaded:
+            return true;
+        case AudioManager::BankResult::BadFile:
+            printf("Audio bank %s: %s is not a bank file this engine reads\n", name, path);
+            break;
+        case AudioManager::BankResult::NoSlot:
+            printf("Audio bank %s: %d banks are loaded already, unload one\n", name, soundbank::kMaxBanks);
+            break;
+        case AudioManager::BankResult::NoClipSlots:
+            printf("Audio bank %s: more clips than the %d slots left\n", name, MAX_AUDIO_CLIPS - m_audio.getLoadedClipCount());
+            break;
+        case AudioManager::BankResult::NoRoom:
+            printf("Audio bank %s: no room in sound RAM, unload a bank first\n", name);
+            break;
+        case AudioManager::BankResult::NoMemory:
+            printf("Audio bank %s: no heap left for its clip names\n", name);
+            break;
+    }
+    return false;
+}
+
+bool psxsplash::SceneManager::loadSoundBank(const char* name) {
+    if (m_audio.isBankLoaded(name)) return true;
+    // A disc read: not while CD music or a stream has the drive (MovieTexture::play).
+    if (psyqo::CDRomDevice* cdrom = FileLoaderArchive::Get().getCDDADevice()) {
+        if (!cdrom->isIdle()) {
+            printf("Audio bank %s: the drive is playing CD music; load banks before it, or preload them\n", name);
+            return false;
+        }
+    }
+#if PSXSPLASH_FEATURE_STREAMING
+    if (StreamReader::Get().busy()) {
+        printf("Audio bank %s: the drive is busy streaming\n", name);
+        return false;
+    }
+#endif
+    // Lua runs with the drive's interrupts off (SilenceDrive), and the read needs them.
+    CDRomHelper::WakeDrive();
+    const bool loaded = readSoundBank(name);
+    CDRomHelper::SilenceDrive();
+    return loaded;
+}
+
+bool psxsplash::SceneManager::unloadSoundBank(const char* name) {
+    if (!m_audio.unloadBank(name)) return false;
+    m_reverb.setClipsEnd(m_audio.getClipsEnd());
+    return true;
 }
 
 void psxsplash::SceneManager::clearScene() {
@@ -2355,14 +2445,23 @@ psxsplash::GameObject* psxsplash::SceneManager::findObjectByName(const char* nam
 }
 
 int psxsplash::SceneManager::findAudioClipByName(const char* name) const {
-    if (!name || m_audioClipNames.empty()) return -1;
-    for (size_t i = 0; i < m_audioClipNames.size(); i++) {
-        if (m_audioClipNames[i] && streq(m_audioClipNames[i], name)) {
-            return static_cast<int>(i);
-        }
+    if (!name) return -1;
+    // "bank/clip": that bank's clip only.
+    for (int i = 0; name[i]; i++) {
+        if (name[i] != '/') continue;
+        if (i > soundbank::kNameMax) return -1;
+        char bank[soundbank::kNameMax + 1];
+        for (int k = 0; k < i; k++) bank[k] = name[k];
+        bank[i] = 0;
+        return m_audio.findBankClip(bank, name + i + 1);
     }
-    return -1;
+    // A name alone: the scene's clips, then the loaded banks'.
+    for (size_t i = 0; i < m_audioClipNames.size(); i++) {
+        if (m_audioClipNames[i] && streq(m_audioClipNames[i], name)) return static_cast<int>(i);
+    }
+    return m_audio.findBankClip(nullptr, name);
 }
+
 
 #if PSXSPLASH_FEATURE_SKIN
 int psxsplash::SceneManager::findSkinAnimByObjectName(const char* name) const {

@@ -441,8 +441,16 @@ namespace psxsplash {
         // Find first object with matching name (linear scan, case-sensitive)
         GameObject* findObjectByName(const char* name) const;
 
-        // Find audio clip index by name (returns -1 if not found)
+        // Clip handle by name (-1 if none): "clip" looks in the scene's clips and
+        // then the loaded banks', "bank/clip" in that bank only.
         int findAudioClipByName(const char* name) const;
+
+        // Named sample banks (soundbank.hh). loadSoundBank reads BANKS/<name>.SPB
+        // off the disc now, from Lua; false, with the reason printed, when it
+        // cannot. Loaded banks go with the scene.
+        bool loadSoundBank(const char* name);
+        bool unloadSoundBank(const char* name);
+        bool soundBankLoaded(const char* name) const { return m_audio.isBankLoaded(name); }
 
         // Get audio clip name by index (returns nullptr if out of range)
         const char* getAudioClipName(int index) const {
@@ -905,6 +913,8 @@ namespace psxsplash {
         // VRAM/SPU upload from separate data files (v20+)
         void uploadVramData(uint8_t* vramData, int vramSize);
         void uploadSpuData(uint8_t* spuData, int spuSize);
+        // The bank read itself, with the drive already awake.
+        bool readSoundBank(const char* name);
 
         // Agent runtime state, indexed by actorId. The index is sized at scene
         // load; a state is only allocated for actors that are agents (the player,

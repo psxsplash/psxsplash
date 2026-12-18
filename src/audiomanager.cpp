@@ -4,6 +4,7 @@
 #include "common/hardware/spu.h"
 #include <psyqo/kernel.hh>
 #include <psyqo/spu.hh>
+#include <psyqo/alloc.h>
 #include <psyqo/xprintf.h>
 
 namespace psxsplash {
@@ -39,13 +40,30 @@ void AudioManager::init() {
   m_ramEnd = SPU_RAM_END;
   m_reverbSend = 0;  // initHardware cleared EON
 
+  freeBanks();
   for (int i = 0; i < MAX_AUDIO_CLIPS; i++) {
     m_clips[i].loaded = false;
+  }
+  for (int i = 0; i < MAX_VOICES; i++) m_voiceSlot[i] = 0xFF;
+}
+
+void AudioManager::freeBanks() {
+  for (int b = 0; b < soundbank::kMaxBanks; b++) {
+    if (m_banks[b].used && m_banks[b].names) psyqo_free(m_banks[b].names);
+    m_banks[b].used = false;
+    m_banks[b].names = nullptr;
+  }
+  for (int i = 0; i < MAX_AUDIO_CLIPS; i++) {
+    if (m_clips[i].bank != NO_BANK) {
+      m_clips[i].loaded = false;
+      m_clips[i].bank = NO_BANK;
+    }
   }
 }
 
 void AudioManager::reset() {
   stopAll();
+  freeBanks();
   for (int i = 0; i < MAX_AUDIO_CLIPS; i++) {
     m_clips[i].loaded = false;
   }
@@ -64,15 +82,10 @@ bool AudioManager::loadClip(int clipIndex, const uint8_t *adpcmData,
   if (!adpcmData || sizeBytes == 0)
     return false;
 
-  // check for and skip VAG header if present
-  if (sizeBytes >= 48) {
-    const char *magic = reinterpret_cast<const char *>(adpcmData);
-    if (magic[0] == 'V' && magic[1] == 'A' && magic[2] == 'G' &&
-        magic[3] == 'p') {
-      adpcmData += 48;
-      sizeBytes -= 48;
-    }
-  }
+  // A VAG header, if there is one, is skipped.
+  uint32_t skip = soundbank::adpcmOffset(adpcmData, sizeBytes);
+  adpcmData += skip;
+  sizeBytes -= skip;
 
   uint32_t addr = (m_nextAddr + 15) & ~15u;
   uint32_t alignedSize = (sizeBytes + 15) & ~15u;
@@ -80,7 +93,29 @@ bool AudioManager::loadClip(int clipIndex, const uint8_t *adpcmData,
   if (addr + alignedSize > m_ramEnd) {
     return false;
   }
+  // A slot a bank holds is not the scene's to take (banks load after it).
+  if (m_clips[clipIndex].loaded && m_clips[clipIndex].bank != NO_BANK) {
+    return false;
+  }
 
+  upload(addr, adpcmData, sizeBytes);
+
+  m_clips[clipIndex].spuAddr = addr;
+  m_clips[clipIndex].size = sizeBytes;
+  m_clips[clipIndex].sampleRate = sampleRate;
+  m_clips[clipIndex].loop = loop;
+  m_clips[clipIndex].loaded = true;
+  m_clips[clipIndex].reverbSend = reverbSend;
+  m_clips[clipIndex].bank = NO_BANK;
+  m_clips[clipIndex].generation = 0;
+  m_clips[clipIndex].name = nullptr;
+
+  m_nextAddr = addr + alignedSize;
+  return true;
+}
+
+bool AudioManager::upload(uint32_t addr, const uint8_t *adpcmData, uint32_t sizeBytes) {
+  uint32_t alignedSize = (sizeBytes + 15) & ~15u;
   const uint8_t *src = adpcmData;
   uint32_t remaining = alignedSize;
   uint32_t dstAddr = addr;
@@ -101,23 +136,164 @@ bool AudioManager::loadClip(int clipIndex, const uint8_t *adpcmData,
   }
 
   SPU_CTRL &= ~(0b11 << 4);
-
-  m_clips[clipIndex].spuAddr = addr;
-  m_clips[clipIndex].size = sizeBytes;
-  m_clips[clipIndex].sampleRate = sampleRate;
-  m_clips[clipIndex].loop = loop;
-  m_clips[clipIndex].loaded = true;
-  m_clips[clipIndex].reverbSend = reverbSend;
-
-  m_nextAddr = addr + alignedSize;
   return true;
 }
 
-int AudioManager::play(int clipIndex, int volume, int pan) {
-  if (clipIndex < 0 || clipIndex >= MAX_AUDIO_CLIPS ||
-      !m_clips[clipIndex].loaded) {
+bool AudioManager::clipIsLoaded(int handle) const {
+  if (handle < 0) return false;
+  int slot = soundbank::handleSlot(handle);
+  if (slot >= MAX_AUDIO_CLIPS) return false;
+  const AudioClip &c = m_clips[slot];
+  return c.loaded && c.generation == soundbank::handleGeneration(handle);
+}
+
+uint32_t AudioManager::getClipsEnd() const {
+  uint32_t end = m_nextAddr;
+  for (int b = 0; b < soundbank::kMaxBanks; b++) {
+    const SoundBank &bank = m_banks[b];
+    if (bank.used && bank.spuAddr + bank.spuBytes > end) end = bank.spuAddr + bank.spuBytes;
+  }
+  return end;
+}
+
+uint32_t AudioManager::getUsedSPURam() const {
+  uint32_t used = m_nextAddr - SPU_RAM_START;
+  for (int b = 0; b < soundbank::kMaxBanks; b++)
+    if (m_banks[b].used) used += m_banks[b].spuBytes;
+  return used;
+}
+
+static bool sameName(const char *a, const char *b) {
+  while (*a && *a == *b) {
+    a++;
+    b++;
+  }
+  return *a == *b;
+}
+
+int AudioManager::findBank(const char *name) const {
+  char key[soundbank::kNameMax + 1];
+  if (!soundbank::bankName(name, key)) return -1;
+  for (int b = 0; b < soundbank::kMaxBanks; b++)
+    if (m_banks[b].used && sameName(m_banks[b].name, key)) return b;
+  return -1;
+}
+
+int AudioManager::findBankClip(const char *bank, const char *clip) const {
+  if (!clip) return -1;
+  int only = -1;
+  if (bank) {
+    only = findBank(bank);
+    if (only < 0) return -1;
+  }
+  // Banks in the order of their slots, which is the order they were loaded in
+  // only until one is unloaded: a clip name two banks share is best asked for
+  // with its bank.
+  for (int i = 0; i < MAX_AUDIO_CLIPS; i++) {
+    const AudioClip &c = m_clips[i];
+    if (!c.loaded || c.bank == NO_BANK || !c.name) continue;
+    if (only >= 0 && c.bank != only) continue;
+    if (sameName(c.name, clip)) return soundbank::handle(i, c.generation);
+  }
+  return -1;
+}
+
+AudioManager::BankResult AudioManager::loadBank(const char *name, const uint8_t *file, uint32_t size,
+                                                uint32_t ceiling) {
+  if (findBank(name) >= 0) return BankResult::AlreadyLoaded;
+  char key[soundbank::kNameMax + 1];
+  soundbank::Bank bank;
+  if (!soundbank::bankName(name, key) || !bank.parse(file, size)) return BankResult::BadFile;
+
+  int b = 0;
+  while (b < soundbank::kMaxBanks && m_banks[b].used) b++;
+  if (b == soundbank::kMaxBanks) return BankResult::NoSlot;
+
+  int freeSlots = 0;
+  for (int i = 0; i < MAX_AUDIO_CLIPS; i++)
+    if (!m_clips[i].loaded) freeSlots++;
+  if (freeSlots < bank.clipCount) return BankResult::NoClipSlots;
+
+  soundbank::Span used[soundbank::kMaxBanks];
+  int count = 0;
+  for (int k = 0; k < soundbank::kMaxBanks; k++)
+    if (m_banks[k].used) used[count++] = {m_banks[k].spuAddr, m_banks[k].spuBytes};
+  uint32_t limit = ceiling < m_ramEnd ? ceiling : m_ramEnd;
+  uint32_t addr = soundbank::firstFit(used, count, bank.spuTotal, m_nextAddr, limit);
+  if (!addr) return BankResult::NoRoom;
+
+  char *names = static_cast<char *>(psyqo_malloc(bank.namesTotal));
+  if (!names) return BankResult::NoMemory;
+
+  SoundBank &sb = m_banks[b];
+  int n = 0;
+  for (; key[n]; n++) sb.name[n] = key[n];
+  sb.name[n] = 0;
+  sb.spuAddr = addr;
+  sb.spuBytes = bank.spuTotal;
+  sb.names = names;
+  sb.used = true;
+
+  m_generation = soundbank::nextGeneration(m_generation);
+  soundbank::Bank::Cursor cur = bank.begin();
+  char *nameOut = names;
+  int slot = 0;
+  for (uint16_t i = 0; i < bank.clipCount; i++) {
+    soundbank::Clip clip = bank.next(cur);
+    while (m_clips[slot].loaded) slot++;
+    uint32_t skip = soundbank::adpcmOffset(clip.data, clip.size);
+    uint32_t bytes = clip.size - skip;
+    upload(addr, clip.data + skip, bytes);
+
+    AudioClip &c = m_clips[slot];
+    c.spuAddr = addr;
+    c.size = bytes;
+    c.sampleRate = clip.sampleRate;
+    c.loop = clip.loop;
+    c.loaded = true;
+    c.reverbSend = (clip.flags & 1) != 0;
+    c.bank = static_cast<uint8_t>(b);
+    c.generation = m_generation;
+    c.name = nameOut;
+    for (uint8_t k = 0; k < clip.nameLen; k++) *nameOut++ = static_cast<char>(clip.name[k]);
+    *nameOut++ = 0;
+
+    addr += (bytes + 15) & ~15u;
+  }
+  return BankResult::Loaded;
+}
+
+bool AudioManager::unloadBank(const char *name) {
+  int b = findBank(name);
+  if (b < 0) return false;
+  // Voices still playing out of its sound RAM stop before anything else can be
+  // uploaded there.
+  uint32_t voices = 0;
+  for (int ch = 0; ch < MAX_VOICES; ch++) {
+    uint8_t slot = m_voiceSlot[ch];
+    if (slot < MAX_AUDIO_CLIPS && m_clips[slot].loaded && m_clips[slot].bank == b) {
+      voices |= 1u << ch;
+      m_voiceSlot[ch] = 0xFF;
+    }
+  }
+  if (voices) psyqo::SPU::silenceChannels(voices);
+  for (int i = 0; i < MAX_AUDIO_CLIPS; i++) {
+    if (m_clips[i].bank == b) {
+      m_clips[i].loaded = false;
+      m_clips[i].bank = NO_BANK;
+    }
+  }
+  psyqo_free(m_banks[b].names);
+  m_banks[b].names = nullptr;
+  m_banks[b].used = false;
+  return true;
+}
+
+int AudioManager::play(int handle, int volume, int pan) {
+  if (!clipIsLoaded(handle)) {
     return -1;
   }
+  int clipIndex = soundbank::handleSlot(handle);
 
   uint32_t ch = psyqo::SPU::getNextFreeChannel();
   if (ch == psyqo::SPU::NO_FREE_CHANNEL)
@@ -173,6 +349,7 @@ int AudioManager::play(int clipIndex, int volume, int pan) {
   } else {
     SPU_KEY_ON_LOW = 1 << ch;
   }
+  m_voiceSlot[ch] = static_cast<uint8_t>(clipIndex);
 
   return static_cast<int>(ch);
 }
