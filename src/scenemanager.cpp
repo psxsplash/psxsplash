@@ -2213,12 +2213,13 @@ void psxsplash::SceneManager::uploadSpuData(uint8_t* spuData, int spuSize) {
 // The banks' file: BANKS/<name>.SPB, beside the scenes.
 bool psxsplash::SceneManager::readSoundBank(const char* name) {
     if (m_audio.isBankLoaded(name)) return true;
-    if (!soundbank::validName(name)) {
+    char key[soundbank::kNameMax + 1];
+    if (!soundbank::bankName(name, key)) {
         printf("Audio bank %s: a name is 1-15 letters, digits, '_' or '-'\n", name ? name : "(nil)");
         return false;
     }
     char path[32];
-    snprintf(path, sizeof path, "BANKS/%s.SPB", name);
+    snprintf(path, sizeof path, "BANKS/%s.SPB", key);
     int size = 0;
     uint8_t* file = FileLoader::Get().LoadFileSyncIfThere(path, size);
     if (!file) {

@@ -579,7 +579,8 @@ private:
     static int Audio_Find(lua_State* L);
 
     // Audio.LoadBank(name) -> boolean
-    // Reads BANKS/<name>.SPB off the disc into sound RAM, now. It cannot while CD
+    // Reads BANKS/<NAME>.SPB off the disc into sound RAM, now (bank names
+    // ignore case). It cannot while CD
     // music plays, a movie streams or a streaming scene is reading; a bank the
     // scene preloads avoids all three. False (with the reason printed) when it
     // cannot load; true if it is loaded, including already.

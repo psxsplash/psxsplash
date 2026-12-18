@@ -40,7 +40,7 @@ function onUpdate(self, dt)
         check(Audio.Find("tone") == Audio.Find("tone", "pre"), "a bare clip name is found in the loaded banks")
         Debug.Log("BANKS: pre/tone on voice " .. tostring(v))
     elseif frames == 180 then
-        check(Audio.LoadBank("swap"), "swap loads again")
+        check(Audio.LoadBank("Swap"), "swap loads again, by any case")
         local new = Audio.Find("tone", "swap")
         check(new ~= nil and new ~= old, "a new handle")
         check(Audio.Play(old) == -1, "the old handle still plays nothing")

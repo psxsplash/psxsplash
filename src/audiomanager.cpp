@@ -172,9 +172,10 @@ static bool sameName(const char *a, const char *b) {
 }
 
 int AudioManager::findBank(const char *name) const {
-  if (!name) return -1;
+  char key[soundbank::kNameMax + 1];
+  if (!soundbank::bankName(name, key)) return -1;
   for (int b = 0; b < soundbank::kMaxBanks; b++)
-    if (m_banks[b].used && sameName(m_banks[b].name, name)) return b;
+    if (m_banks[b].used && sameName(m_banks[b].name, key)) return b;
   return -1;
 }
 
@@ -200,8 +201,9 @@ int AudioManager::findBankClip(const char *bank, const char *clip) const {
 AudioManager::BankResult AudioManager::loadBank(const char *name, const uint8_t *file, uint32_t size,
                                                 uint32_t ceiling) {
   if (findBank(name) >= 0) return BankResult::AlreadyLoaded;
+  char key[soundbank::kNameMax + 1];
   soundbank::Bank bank;
-  if (!soundbank::validName(name) || !bank.parse(file, size)) return BankResult::BadFile;
+  if (!soundbank::bankName(name, key) || !bank.parse(file, size)) return BankResult::BadFile;
 
   int b = 0;
   while (b < soundbank::kMaxBanks && m_banks[b].used) b++;
@@ -225,7 +227,7 @@ AudioManager::BankResult AudioManager::loadBank(const char *name, const uint8_t 
 
   SoundBank &sb = m_banks[b];
   int n = 0;
-  for (; name[n]; n++) sb.name[n] = name[n];
+  for (; key[n]; n++) sb.name[n] = key[n];
   sb.name[n] = 0;
   sb.spuAddr = addr;
   sb.spuBytes = bank.spuTotal;

@@ -100,6 +100,10 @@ TEST(names) {
     CHECK(!validName("a/b"));
     CHECK(!validName("a.b"));
     CHECK(!validName("a b"));
+    char key[kNameMax + 1];
+    CHECK(bankName("Forest_2-b", key));
+    CHECK(strcmp(key, "FOREST_2-B") == 0);
+    CHECK(!bankName("a/b", key));
 }
 
 TEST(handles_keep_scene_indices_and_refuse_stale_ones) {

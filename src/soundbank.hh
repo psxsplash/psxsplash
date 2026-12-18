@@ -7,7 +7,7 @@
 // RAM. No psyqo here, so tests/host/test_soundbank.cpp compiles it natively;
 // AudioManager does the uploads and SceneManager the disc reads.
 //
-// .SPB, one bank, read from BANKS/<name>.SPB:
+// .SPB, one bank, read from BANKS/<NAME>.SPB (the name upper-cased, bankName):
 //   'S' 'B' version(u8 = 1) 0(u8) clipCount(u16) 0(u16)
 //   clipCount x { nameLen(u8) name[nameLen] }, then 0-3 bytes to align 4
 //   clipCount x { sizeBytes(u32) sampleRate(u16) loop(u8) flags(u8) ADPCM, align 4 }
@@ -45,6 +45,17 @@ inline bool validName(const char* s) {
         if (!ok || n >= kNameMax) return false;
     }
     return n > 0;
+}
+
+// A bank's name as it is kept and filed: validName, letters upper-cased, so
+// "forest" and "FOREST" are one bank, BANKS/FOREST.SPB (the archive's keys are
+// case-sensitive). out holds kNameMax + 1. False for an invalid name.
+inline bool bankName(const char* s, char* out) {
+    if (!validName(s)) return false;
+    int n = 0;
+    for (; s[n]; n++) out[n] = (s[n] >= 'a' && s[n] <= 'z') ? char(s[n] - 'a' + 'A') : s[n];
+    out[n] = 0;
+    return true;
 }
 
 inline bool nameEquals(const char* a, const uint8_t* b, uint8_t bLen) {

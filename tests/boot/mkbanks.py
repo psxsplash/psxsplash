@@ -7,7 +7,7 @@ Run after exporting scene/banks.scene into the directory. Each bank holds one
 clip, `tone`: 1.5 s of square wave at 44100 Hz written straight as SPU ADPCM
 (filter 0, so every nibble is a sample), 441 Hz in `pre` and 882 Hz in `swap`.
 `pre` goes on the preload list after the scene .SPU's clips; `swap` is loaded
-by the script. File layouts: src/soundbank.hh.
+by the script. Bank files are named upper-case, as the engine asks for them. File layouts: src/soundbank.hh.
 """
 import os
 import struct
@@ -54,7 +54,7 @@ def main():
         sys.exit(__doc__.strip().splitlines()[2])
     d = sys.argv[1]
     for bank_name, half in (("pre", 50), ("swap", 25)):
-        with open(os.path.join(d, bank_name + ".SPB"), "wb") as f:
+        with open(os.path.join(d, bank_name.upper() + ".SPB"), "wb") as f:
             f.write(bank([("tone", square(half))]))
     spu = os.path.join(d, "scene_0.spu")
     with open(spu, "rb") as f:
