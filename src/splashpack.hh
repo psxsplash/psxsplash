@@ -12,6 +12,7 @@
 #include "navregion.hh"
 #include "audiomanager.hh"
 #include "interactable.hh"
+#include "playeractions.hh"
 #include "cutscene.hh"
 #include "animation.hh"
 #include "skinmesh.hh"
@@ -176,6 +177,10 @@ struct SplashpackSceneSetup {
 
     psyqo::FixedPoint<12, uint16_t> moveSpeed;       // Per-frame speed constant (fp12)
     psyqo::FixedPoint<12, uint16_t> sprintSpeed;     // Per-frame sprint constant (fp12)
+    // v33: 0 in all three means the engine default.
+    int32_t turnSpeed = 0;                           // fp12 pi-units per frame at full stick
+    playeractions::SprintMode sprintMode = playeractions::SprintMode::Hold;
+    uint8_t stickThreshold = 0;                      // stick deflection that presses a direction
     psyqo::FixedPoint<12, uint16_t> jumpVelocity;    // Per-second initial velocity (fp12)
     psyqo::FixedPoint<12, uint16_t> gravity;          // Per-second^2 acceleration (fp12)
     psyqo::FixedPoint<12, uint16_t> playerRadius;    // Collision radius (fp12)

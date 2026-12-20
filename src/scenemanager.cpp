@@ -153,6 +153,7 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
     m_cameraFollowsPlayer = m_navRegions.isLoaded();
     m_controlsEnabled[0] = true;
     m_controlsEnabled[1] = true;
+    m_playerBindings.reset();
     m_cameraFollowActor = PLAYER_ACTOR_ID;
 
     // Scene type and render path
@@ -475,7 +476,10 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
         m_controls[i].setPlayer(i + 1);
         m_controls[i].setMoveSpeed(sceneSetup.moveSpeed);
         m_controls[i].setSprintSpeed(sceneSetup.sprintSpeed);
+        m_controls[i].setTurnSpeed(sceneSetup.turnSpeed);
+        m_controls[i].setSprintMode(sceneSetup.sprintMode);
     }
+    Controls::setStickThreshold(sceneSetup.stickThreshold);
     m_playerRadius = (int32_t)sceneSetup.playerRadius.value;
     if (m_playerRadius == 0) m_playerRadius = PLAYER_RADIUS;
     // Both exporters write the jump velocity per second and gravity per second^2.
@@ -671,7 +675,8 @@ void psxsplash::SceneManager::driveActorWithController(int controllerIndex, uint
     // A non-player actor moves freely here (gravity/nav are player-only, applied
     // later in GameTick); freecam=false keeps motion planar.
     if (controllerIndex < 0 || controllerIndex >= inputmap::MAX_PLAYERS) return;
-    m_controls[controllerIndex].HandleControls(pos, rx, ry, rz, false, m_dt12);
+    static const playeractions::Bindings kBuiltIn;
+    m_controls[controllerIndex].HandleControls(pos, rx, ry, rz, false, m_dt12, kBuiltIn);
 
     setActorPosition(actorId, pos);
     psyqo::Vec3 newRot;
@@ -873,24 +878,25 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
     // Dispatch button events to all objects, player by player; the player
     // number (1..8) is the callbacks' third argument.
     for (int p = 0; p < inputmap::MAX_PLAYERS; p++) {
-        uint16_t pressed = m_controls[p].getButtonsPressed();
-        uint16_t released = m_controls[p].getButtonsReleased();
+        uint32_t pressed = m_controls[p].getButtonsPressed();
+        uint32_t released = m_controls[p].getButtonsReleased();
         if (!pressed && !released) continue;
         // Only iterate objects if there are button events
         for (auto* go : m_gameObjects) {
             if (!go || !go->isActive()) continue;
 
             if (pressed) {
-                // Dispatch press events for each pressed button
-                for (int btn = 0; btn < 16; btn++) {
+                // Dispatch press events for each pressed input (16..23 are
+                // the stick directions)
+                for (int btn = 0; btn < playeractions::INPUT_COUNT; btn++) {
                     if (pressed & (1 << btn)) {
                         L.OnButtonPress(go, btn, p + 1);
                     }
                 }
             }
             if (released) {
-                // Dispatch release events for each released button
-                for (int btn = 0; btn < 16; btn++) {
+                // Dispatch release events for each released input
+                for (int btn = 0; btn < playeractions::INPUT_COUNT; btn++) {
                     if (released & (1 << btn)) {
                         L.OnButtonRelease(go, btn, p + 1);
                     }
@@ -908,10 +914,11 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
         if (p < 2 && !m_controlsEnabled[p]) continue;
         uint16_t bound = m_controlBoundActor[p];
         if (bound == PLAYER_ACTOR_ID) {
-            m_controls[p].HandleControls(m_playerPosition, playerRotationX, playerRotationY, playerRotationZ, freecam, m_dt12);
+            m_controls[p].HandleControls(m_playerPosition, playerRotationX, playerRotationY, playerRotationZ, freecam,
+                                         m_dt12, m_playerBindings);
 
-            // Jump input: Cross button triggers jump when grounded
-            if (m_isGrounded && m_controls[p].wasButtonPressed(psyqo::AdvancedPad::Button::Cross)) {
+            // Jump input (Cross by default) triggers a jump when grounded
+            if (m_isGrounded && m_controls[p].actionPressed(m_playerBindings, playeractions::Jump)) {
                 jumpmath::launch(m_vertical, m_jumpVelocityPerSec);  // Negative = upward (PSX Y-down)
                 m_isGrounded = false;
             }

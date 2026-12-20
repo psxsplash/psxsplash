@@ -519,6 +519,20 @@ namespace psxsplash {
         AudioManager& getAudio() { return m_audio; }
         MusicManager& getMusic() { return m_music; }
 
+        // The Player's action table (Player.SetAction). Controllers driving
+        // another actor keep the built-in bindings.
+        playeractions::Bindings& playerBindings() { return m_playerBindings; }
+
+        // Jump launch speed (units per second) and gravity (units per second^2),
+        // as the scene loaded them or Player.SetProperty set them.
+        int32_t getPlayerJumpVelocity() const { return m_jumpVelocityPerSec; }
+        int32_t getPlayerGravity() const { return m_gravityPerSec2; }
+        void setPlayerJump(int32_t velocityPerSec, int32_t gravityPerSec2) {
+            m_jumpVelocityPerSec = velocityPerSec;
+            m_gravityPerSec2 = gravityPerSec2;
+            m_terminalVelocity = jumpmath::terminalVelocity(m_gravityPerSec2, m_jumpVelocityPerSec);
+        }
+
         // Controls enable/disable (Lua-driven)
         void setControlsEnabledPlayer1(bool enabled) { m_controlsEnabled[0] = enabled; }
         bool isControlsEnabledPlayer1() const { return m_controlsEnabled[0]; }
@@ -777,6 +791,7 @@ namespace psxsplash {
 
         bool freecam = false;
         bool m_controlsEnabled[2] = { true, true };    // Lua can disable all player input
+        playeractions::Bindings m_playerBindings;      // reset on scene load
         // actor each controller drives
         uint16_t m_controlBoundActor[inputmap::MAX_PLAYERS] = {
             PLAYER_ACTOR_ID, PLAYER_ACTOR_ID, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF};

@@ -116,4 +116,13 @@ tracks:
 
     build/cli/splashpack-cli build tests/boot/scene/timeline-events.scene -o <dir>
 
+`fixture-actions/` (splashpack v33) checks the player action table from Lua: the `Input.LSUP` to
+`Input.RSRIGHT` and `PlayerAction` constants, the built-in bindings of a digital pad,
+`Player.SetAction` with a list, one input and nil, `Player.ResetActions`, `Player.SetProperty` /
+`GetProperty`, `Input.SetAnalogDeadZone`, and the turn speed (210.9375 deg/s), toggle sprint and
+stick threshold (0.25) the scene carries. It needs a splashedit-ng that writes v33:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-actions 'BOOT OK: actions'
+    build/cli/splashpack-cli export tests/boot/scene/actions.scene -o tests/boot/fixture-actions/scene_0.splashpack
+
 The export writes `scene_0.vram` and `scene_0.spu` beside the `.splashpack`. Commit all three.
