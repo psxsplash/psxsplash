@@ -12,8 +12,26 @@
 #include "skinmesh.hh"
 #include "controls.hh"
 #include "screenfx.hh"
+#include "particleevent.hh"
+#include "particlesystem.hh"
 
 namespace psxsplash {
+
+void fireParticleTrack(const CutsceneTrack& track, uint16_t from, uint16_t to, SceneManager* sceneMgr) {
+#if PSXSPLASH_FEATURE_PARTICLES
+    if (!sceneMgr) return;
+    ParticleSystem* ps = sceneMgr->getParticleSystem();
+    const int emitter = track.uiHandle;  // out of range (0xFF unresolved) is ignored by ParticleSystem
+    fireParticleKeys(track.keyframes, track.keyframeCount, from, to, [&](ParticleAction action, uint32_t n) {
+        switch (action) {
+            case ParticleAction::Stop:  ps->stop(emitter); break;
+            case ParticleAction::Play:  ps->play(emitter); break;
+            case ParticleAction::Burst: ps->burst(emitter, n); break;
+            case ParticleAction::Clear: ps->clear(emitter); break;
+        }
+    });
+#endif
+}
 
 void CutscenePlayer::init(Cutscene* cutscenes, int count, Camera* camera, AudioManager* audio,
                           UISystem* uiSystem, SceneManager* sceneMgr, Controls* controls) {
@@ -44,6 +62,7 @@ bool CutscenePlayer::play(const char* name, bool loop) {
             m_subFrame  = 0;
             m_nextAudio = 0;
             m_nextSkinAnim = 0;
+            m_particleFrom = 0;
 
             // Capture initial state for pre-first-keyframe blending
             for (uint8_t ti = 0; ti < m_active->trackCount; ti++) {
@@ -130,6 +149,7 @@ void CutscenePlayer::tick(int32_t dt12) {
             m_subFrame = 0;
             m_nextAudio = 0;
             m_nextSkinAnim = 0;
+            m_particleFrom = 0;
         } else {
             // A tick can step over the last frame (dt12 is wall-clock, more
             // than one frame when the game runs slow), which would drop the
@@ -153,7 +173,10 @@ void CutscenePlayer::tick(int32_t dt12) {
 void CutscenePlayer::applyFrame() {
     for (uint8_t i = 0; i < m_active->trackCount; i++) {
         applyTrack(m_active->tracks[i]);
+        if (isParticleTrackType(m_active->tracks[i].trackType))
+            fireParticleTrack(m_active->tracks[i], m_particleFrom, m_frame, m_sceneMgr);
     }
+    m_particleFrom = m_frame + 1;
 
     while (m_nextAudio < m_active->audioEventCount) {
         CutsceneAudioEvent& evt = m_active->audioEvents[m_nextAudio];

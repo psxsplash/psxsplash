@@ -55,6 +55,7 @@ bool AnimationPlayer::play(const char* name, bool loop) {
     slot.subFrame = 0;
     slot.loop  = loop;
     slot.nextSkinAnim = 0;
+    slot.particleFrom = 0;
     // onCompleteRef is set separately via setOnCompleteRef before play()
 
     captureInitialValues(anim);
@@ -110,7 +111,10 @@ void AnimationPlayer::applySlotFrame(ActiveSlot& slot) {
     // Apply all tracks
     for (uint8_t ti = 0; ti < slot.anim->trackCount; ti++) {
         applyTrack(slot.anim->tracks[ti], slot.frame, slot.subFrame);
+        if (isParticleTrackType(slot.anim->tracks[ti].trackType))
+            fireParticleTrack(slot.anim->tracks[ti], slot.particleFrom, slot.frame, m_sceneMgr);
     }
+    slot.particleFrom = slot.frame + 1;
 
     // Process skin animation events
     while (slot.nextSkinAnim < slot.anim->skinAnimEventCount) {
@@ -158,6 +162,7 @@ void AnimationPlayer::tick(int32_t dt12) {
                 slot.frame = 0;
                 slot.subFrame = 0;
                 slot.nextSkinAnim = 0;
+                slot.particleFrom = 0;
             } else {
                 // A tick can step over the last frame on a slow frame; land
                 // on it once so its keys and events still apply.

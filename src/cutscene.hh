@@ -55,7 +55,13 @@ enum class TrackType : uint8_t {
     Letterbox       = 21,  // bar height in pixels, interpolated
     Shake           = 22,  // amplitude in pixels, interpolated
     Trail           = 23,  // 0 off, 1 on, step
+    // Particle emitter commands (particleevent.hh): the emitter's index is in
+    // CutsceneTrack::uiHandle, each keyframe fires once.
+    ParticleEvent   = 24,
 };
+
+/// Helper: true if a TrackType fires particle emitter commands.
+inline bool isParticleTrackType(TrackType t) { return t == TrackType::ParticleEvent; }
 
 /// Helper: true if a TrackType drives a screen effect.
 inline bool isScreenTrackType(TrackType t) {
@@ -75,6 +81,10 @@ inline bool isLightTrackType(TrackType t) {
     uint8_t v = static_cast<uint8_t>(t);
     return v >= 14 && v <= 18;
 }
+
+/// Helper: true if a TrackType's target is an index carried in the track
+/// record's pad byte (light tracks, particle tracks) rather than a name.
+inline bool isIndexedTrackType(TrackType t) { return isLightTrackType(t) || isParticleTrackType(t); }
 
 /// Helper: true if a TrackType drives a vibration motor.
 inline bool isVibrationTrackType(TrackType t) {
@@ -109,7 +119,8 @@ struct CutsceneTrack {
     uint8_t           pad[2];
     CutsceneKeyframe* keyframes;  
     GameObject*       target; 
-    int16_t uiHandle;   // UI canvas/element handle, or point light index for light tracks
+    int16_t uiHandle;   // UI canvas/element handle, point light index for light tracks,
+                        // particle emitter index for particle tracks
     int16_t initialValues[3];
 };
 
@@ -138,6 +149,10 @@ void applyLightTrack(CutsceneTrack& track, PointLight* light, uint16_t frame, ui
 void captureSharedTrack(CutsceneTrack& track, UISystem* ui, SceneManager* sceneMgr);
 void applySharedTrack(CutsceneTrack& track, uint16_t frame, uint16_t subFrame, UISystem* ui,
                       Controls* controls, SceneManager* sceneMgr, const psyqo::Trig<>& trig);
+
+/// Particle tracks, shared by cutscenes and animations: fires the keys with a
+/// frame in [from, to] on the track's emitter. sceneMgr may be null.
+void fireParticleTrack(const CutsceneTrack& track, uint16_t from, uint16_t to, SceneManager* sceneMgr);
 
 /// Screen effect tracks (cutscenes only). Capture reads the current effect
 /// state into initialValues; apply writes the state at frame/subFrame.
@@ -187,6 +202,7 @@ private:
     uint16_t       m_subFrame   = 0;       // 0..4095 (0.12 fp fraction within frame)
     uint8_t        m_nextAudio  = 0;
     uint8_t        m_nextSkinAnim = 0;
+    uint16_t       m_particleFrom = 0;     // First frame whose particle keys have not fired
     bool           m_loop       = false;
     Camera*        m_camera     = nullptr;
     AudioManager*  m_audio      = nullptr;

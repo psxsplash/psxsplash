@@ -467,8 +467,8 @@ void SplashPackLoader::LoadSplashpack(uint8_t *data, SplashpackSceneSetup &setup
 
                 // Resolve target object by name (or store UI name for later resolution)
                 track.target = nullptr;
-                track.uiHandle = isLightTrackType(track.trackType) ? lightIndex : -1;
-                if (objNameLen > 0 && objNameOff != 0 && !isLightTrackType(track.trackType)) {
+                track.uiHandle = isIndexedTrackType(track.trackType) ? lightIndex : -1;
+                if (objNameLen > 0 && objNameOff != 0 && !isIndexedTrackType(track.trackType)) {
                     const char* objName = reinterpret_cast<const char*>(data + objNameOff);
                     bool isUI = isUITrackType(track.trackType);
                     if (isUI) {
@@ -577,8 +577,8 @@ void SplashPackLoader::LoadSplashpack(uint8_t *data, SplashpackSceneSetup &setup
                                   : nullptr;
 
                 track.target = nullptr;
-                track.uiHandle = isLightTrackType(track.trackType) ? lightIndex : -1;
-                if (objNameLen > 0 && objNameOff != 0 && !isLightTrackType(track.trackType)) {
+                track.uiHandle = isIndexedTrackType(track.trackType) ? lightIndex : -1;
+                if (objNameLen > 0 && objNameOff != 0 && !isIndexedTrackType(track.trackType)) {
                     const char* objName = reinterpret_cast<const char*>(data + objNameOff);
                     bool isUI = isUITrackType(track.trackType);
                     if (isUI) {
