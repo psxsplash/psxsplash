@@ -2348,6 +2348,12 @@ int LuaAPI::Input_IsHeld(lua_State* L) {
     return 1;
 }
 
+// A stick axis (-128..127) as a FixedPoint from about -1.0 to 1.0. lua_Number is
+// an integer here, so a plain number would read -4096..4096.
+static void PushStickAxis(psyqo::Lua& lua, int16_t v) {
+    lua.push(psyqo::FixedPoint<12>(static_cast<int32_t>(v) * 4096 / 127, psyqo::FixedPoint<12>::RAW));
+}
+
 int LuaAPI::Input_GetAnalog(lua_State* L) {
     psyqo::Lua lua(L);
     Controls* c = InputPlayer(lua, 1, s_sceneManager);
@@ -2359,9 +2365,8 @@ int LuaAPI::Input_GetAnalog(lua_State* L) {
     int stick = lua.isNumber(2) ? static_cast<int>(lua.toNumber(2)) : 0;
     int16_t x = stick == 1 ? c->getRightStickX() : c->getLeftStickX();
     int16_t y = stick == 1 ? c->getRightStickY() : c->getLeftStickY();
-    // Same scale as GetAnalogPlayer1: stick range -127..+127 to about -1.0..1.0
-    lua.pushNumber(x * kFixedScale / 127);
-    lua.pushNumber(y * kFixedScale / 127);
+    PushStickAxis(lua, x);
+    PushStickAxis(lua, y);
     return 2;
 }
 
@@ -2501,10 +2506,8 @@ int LuaAPI::Input_GetAnalogPlayer1(lua_State* L) {
         y = controls.getLeftStickY();
     }
     
-    // Scale to approximately [-1.0, 1.0] in Lua number space
-    // Stick range is -127 to +127; divide by 127
-    lua.pushNumber(x * kFixedScale / 127);
-    lua.pushNumber(y * kFixedScale / 127);
+    PushStickAxis(lua, x);
+    PushStickAxis(lua, y);
     return 2;
 }
 
@@ -2530,10 +2533,8 @@ int LuaAPI::Input_GetAnalogPlayer2(lua_State* L) {
         y = controls.getLeftStickY();
     }
 
-    // Scale to approximately [-1.0, 1.0] in Lua number space
-    // Stick range is -127 to +127; divide by 127
-    lua.pushNumber(x * kFixedScale / 127);
-    lua.pushNumber(y * kFixedScale / 127);
+    PushStickAxis(lua, x);
+    PushStickAxis(lua, y);
     return 2;
 }
 
