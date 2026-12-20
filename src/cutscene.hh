@@ -58,10 +58,23 @@ enum class TrackType : uint8_t {
     // Particle emitter commands (particleevent.hh): the emitter's index is in
     // CutsceneTrack::uiHandle, each keyframe fires once.
     ParticleEvent   = 24,
+    // Room visibility commands (commandkeys.hh): no target, each keyframe
+    // fires once: room index, visible, force (Room.SetVisible).
+    RoomVisible     = 25,
+    // Scene script events (commandkeys.hh): no target, each keyframe fires
+    // once: onTimelineEvent(id, arg).
+    LuaEvent        = 26,
 };
 
 /// Helper: true if a TrackType fires particle emitter commands.
 inline bool isParticleTrackType(TrackType t) { return t == TrackType::ParticleEvent; }
+
+/// Helper: true if a TrackType's keyframes are one-shot commands fired once
+/// each (commandkeys.hh) rather than values along a curve.
+inline bool isCommandTrackType(TrackType t) {
+    uint8_t v = static_cast<uint8_t>(t);
+    return v >= 24 && v <= 26;
+}
 
 /// Helper: true if a TrackType drives a screen effect.
 inline bool isScreenTrackType(TrackType t) {
@@ -150,9 +163,19 @@ void captureSharedTrack(CutsceneTrack& track, UISystem* ui, SceneManager* sceneM
 void applySharedTrack(CutsceneTrack& track, uint16_t frame, uint16_t subFrame, UISystem* ui,
                       Controls* controls, SceneManager* sceneMgr, const psyqo::Trig<>& trig);
 
-/// Particle tracks, shared by cutscenes and animations: fires the keys with a
-/// frame in [from, to] on the track's emitter. sceneMgr may be null.
-void fireParticleTrack(const CutsceneTrack& track, uint16_t from, uint16_t to, SceneManager* sceneMgr);
+/// Command tracks, shared by cutscenes and animations: fires the keys with a
+/// frame in [from, to] of a particle or room track (on the track's emitter, on
+/// the key's room). Lua event tracks are left to deliverLuaEvents. sceneMgr may
+/// be null.
+void fireCommandTrack(const CutsceneTrack& track, uint16_t from, uint16_t to, SceneManager* sceneMgr);
+
+/// Calls the scene script's onTimelineEvent(id, arg) for the keys with a frame
+/// in [from, to] of every Lua event track in tracks[0..count), track by track.
+/// The players call it once per tick after their own state for the tick is
+/// settled, so a callback that plays or stops a cutscene or an animation does
+/// not pull the player out from under a loop. The keys live in the splashpack
+/// (scene loads are deferred), so they outlive anything the callback does.
+void deliverLuaEvents(const CutsceneTrack* tracks, uint8_t count, uint16_t from, uint16_t to, SceneManager* sceneMgr);
 
 /// Screen effect tracks (cutscenes only). Capture reads the current effect
 /// state into initialValues; apply writes the state at frame/subFrame.
@@ -202,7 +225,7 @@ private:
     uint16_t       m_subFrame   = 0;       // 0..4095 (0.12 fp fraction within frame)
     uint8_t        m_nextAudio  = 0;
     uint8_t        m_nextSkinAnim = 0;
-    uint16_t       m_particleFrom = 0;     // First frame whose particle keys have not fired
+    uint16_t       m_commandFrom = 0;      // First frame whose command keys have not fired
     bool           m_loop       = false;
     Camera*        m_camera     = nullptr;
     AudioManager*  m_audio      = nullptr;
@@ -221,6 +244,7 @@ private:
     void applyFrame();
     void applyTrack(CutsceneTrack& track);
     void fireOnComplete();
+    void callOnComplete(int ref);
 };
 
 }  // namespace psxsplash

@@ -17,20 +17,41 @@
 
 namespace psxsplash {
 
-void fireParticleTrack(const CutsceneTrack& track, uint16_t from, uint16_t to, SceneManager* sceneMgr) {
-#if PSXSPLASH_FEATURE_PARTICLES
+void fireCommandTrack(const CutsceneTrack& track, uint16_t from, uint16_t to, SceneManager* sceneMgr) {
     if (!sceneMgr) return;
-    ParticleSystem* ps = sceneMgr->getParticleSystem();
-    const int emitter = track.uiHandle;  // out of range (0xFF unresolved) is ignored by ParticleSystem
-    fireParticleKeys(track.keyframes, track.keyframeCount, from, to, [&](ParticleAction action, uint32_t n) {
-        switch (action) {
-            case ParticleAction::Stop:  ps->stop(emitter); break;
-            case ParticleAction::Play:  ps->play(emitter); break;
-            case ParticleAction::Burst: ps->burst(emitter, n); break;
-            case ParticleAction::Clear: ps->clear(emitter); break;
-        }
-    });
+    switch (track.trackType) {
+        case TrackType::ParticleEvent: {
+#if PSXSPLASH_FEATURE_PARTICLES
+            ParticleSystem* ps = sceneMgr->getParticleSystem();
+            const int emitter = track.uiHandle;  // out of range (0xFF unresolved) is ignored by ParticleSystem
+            fireParticleKeys(track.keyframes, track.keyframeCount, from, to, [&](ParticleAction action, uint32_t n) {
+                switch (action) {
+                    case ParticleAction::Stop:  ps->stop(emitter); break;
+                    case ParticleAction::Play:  ps->play(emitter); break;
+                    case ParticleAction::Burst: ps->burst(emitter, n); break;
+                    case ParticleAction::Clear: ps->clear(emitter); break;
+                }
+            });
 #endif
+            break;
+        }
+        case TrackType::RoomVisible:
+            // What Room.SetVisible does; a room out of range is ignored as there.
+            fireRoomKeys(track.keyframes, track.keyframeCount, from, to, sceneMgr->roomCount(),
+                         [&](int room, bool visible, bool force) { sceneMgr->setRoomVisible(room, visible, force); });
+            break;
+        default:
+            break;
+    }
+}
+
+void deliverLuaEvents(const CutsceneTrack* tracks, uint8_t count, uint16_t from, uint16_t to, SceneManager* sceneMgr) {
+    if (!sceneMgr || !tracks || from > to) return;
+    for (uint8_t i = 0; i < count; i++) {
+        if (tracks[i].trackType != TrackType::LuaEvent) continue;
+        fireLuaEventKeys(tracks[i].keyframes, tracks[i].keyframeCount, from, to,
+                         [&](int id, int arg) { sceneMgr->getLua().OnTimelineEvent(id, arg); });
+    }
 }
 
 void CutscenePlayer::init(Cutscene* cutscenes, int count, Camera* camera, AudioManager* audio,
@@ -62,7 +83,7 @@ bool CutscenePlayer::play(const char* name, bool loop) {
             m_subFrame  = 0;
             m_nextAudio = 0;
             m_nextSkinAnim = 0;
-            m_particleFrom = 0;
+            m_commandFrom = 0;
 
             // Capture initial state for pre-first-keyframe blending
             for (uint8_t ti = 0; ti < m_active->trackCount; ti++) {
@@ -135,7 +156,13 @@ bool CutscenePlayer::hasCameraTracks() const {
 void CutscenePlayer::tick(int32_t dt12) {
     if (!m_active) return;
 
+    // Lua event keys reached this tick: [luaFrom, luaTo] of `seq`, delivered at
+    // the end, once this player's state for the tick is settled.
+    const Cutscene* seq = m_active;
+    const uint16_t luaFrom = m_commandFrom;
     applyFrame();
+    uint16_t luaTo = m_frame;
+    int completeRef = LUA_NOREF;
 
     // Advance frame using dt12
     uint32_t accum = (uint32_t)m_subFrame + (uint32_t)dt12;
@@ -149,7 +176,7 @@ void CutscenePlayer::tick(int32_t dt12) {
             m_subFrame = 0;
             m_nextAudio = 0;
             m_nextSkinAnim = 0;
-            m_particleFrom = 0;
+            m_commandFrom = 0;
         } else {
             // A tick can step over the last frame (dt12 is wall-clock, more
             // than one frame when the game runs slow), which would drop the
@@ -157,6 +184,7 @@ void CutscenePlayer::tick(int32_t dt12) {
             m_frame = m_active->totalFrames;
             m_subFrame = 0;
             applyFrame();
+            luaTo = m_frame;
             // Stop vibration when cutscene ends naturally
             if (m_controls) {
                 m_controls->stopMotors();
@@ -165,18 +193,27 @@ void CutscenePlayer::tick(int32_t dt12) {
             // out stays faded until a FadeIn); nothing is put back later.
             ScreenFx::get().state().driven = 0;
             m_active = nullptr;
-            fireOnComplete();
+            // Detached before the events run: a Cutscene.Play from one of them
+            // installs its own callback and must not free this one.
+            completeRef = m_onCompleteRef;
+            m_onCompleteRef = LUA_NOREF;
         }
     }
+
+    // The events first, then onComplete: the last frame's events come before
+    // the end. A callback may play or stop cutscenes; nothing below reads the
+    // player's state.
+    deliverLuaEvents(seq->tracks, seq->trackCount, luaFrom, luaTo, m_sceneMgr);
+    if (completeRef != LUA_NOREF) callOnComplete(completeRef);
 }
 
 void CutscenePlayer::applyFrame() {
     for (uint8_t i = 0; i < m_active->trackCount; i++) {
         applyTrack(m_active->tracks[i]);
-        if (isParticleTrackType(m_active->tracks[i].trackType))
-            fireParticleTrack(m_active->tracks[i], m_particleFrom, m_frame, m_sceneMgr);
+        if (isCommandTrackType(m_active->tracks[i].trackType))
+            fireCommandTrack(m_active->tracks[i], m_commandFrom, m_frame, m_sceneMgr);
     }
-    m_particleFrom = m_frame + 1;
+    m_commandFrom = m_frame + 1;
 
     while (m_nextAudio < m_active->audioEventCount) {
         CutsceneAudioEvent& evt = m_active->audioEvents[m_nextAudio];
@@ -225,6 +262,11 @@ void CutscenePlayer::fireOnComplete() {
     // here (Cutscene.Play would also free this ref as the "old" one).
     int ref = m_onCompleteRef;
     m_onCompleteRef = LUA_NOREF;
+    callOnComplete(ref);
+}
+
+void CutscenePlayer::callOnComplete(int ref) {
+    if (ref == LUA_NOREF || !m_luaState) return;
     psyqo::Lua L(m_luaState);
     L.rawGetI(LUA_REGISTRYINDEX, ref);
     if (L.isFunction(-1)) {
