@@ -463,6 +463,8 @@ private:
     
     // Button constants (registered as Input.CROSS, Input.CIRCLE, etc.)
     static void RegisterInputConstants(psyqo::Lua& L);
+    static int Input_SetAnalogDeadZone(lua_State* L);
+    static int Input_GetAnalogDeadZone(lua_State* L);
 
     // Stand-in for the namespace of a feature this build left out: every field
     // access raises an error naming the feature.
@@ -913,6 +915,11 @@ private:
     static int Player_GetPosition(lua_State* L);
     static int Player_SetRotation(lua_State* L);
     static int Player_GetRotation(lua_State* L);
+    static int Player_SetAction(lua_State* L);
+    static int Player_GetAction(lua_State* L);
+    static int Player_ResetActions(lua_State* L);
+    static int Player_SetProperty(lua_State* L);
+    static int Player_GetProperty(lua_State* L);
     
     // ========================================================================
     // HELPERS

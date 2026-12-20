@@ -132,6 +132,11 @@ struct SPLASHPACKFileHeader {
     // --- v32 (appended; the header grows from 168 to 172) ---
     // Offset to the particle emitter table, or 0 if none.
     uint32_t particleTableOffset;
+    // --- v33 (appended; the header grows from 172 to 176) ---
+    // Player controls; 0 in each means the engine default.
+    uint16_t turnSpeed;       // fp12 pi-units per 30fps frame at full stick
+    uint8_t sprintMode;       // playeractions::SprintMode
+    uint8_t stickThreshold;   // stick deflection (1..127) that presses a direction
 };
 static_assert(sizeof(SPLASHPACKFileHeader) == splashpackHeaderSize(kSplashpackNewestVersion),
               "SPLASHPACKFileHeader must be the newest version's header size");
@@ -180,6 +185,11 @@ void SplashPackLoader::LoadSplashpack(uint8_t *data, SplashpackSceneSetup &setup
     
     setup.moveSpeed.value = header->moveSpeed;
     setup.sprintSpeed.value = header->sprintSpeed;
+    if (header->version >= 33) {
+        setup.turnSpeed = header->turnSpeed;
+        setup.sprintMode = header->sprintMode == 1 ? playeractions::SprintMode::Toggle : playeractions::SprintMode::Hold;
+        setup.stickThreshold = header->stickThreshold;
+    }
     setup.jumpVelocity.value = header->jumpVelocity;
     setup.gravity.value = header->gravity;
     setup.playerRadius.value = header->playerRadius;
