@@ -193,7 +193,7 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
     for (size_t i = 0; i < sceneSetup.triggerBoxes.size(); i++) {
         const SPLASHPACKTriggerBox* tb = sceneSetup.triggerBoxes[i];
         if (tb) m_reverb.addZone(tb->minX, tb->minY, tb->minZ, tb->maxX, tb->maxY, tb->maxZ, tb->reverbPreset,
-                                 uint8_t(i < 0xFF ? i : 0xFF));
+                                 uint8_t(i < 0xFF ? i : 0xFF), tb->shape);
     }
     m_reverb.begin(sceneSetup.reverbDefault, sceneSetup.cdReverb, m_audio.getClipsEnd());
     // Copy component arrays
@@ -542,7 +542,7 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
             }
         }
 
-        m_collisionSystem.registerTriggerBox(bounds, tb->luaFileIndex, follow);
+        m_collisionSystem.registerTriggerBox(bounds, tb->luaFileIndex, follow, tb->shape);
     }
 #endif
 
@@ -1140,9 +1140,21 @@ void psxsplash::SceneManager::updateInteractionSystem() {
         psyqo::FixedPoint<12> dx = playerX - go->position.x;
         psyqo::FixedPoint<12> dy = playerY - go->position.y;
         psyqo::FixedPoint<12> dz = playerZ - go->position.z;
+        const bool box = interactable->flags & Interactable::BOX_SHAPE;
+        if (box) {
+            // From the player to the object's bounds. Up and down it is the
+            // whole body that is near them: the position is the eyes.
+            const AABB body = playerBox();
+            dx.value = interactmath::gapToRange(playerX.value, go->aabbMinX, go->aabbMaxX);
+            dz.value = interactmath::gapToRange(playerZ.value, go->aabbMinZ, go->aabbMaxZ);
+            dy.value = body.max.y.value < go->aabbMinY   ? body.max.y.value - go->aabbMinY
+                       : body.min.y.value > go->aabbMaxY ? body.min.y.value - go->aabbMaxY
+                                                         : 0;
+        }
         uint64_t distSq = interactmath::distanceSquared(dx.value, dy.value, dz.value);
 
-        bool inside = interactmath::inRange(distSq, interactable->radiusSquared.value);
+        bool inside = box ? interactmath::inBoxRange(dx.value, dy.value, dz.value, interactable->radiusSquared.value)
+                          : interactmath::inRange(distSq, interactable->radiusSquared.value);
         insideChanged |= interactable->setInside(inside);
         if (!inside) continue;
 
@@ -1153,7 +1165,8 @@ void psxsplash::SceneManager::updateInteractionSystem() {
         // avoid the square root. Done on the raw values in 64 bits, because
         // scene distances are small fractions of a unit and fp12 squares of
         // them round to zero.
-        if (interactable->requireLineOfSight()) {
+        // A box is faced toward its closest point, and from within it always.
+        if (interactable->requireLineOfSight() && !(box && dx.value == 0 && dz.value == 0)) {
             int64_t dot = -((int64_t)forwardX.value * dx.value + (int64_t)forwardZ.value * dz.value);
             int64_t lenSq = (int64_t)dx.value * dx.value + (int64_t)dz.value * dz.value;
             int64_t cosine = interactable->facingCosine;

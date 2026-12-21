@@ -151,7 +151,7 @@ $(NAVMATH_BIN): test_navmath.cpp testing.hh $(SRC_DIR)/navmath.hh | $(BUILD)
 $(AGENT_BIN): test_agent.cpp testing.hh $(SRC_DIR)/agentmath.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_agent.cpp
 
-$(INTERACT_BIN): test_interact.cpp testing.hh $(SRC_DIR)/interactmath.hh | $(BUILD)
+$(INTERACT_BIN): test_interact.cpp testing.hh $(SRC_DIR)/interactmath.hh $(SRC_DIR)/triggershape.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_interact.cpp
 
 # particlemath.hh is header-only.
