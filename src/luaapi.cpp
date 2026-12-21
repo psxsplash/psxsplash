@@ -1210,6 +1210,7 @@ void LuaAPI::RegisterAll(psyqo::Lua& L, SceneManager* scene, CutscenePlayer* cut
             {"TurnLeft", playeractions::TurnLeft},     {"TurnRight", playeractions::TurnRight},
             {"LookUp", playeractions::LookUp},         {"LookDown", playeractions::LookDown},
             {"Jump", playeractions::Jump},             {"Sprint", playeractions::Sprint},
+            {"Interact", playeractions::Interact},
         };
         L.newTable();
         for (auto& a : kActions) {
@@ -6098,6 +6099,7 @@ int LuaAPI::Player_SetAction(lua_State* L) {
 }
 
 // The inputs an action reads on player 1's pad, as a list (empty when off).
+// Interact before any SetAction returns nil: each Interactable uses its own button.
 int LuaAPI::Player_GetAction(lua_State* L) {
     psyqo::Lua lua(L);
     if (!s_sceneManager || !lua.isNumber(1)) {
@@ -6106,6 +6108,10 @@ int LuaAPI::Player_GetAction(lua_State* L) {
     }
     int action = static_cast<int>(lua.toNumber(1));
     if (action < 0 || action >= playeractions::ACTION_COUNT) {
+        lua.push();
+        return 1;
+    }
+    if (action == playeractions::Interact && !s_sceneManager->playerBindings().isSet(playeractions::Interact)) {
         lua.push();
         return 1;
     }

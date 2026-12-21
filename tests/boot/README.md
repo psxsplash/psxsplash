@@ -126,3 +126,13 @@ stick threshold (0.25) the scene carries. It needs a splashedit-ng that writes v
     build/cli/splashpack-cli export tests/boot/scene/actions.scene -o tests/boot/fixture-actions/scene_0.splashpack
 
 The export writes `scene_0.vram` and `scene_0.spu` beside the `.splashpack`. Commit all three.
+
+`fixture-interact/` has one Interactable, exported with Circle, in range of the player.
+`pad/interact_press.lua`, run by pcsx-redux beside the engine (`BOOT_DOFILE`), presses Circle and
+Triangle in turn. The script checks, four presses each, that Circle uses it while
+`PlayerAction.Interact` is unset, only Triangle does after
+`Player.SetAction(PlayerAction.Interact, {Input.TRIANGLE})`, neither does after `nil`, and Circle
+does again after `Player.ResetActions()`:
+
+    BOOT_DOFILE=tests/boot/pad/interact_press.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 180 tests/boot/fixture-interact 'BOOT OK: interact'
+    build/cli/splashpack-cli export tests/boot/scene/interact.scene -o tests/boot/fixture-interact/scene_0.splashpack

@@ -1187,10 +1187,10 @@ void psxsplash::SceneManager::updateInteractionSystem() {
     // Check if the closest in-range interactable can be activated
     if (!inRange || !inRange->canInteract()) return;
 
-    // Check if the correct button for this interactable was pressed
-    auto button = static_cast<psyqo::AdvancedPad::Button>(
-        static_cast<uint16_t>(inRange->interactButton));
-    if (!m_controls[0].wasButtonPressed(button)) return;
+    // Pressed this frame: one of the Interact action's inputs if a script set
+    // it, else this interactable's own button.
+    uint32_t inputs = playeractions::interactInputs(m_playerBindings, inRange->interactButton);
+    if (!(inputs & m_controls[0].getButtonsPressed())) return;
 
     // Trigger the interaction
     triggerInteraction(getGameObject(inRange->gameObjectIndex));

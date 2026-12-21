@@ -209,4 +209,29 @@ TEST(sprint_modes) {
     CHECK(!sp);
 }
 
+TEST(interact_binding) {
+    Bindings b;
+    // Unset: each Interactable answers to its own exported button, and only that one.
+    CHECK_EQ(interactInputs(b, button::Cross), bit(button::Cross));
+    CHECK_EQ(interactInputs(b, button::Circle), bit(button::Circle));
+    CHECK(!b.isSet(Interact));
+    // Setting it replaces every object's button with the list, stick directions included.
+    b.set(Interact, bit(button::Triangle) | bit(LS_UP));
+    CHECK_EQ(interactInputs(b, button::Cross), bit(button::Triangle) | bit(LS_UP));
+    CHECK_EQ(interactInputs(b, button::Circle), bit(button::Triangle) | bit(LS_UP));
+    CHECK(!(interactInputs(b, button::Cross) & bit(button::Cross)));
+    // Nil (an empty mask) switches interaction off for every object.
+    b.set(Interact, 0);
+    CHECK_EQ(interactInputs(b, button::Cross), 0u);
+    // It is its own action: movement and jump keep their bindings.
+    CHECK_EQ(b.get(Jump, false), defaultBinding(Jump, false));
+    CHECK_EQ(b.get(Forward, true), defaultBinding(Forward, true));
+    // Reset goes back to the per-object buttons.
+    b.reset();
+    CHECK_EQ(interactInputs(b, button::Square), bit(button::Square));
+    // Setting another action leaves Interact on the per-object buttons.
+    b.set(Jump, bit(button::Triangle));
+    CHECK_EQ(interactInputs(b, button::Cross), bit(button::Cross));
+}
+
 int main() { return psxsplash::test::runAll(); }
