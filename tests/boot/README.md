@@ -136,3 +136,12 @@ does again after `Player.ResetActions()`:
 
     BOOT_DOFILE=tests/boot/pad/interact_press.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 180 tests/boot/fixture-interact 'BOOT OK: interact'
     build/cli/splashpack-cli export tests/boot/scene/interact.scene -o tests/boot/fixture-interact/scene_0.splashpack
+
+`fixture-triggers/` has two Triggers around the player start, a third 4 m away and an Interactable in
+range. Its script checks `Trigger.IsInside`, `GetInside`, `SetEnabled` (with and without the enter or
+exit event) and `IsEnabled`, then `Interact.IsInside`, `Interact.GetTarget`, `onInteractEnter` and
+`onInteractExit`, turning things off and on and moving the player to the third box, which turns itself
+off when entered:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-triggers 'BOOT OK: triggers'
+    build/cli/splashpack-cli export tests/boot/scene/triggers.scene -o tests/boot/fixture-triggers/scene_0.splashpack

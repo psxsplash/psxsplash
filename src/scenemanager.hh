@@ -578,6 +578,13 @@ namespace psxsplash {
             return nullptr;
         }
 
+        // The interactable a press of the interact button uses now, or nullptr.
+        Interactable* getInteractTarget() const { return m_interactTarget; }
+
+#if PSXSPLASH_FEATURE_COLLISION
+        CollisionSystem& collisionSystem() { return m_collisionSystem; }
+#endif
+
         // Player
         psyqo::Vec3& getPlayerPosition();
         void setPlayerPosition(psyqo::FixedPoint<12> x, psyqo::FixedPoint<12> y, psyqo::FixedPoint<12> z);
@@ -700,6 +707,7 @@ namespace psxsplash {
 
         // Component arrays
         eastl::vector<Interactable*> m_interactables;
+        Interactable* m_interactTarget = nullptr;
         eastl::vector<Interactable> m_legacyInteractables;  // pre-v27 packs only
 
         // Audio system

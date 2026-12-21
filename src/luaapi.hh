@@ -867,6 +867,35 @@ private:
     // Interact.GetFacingAngle(entity) -> angle, 1 when facing is not checked
     static int Interact_GetFacingAngle(lua_State* L);
 
+    // Interact.IsInside(entity) -> boolean: the player is within the radius,
+    // whichever way they face. onInteractEnter / onInteractExit follow it.
+    static int Interact_IsInside(lua_State* L);
+
+    // Interact.GetTarget() -> the entity a press of the interact button uses
+    // now (closest, faced if it asks for it, cooldown over), or nil
+    static int Interact_GetTarget(lua_State* L);
+
+#if PSXSPLASH_FEATURE_COLLISION
+    // ========================================================================
+    // TRIGGER API - trigger boxes by index, the one onTriggerEnter gets
+    // ========================================================================
+
+    // Trigger.IsInside(index) -> boolean: the player is in the box
+    static int Trigger_IsInside(lua_State* L);
+
+    // Trigger.GetInside() -> the index of every box the player is in, lowest
+    // first, as separate values; none when in no box
+    static int Trigger_GetInside(lua_State* L);
+
+    // Trigger.SetEnabled(index, enabled, fireEvents = true) - a box that is off
+    // has no events, no player inside and no reverb. Changing it with the player
+    // in it fires onTriggerExit / onTriggerEnter unless fireEvents is false.
+    static int Trigger_SetEnabled(lua_State* L);
+
+    // Trigger.IsEnabled(index) -> boolean
+    static int Trigger_IsEnabled(lua_State* L);
+#endif
+
     // ========================================================================
     // UI API - Canvas and element control
     // ========================================================================
