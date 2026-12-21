@@ -867,6 +867,41 @@ private:
     // Interact.GetFacingAngle(entity) -> angle, 1 when facing is not checked
     static int Interact_GetFacingAngle(lua_State* L);
 
+    // Interact.IsInside(entity) -> boolean
+    // The player is within the radius, whichever way they face.
+    // onInteractEnter and onInteractExit are called when it changes.
+    static int Interact_IsInside(lua_State* L);
+
+    // Interact.GetTarget() -> entity or nil
+    // The object a press of the interact button uses now: the closest in range,
+    // faced if it asks for that, with its cooldown over.
+    static int Interact_GetTarget(lua_State* L);
+
+#if PSXSPLASH_FEATURE_COLLISION
+    // ========================================================================
+    // TRIGGER API - trigger boxes by index, the one onTriggerEnter gets
+    // ========================================================================
+
+    // Trigger.IsInside(index) -> boolean
+    // The player is in the box. False for a box that is off.
+    static int Trigger_IsInside(lua_State* L);
+
+    // Trigger.GetInside() -> index, ...
+    // The index of every box the player is in, lowest first, as separate
+    // values; nothing when in no box.
+    static int Trigger_GetInside(lua_State* L);
+
+    // Trigger.SetEnabled(index, enabled [, fireEvents])
+    // Turns the box off or on. A box that is off has no events, no player inside
+    // and no reverb. With the player in it, the change calls onTriggerExit or
+    // onTriggerEnter, unless fireEvents is false.
+    static int Trigger_SetEnabled(lua_State* L);
+
+    // Trigger.IsEnabled(index) -> boolean
+    // False for a box turned off, or an index the scene does not have.
+    static int Trigger_IsEnabled(lua_State* L);
+#endif
+
     // ========================================================================
     // UI API - Canvas and element control
     // ========================================================================

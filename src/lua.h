@@ -46,6 +46,8 @@ enum EventMask : uint32_t {
     EVENT_ON_TARGET_REACHED = 1 << 15,
     EVENT_ON_PATROL_POINT   = 1 << 16,
     EVENT_ON_PATH_BLOCKED   = 1 << 17,
+    EVENT_ON_INTERACT_ENTER = 1 << 18,
+    EVENT_ON_INTERACT_EXIT  = 1 << 19,
 };
 
 class Lua {
@@ -109,6 +111,8 @@ class Lua {
     // Event dispatchers - these check the bitmask before calling Lua    
     void OnCollideWithPlayer(GameObject* self);
     void OnInteract(GameObject* self);
+    void OnInteractEnter(GameObject* self);
+    void OnInteractExit(GameObject* self);
     void OnTriggerEnter(GameObject* trigger, GameObject* other);
     void OnTriggerExit(GameObject* trigger, GameObject* other);
     void OnTriggerEnterScript(int luaFileIndex, int triggerIndex);
@@ -244,6 +248,8 @@ class Lua {
     [[no_unique_address]] FunctionWrapper<108, typestring_is("onDisable")> onDisableMethodWrapper;
     [[no_unique_address]] FunctionWrapper<109, typestring_is("onButtonPress")> onButtonPressMethodWrapper;
     [[no_unique_address]] FunctionWrapper<110, typestring_is("onButtonRelease")> onButtonReleaseMethodWrapper;
+    [[no_unique_address]] FunctionWrapper<111, typestring_is("onInteractEnter")> onInteractEnterMethodWrapper;
+    [[no_unique_address]] FunctionWrapper<112, typestring_is("onInteractExit")> onInteractExitMethodWrapper;
     // Agent state-machine event wrappers (IDs 200-206)
     [[no_unique_address]] FunctionWrapper<200, typestring_is("onStateEnter")>    onStateEnterMethodWrapper;
     [[no_unique_address]] FunctionWrapper<201, typestring_is("onStateExit")>     onStateExitMethodWrapper;

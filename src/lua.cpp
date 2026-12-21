@@ -455,6 +455,8 @@ void psxsplash::Lua::RegisterGameObject(GameObject* go, uint16_t actorId) {
                 if (onDisableMethodWrapper.resolveGlobal(L))             eventMask |= EVENT_ON_DISABLE;
                 if (onButtonPressMethodWrapper.resolveGlobal(L))         eventMask |= EVENT_ON_BUTTON_PRESS;
                 if (onButtonReleaseMethodWrapper.resolveGlobal(L))       eventMask |= EVENT_ON_BUTTON_RELEASE;
+                if (onInteractEnterMethodWrapper.resolveGlobal(L))       eventMask |= EVENT_ON_INTERACT_ENTER;
+                if (onInteractExitMethodWrapper.resolveGlobal(L))        eventMask |= EVENT_ON_INTERACT_EXIT;
                 // Agent events
                 if (onStateEnterMethodWrapper.resolveGlobal(L))     eventMask |= EVENT_ON_STATE_ENTER;
                 if (onStateExitMethodWrapper.resolveGlobal(L))      eventMask |= EVENT_ON_STATE_EXIT;
@@ -499,6 +501,16 @@ void psxsplash::Lua::OnCollideWithPlayer(GameObject* self) {
 void psxsplash::Lua::OnInteract(GameObject* self) {
     if (!hasEvent(self, EVENT_ON_INTERACT)) return;
     onInteractMethodWrapper.callMethod(*this, self);
+}
+
+void psxsplash::Lua::OnInteractEnter(GameObject* self) {
+    if (!hasEvent(self, EVENT_ON_INTERACT_ENTER)) return;
+    onInteractEnterMethodWrapper.callMethod(*this, self);
+}
+
+void psxsplash::Lua::OnInteractExit(GameObject* self) {
+    if (!hasEvent(self, EVENT_ON_INTERACT_EXIT)) return;
+    onInteractExitMethodWrapper.callMethod(*this, self);
 }
 
 void psxsplash::Lua::OnTriggerEnter(GameObject* trigger, GameObject* other) {

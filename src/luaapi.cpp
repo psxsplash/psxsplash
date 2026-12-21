@@ -929,7 +929,34 @@ void LuaAPI::RegisterAll(psyqo::Lua& L, SceneManager* scene, CutscenePlayer* cut
     L.push(Interact_GetFacingAngle);
     L.setField(-2, "GetFacingAngle");
 
+    L.push(Interact_IsInside);
+    L.setField(-2, "IsInside");
+
+    L.push(Interact_GetTarget);
+    L.setField(-2, "GetTarget");
+
     L.setGlobal("Interact");
+
+#if PSXSPLASH_FEATURE_COLLISION
+    // ========================================================================
+    // TRIGGER API
+    // ========================================================================
+    L.newTable();
+
+    L.push(Trigger_IsInside);
+    L.setField(-2, "IsInside");
+
+    L.push(Trigger_GetInside);
+    L.setField(-2, "GetInside");
+
+    L.push(Trigger_SetEnabled);
+    L.setField(-2, "SetEnabled");
+
+    L.push(Trigger_IsEnabled);
+    L.setField(-2, "IsEnabled");
+
+    L.setGlobal("Trigger");
+#endif
 
 #if PSXSPLASH_FEATURE_UI
     // ========================================================================
@@ -5417,6 +5444,71 @@ int LuaAPI::Interact_GetFacingAngle(lua_State* L) {
     lua.push(angle);
     return 1;
 }
+
+int LuaAPI::Interact_IsInside(lua_State* L) {
+    psyqo::Lua lua(L);
+    auto* inter = interactableArg(lua, 1, s_sceneManager);
+    lua.push(inter && inter->isInside());
+    return 1;
+}
+
+int LuaAPI::Interact_GetTarget(lua_State* L) {
+    psyqo::Lua lua(L);
+    auto* inter = s_sceneManager ? s_sceneManager->getInteractTarget() : nullptr;
+    auto* go = inter && !inter->isDisabled() ? s_sceneManager->getGameObject(inter->gameObjectIndex) : nullptr;
+    if (go) {
+        lua.push(reinterpret_cast<uint8_t*>(go));
+        lua.rawGet(LUA_REGISTRYINDEX);
+        if (lua.isTable(-1)) return 1;
+        lua.pop();
+    }
+    lua.push();
+    return 1;
+}
+
+// ============================================================================
+// TRIGGER API IMPLEMENTATION
+// ============================================================================
+
+#if PSXSPLASH_FEATURE_COLLISION
+// A trigger box index argument, -1 (no box) for anything else.
+static int triggerArg(psyqo::Lua& lua, int idx) { return lua.isNumber(idx) ? int(lua.toNumber(idx)) : -1; }
+
+int LuaAPI::Trigger_IsInside(lua_State* L) {
+    psyqo::Lua lua(L);
+    lua.push(s_sceneManager && s_sceneManager->collisionSystem().isInsideTrigger(triggerArg(lua, 1)));
+    return 1;
+}
+
+int LuaAPI::Trigger_GetInside(lua_State* L) {
+    psyqo::Lua lua(L);
+    if (!s_sceneManager) return 0;
+    const CollisionSystem& triggers = s_sceneManager->collisionSystem();
+    // More values than the slots a C function starts with.
+    luaL_checkstack(L, CollisionSystem::MAX_TRIGGER_BOXES, nullptr);
+    int found = 0;
+    for (int i = 0; i < triggers.getTriggerBoxCount(); i++) {
+        if (!triggers.isInsideTrigger(i)) continue;
+        lua.pushNumber(i);
+        found++;
+    }
+    return found;
+}
+
+int LuaAPI::Trigger_SetEnabled(lua_State* L) {
+    psyqo::Lua lua(L);
+    if (!s_sceneManager || !lua.isBoolean(2)) return 0;
+    s_sceneManager->collisionSystem().setTriggerEnabled(triggerArg(lua, 1), lua.toBoolean(2),
+                                                        !lua.isBoolean(3) || lua.toBoolean(3));
+    return 0;
+}
+
+int LuaAPI::Trigger_IsEnabled(lua_State* L) {
+    psyqo::Lua lua(L);
+    lua.push(s_sceneManager && s_sceneManager->collisionSystem().isTriggerEnabled(triggerArg(lua, 1)));
+    return 1;
+}
+#endif
 
 #if PSXSPLASH_FEATURE_UI
 // ============================================================================

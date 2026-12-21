@@ -192,7 +192,8 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
     m_reverb.reset();
     for (size_t i = 0; i < sceneSetup.triggerBoxes.size(); i++) {
         const SPLASHPACKTriggerBox* tb = sceneSetup.triggerBoxes[i];
-        if (tb) m_reverb.addZone(tb->minX, tb->minY, tb->minZ, tb->maxX, tb->maxY, tb->maxZ, tb->reverbPreset);
+        if (tb) m_reverb.addZone(tb->minX, tb->minY, tb->minZ, tb->maxX, tb->maxY, tb->maxZ, tb->reverbPreset,
+                                 uint8_t(i < 0xFF ? i : 0xFF));
     }
     m_reverb.begin(sceneSetup.reverbDefault, sceneSetup.cdReverb, m_audio.getClipsEnd());
     // Copy component arrays
@@ -828,7 +829,8 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
     // Process trigger boxes (enter/exit)
     m_collisionSystem.detectTriggers(playerAABB, *this);
     uint8_t reverbZone = m_reverb.zoneAt(playerAABB.min.x.value, playerAABB.min.y.value, playerAABB.min.z.value,
-                                         playerAABB.max.x.value, playerAABB.max.y.value, playerAABB.max.z.value);
+                                         playerAABB.max.x.value, playerAABB.max.y.value, playerAABB.max.z.value,
+                                         m_collisionSystem.disabledTriggers());
 #else
     uint8_t reverbZone = 0;
 #endif
@@ -1121,13 +1123,17 @@ void psxsplash::SceneManager::updateInteractionSystem() {
     // First pass: find which interactable is closest and in range (for prompt display)
     Interactable* inRange = nullptr;
     uint64_t closestDistSq = ~(uint64_t)0;
+    bool insideChanged = false;
 
     for (auto* interactable : m_interactables) {
         if (!interactable) continue;
-        if (interactable->isDisabled()) continue;
 
+        // Off, or on an inactive object: the player is not inside.
         auto* go = getGameObject(interactable->gameObjectIndex);
-        if (!go || !go->isActive()) continue;
+        if (interactable->isDisabled() || !go || !go->isActive()) {
+            insideChanged |= interactable->setInside(false);
+            continue;
+        }
 
         // Distance check, summed exactly from the raw values: fp12 squares of
         // scene-sized distances round to zero term by term (interactmath.hh).
@@ -1136,7 +1142,9 @@ void psxsplash::SceneManager::updateInteractionSystem() {
         psyqo::FixedPoint<12> dz = playerZ - go->position.z;
         uint64_t distSq = interactmath::distanceSquared(dx.value, dy.value, dz.value);
 
-        if (!interactmath::inRange(distSq, interactable->radiusSquared.value)) continue;
+        bool inside = interactmath::inRange(distSq, interactable->radiusSquared.value);
+        insideChanged |= interactable->setInside(inside);
+        if (!inside) continue;
 
         // Facing check, in the XZ plane. dx/dz point from the object to the
         // player, so the direction to the object is (-dx, -dz). The object is
@@ -1164,10 +1172,36 @@ void psxsplash::SceneManager::updateInteractionSystem() {
         }
     }
 
+    // Nothing to use until its cooldown ends
+    if (inRange && !inRange->canInteract()) inRange = nullptr;
+    m_interactTarget = inRange;
+
+    // onInteractEnter / onInteractExit, after the pass: a script may turn
+    // interactables on or off.
+    if (insideChanged) {
+        for (auto* interactable : m_interactables) {
+            if (!interactable || !interactable->takeInsideChange()) continue;
+            auto* go = getGameObject(interactable->gameObjectIndex);
+            if (!go) continue;
+            if (!(interactable->flags & Interactable::INSIDE)) {
+                L.OnInteractExit(go);
+            } else if (interactable->isDisabled() || !go->isActive()) {
+                // Turned off by a callback before its own enter
+                interactable->flags &= ~Interactable::INSIDE;
+            } else {
+                L.OnInteractEnter(go);
+            }
+        }
+        if (inRange) {
+            auto* go = getGameObject(inRange->gameObjectIndex);
+            if (inRange->isDisabled() || !go || !go->isActive()) m_interactTarget = inRange = nullptr;
+        }
+    }
+
 #if PSXSPLASH_FEATURE_UI
     // Prompt canvas management: show only when in range AND can interact
     int newPromptCanvas = -1;
-    if (inRange && inRange->canInteract() && inRange->showPrompt() && inRange->promptCanvasName[0] != '\0') {
+    if (inRange && inRange->showPrompt() && inRange->promptCanvasName[0] != '\0') {
         newPromptCanvas = m_uiSystem.findCanvas(inRange->promptCanvasName);
     }
 
@@ -1184,8 +1218,7 @@ void psxsplash::SceneManager::updateInteractionSystem() {
     }
 #endif
 
-    // Check if the closest in-range interactable can be activated
-    if (!inRange || !inRange->canInteract()) return;
+    if (!inRange) return;
 
     // Pressed this frame: one of the Interact action's inputs if a script set
     // it, else this interactable's own button.
@@ -2246,6 +2279,7 @@ void psxsplash::SceneManager::clearScene() {
     { eastl::vector<const char*>    tmp; tmp.swap(m_objectNames); }
     { eastl::vector<const char*>    tmp; tmp.swap(m_audioClipNames); }
     { eastl::vector<Interactable*>  tmp; tmp.swap(m_interactables); }
+    m_interactTarget = nullptr;
     { eastl::vector<Interactable>   tmp; tmp.swap(m_legacyInteractables); }
     freeAgentStates();
 

@@ -53,17 +53,22 @@ struct CollisionResult {
 };
 
 struct TriggerBoxData {
+    static constexpr uint8_t DISABLED = 1 << 0;  // off: the player is never inside
+    static constexpr uint8_t SILENT = 1 << 1;    // the last on/off change fires no enter/exit
+
     AABB bounds;  // world space, or relative to the followed object's position
     int16_t luaFileIndex;
     uint16_t followObject;  // GameObject index + 1, 0 = fixed in the world
+    uint8_t flags;
+    uint8_t padding[3];
 };
 
 struct TriggerPair {
+    enum State : uint8_t { ENTER, INSIDE, EXIT, DROP };  // DROP: gone without an event
+
     uint16_t triggerIndex;
-    uint16_t padding;
     uint8_t framesSinceContact;
-    uint8_t state; // 0=new(enter), 1=active, 2=exiting
-    uint16_t padding2;
+    uint8_t state;
 };
 
 class SpatialGrid {
@@ -126,6 +131,16 @@ public:
     int detectCollisions(const AABB& playerAABB, psyqo::Vec3& pushBack, class SceneManager& scene);
 
     void detectTriggers(const AABB& playerAABB, class SceneManager& scene);
+
+    int getTriggerBoxCount() const { return m_triggerBoxCount; }
+    /// Turns a box on or off. The enter (on, with the player in it) or exit
+    /// (off, same) fires at the next detectTriggers, unless fireEvents is false.
+    void setTriggerEnabled(int triggerIndex, bool enabled, bool fireEvents);
+    bool isTriggerEnabled(int triggerIndex) const;
+    /// Whether the player is in the box: from its enter to its exit event.
+    bool isInsideTrigger(int triggerIndex) const;
+    /// Bit n set = box n is off.
+    uint32_t disabledTriggers() const;
 
     const CollisionResult* getResults() const { return m_results; }
     int getResultCount() const { return m_resultCount; }

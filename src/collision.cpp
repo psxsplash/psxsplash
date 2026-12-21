@@ -206,6 +206,7 @@ void CollisionSystem::registerTriggerBox(const AABB& bounds, int16_t luaFileInde
     tb.bounds = bounds;
     tb.luaFileIndex = luaFileIndex;
     tb.followObject = followObject;
+    tb.flags = 0;
 }
 
 void CollisionSystem::updateCollider(uint16_t gameObjectIndex, const psyqo::Vec3& position,
@@ -266,16 +267,30 @@ int CollisionSystem::detectCollisions(const AABB& playerAABB, psyqo::Vec3& pushB
 }
 
 void CollisionSystem::detectTriggers(const AABB& playerAABB, SceneManager& scene) {
-    int writeIndex = 0;
-    
     // Mark all existing pairs as potentially stale
     for (int i = 0; i < m_triggerPairCount; i++) {
         m_triggerPairs[i].framesSinceContact++;
     }
-    
+
     // Test player against each trigger box
     for (int ti = 0; ti < m_triggerBoxCount; ti++) {
-        const TriggerBoxData& tb = m_triggerBoxes[ti];
+        TriggerBoxData& tb = m_triggerBoxes[ti];
+        // Good for one check, and read before any Lua below can set it again.
+        const bool silent = tb.flags & TriggerBoxData::SILENT;
+        tb.flags &= ~TriggerBoxData::SILENT;
+
+        TriggerPair* pair = nullptr;
+        for (int pi = 0; pi < m_triggerPairCount; pi++) {
+            if (m_triggerPairs[pi].triggerIndex == ti) {
+                pair = &m_triggerPairs[pi];
+                break;
+            }
+        }
+
+        if (tb.flags & TriggerBoxData::DISABLED) {
+            if (pair) pair->state = silent ? TriggerPair::DROP : TriggerPair::EXIT;
+            continue;
+        }
 
         // A box on an entity goes where the entity is now.
         AABB bounds = tb.bounds;
@@ -288,51 +303,68 @@ void CollisionSystem::detectTriggers(const AABB& playerAABB, SceneManager& scene
         }
 
         if (!playerAABB.intersects(bounds)) continue;
-        
-        // Find existing pair
-        bool found = false;
-        for (int pi = 0; pi < m_triggerPairCount; pi++) {
-            if (m_triggerPairs[pi].triggerIndex == ti) {
-                m_triggerPairs[pi].framesSinceContact = 0;
-                if (m_triggerPairs[pi].state == 0) {
-                    m_triggerPairs[pi].state = 1; // enter -> active
-                }
-                found = true;
-                break;
-            }
-        }
-        
-        // New pair: enter
-        if (!found && m_triggerPairCount < m_triggerBoxCapacity) {
-            TriggerPair& pair = m_triggerPairs[m_triggerPairCount++];
-            pair.triggerIndex = ti;
-            pair.padding = 0;
-            pair.framesSinceContact = 0;
-            pair.state = 0;
-            pair.padding2 = 0;
+
+        if (pair) {
+            pair->framesSinceContact = 0;
+        } else if (m_triggerPairCount < m_triggerBoxCapacity) {
+            m_triggerPairs[m_triggerPairCount++] = {
+                .triggerIndex = uint16_t(ti),
+                .framesSinceContact = 0,
+                .state = silent ? TriggerPair::INSIDE : TriggerPair::ENTER,
+            };
         }
     }
-    
+
     // Process pairs: fire events and clean up exited pairs
-    writeIndex = 0;
+    int writeIndex = 0;
     for (int i = 0; i < m_triggerPairCount; i++) {
         TriggerPair& pair = m_triggerPairs[i];
-        int16_t luaIdx = m_triggerBoxes[pair.triggerIndex].luaFileIndex;
-        
-        if (pair.state == 0) {
-            // Enter
-            scene.fireTriggerEnter(luaIdx, pair.triggerIndex);
-            pair.state = 1;
-            m_triggerPairs[writeIndex++] = pair;
-        } else if (pair.framesSinceContact > 2) {
-            // Exit
-            scene.fireTriggerExit(luaIdx, pair.triggerIndex);
-        } else {
-            // Still inside, keep alive
-            m_triggerPairs[writeIndex++] = pair;
+        const TriggerBoxData& tb = m_triggerBoxes[pair.triggerIndex];
+
+        if (pair.state == TriggerPair::DROP) continue;
+        if (pair.state == TriggerPair::ENTER) {
+            // Turned off by a callback earlier in this loop
+            if (tb.flags & TriggerBoxData::DISABLED) continue;
+            pair.state = TriggerPair::INSIDE;
+            scene.fireTriggerEnter(tb.luaFileIndex, pair.triggerIndex);
+        } else if (pair.state == TriggerPair::EXIT || pair.framesSinceContact > 2) {
+            pair.state = TriggerPair::EXIT;
+            scene.fireTriggerExit(tb.luaFileIndex, pair.triggerIndex);
+            continue;
         }
+        m_triggerPairs[writeIndex++] = pair;
     }
     m_triggerPairCount = writeIndex;
+}
+
+void CollisionSystem::setTriggerEnabled(int triggerIndex, bool enabled, bool fireEvents) {
+    if (triggerIndex < 0 || triggerIndex >= m_triggerBoxCount) return;
+    TriggerBoxData& tb = m_triggerBoxes[triggerIndex];
+    if (enabled == !(tb.flags & TriggerBoxData::DISABLED)) return;
+    tb.flags = (enabled ? 0 : TriggerBoxData::DISABLED) | (fireEvents ? 0 : TriggerBoxData::SILENT);
+}
+
+bool CollisionSystem::isTriggerEnabled(int triggerIndex) const {
+    if (triggerIndex < 0 || triggerIndex >= m_triggerBoxCount) return false;
+    return !(m_triggerBoxes[triggerIndex].flags & TriggerBoxData::DISABLED);
+}
+
+bool CollisionSystem::isInsideTrigger(int triggerIndex) const {
+    if (!isTriggerEnabled(triggerIndex)) return false;
+    for (int i = 0; i < m_triggerPairCount; i++) {
+        const TriggerPair& pair = m_triggerPairs[i];
+        if (pair.triggerIndex == triggerIndex) return pair.state != TriggerPair::EXIT;
+    }
+    return false;
+}
+
+uint32_t CollisionSystem::disabledTriggers() const {
+    static_assert(MAX_TRIGGER_BOXES <= 32, "one bit per box");
+    uint32_t mask = 0;
+    for (int i = 0; i < m_triggerBoxCount; i++) {
+        if (m_triggerBoxes[i].flags & TriggerBoxData::DISABLED) mask |= 1u << i;
+    }
+    return mask;
 }
 
 bool CollisionSystem::testAABB(const AABB& a, const AABB& b,
