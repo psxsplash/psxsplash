@@ -40,6 +40,7 @@ enum Action : uint8_t {
     LookDown,
     Jump,
     Sprint,
+    Interact,  ///< use the Interactable in range; unset = each object's own button
     ACTION_COUNT
 };
 
@@ -84,6 +85,8 @@ constexpr uint32_t defaultBinding(Action a, bool analog) {
         case LookDown: return analog ? bit(RS_DOWN) : 0;
         case Jump: return bit(button::Cross);
         case Sprint: return analog ? bit(button::L3) : bit(button::Square);
+        // Interact has no table default: until it is set, each Interactable
+        // answers to the button it was exported with (interactInputs()).
         default: return 0;
     }
 }
@@ -103,10 +106,16 @@ struct Bindings {
         custom = 0;
         for (auto& m : mask) m = 0;
     }
-    uint32_t get(Action a, bool analog) const {
-        return (custom >> a) & 1 ? mask[a] : defaultBinding(a, analog);
-    }
+    bool isSet(Action a) const { return (custom >> a) & 1; }
+    uint32_t get(Action a, bool analog) const { return isSet(a) ? mask[a] : defaultBinding(a, analog); }
 };
+
+/// The inputs that use an Interactable whose exported button is `objectButton`
+/// (0..15): the Interact binding once a script has set it (an empty one turns
+/// interaction off), else that object's own button.
+inline uint32_t interactInputs(const Bindings& b, uint8_t objectButton) {
+    return b.isSet(Interact) ? b.mask[Interact] : bit(objectButton & (BUTTON_COUNT - 1));
+}
 
 /// The four stick axes, centred at 0, in [-128, 127]; 0 on a pad with no sticks.
 struct Sticks {
