@@ -14,8 +14,7 @@
    "density": 5
   },
   "networkId": "",
-  "script": null,
-  "stickThreshold": 0.25
+  "script": null
  },
  "objects": [
   {
@@ -519,7 +518,8 @@
     {
      "type": "player",
      "turnSpeed": 210.9375,
-     "sprintToggle": true
+     "sprintToggle": true,
+     "stickThreshold": 0.25
     }
    ],
    "children": []
