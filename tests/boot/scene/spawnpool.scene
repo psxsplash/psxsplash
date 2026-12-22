@@ -671,6 +671,65 @@
    },
    "components": [],
    "children": []
+  },
+  {
+   "name": "Arm",
+   "active": true,
+   "spawnPool": {
+    "count": 2,
+    "name": "arms"
+   },
+   "transform": {
+    "position": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "components": [
+    {
+     "type": "mesh",
+     "mesh": "meshes/arm.mesh",
+     "materials": [
+      {
+       "texture": null,
+       "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+       ]
+      }
+     ],
+     "bitDepth": 8,
+     "vertexColors": "flat",
+     "flatColor": [
+      200,
+      120,
+      60
+     ]
+    },
+    {
+     "type": "skin",
+     "clips": [
+      "anims/bend.anim",
+      "anims/raise.anim"
+     ],
+     "fps": 15
+    }
+   ],
+   "children": []
   }
  ]
 }

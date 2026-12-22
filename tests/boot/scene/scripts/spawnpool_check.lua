@@ -86,5 +86,14 @@ function onSceneCreationEnd()
     if S.enables ~= CAP + 1 then return fail("onEnable ran " .. S.enables .. " times in all") end
     if Scene.Spawn("crates", 0, 0, 0) ~= nil then return fail("spawn from a pool refilled") end
 
+    -- Two copies of a skinned object, each with its own clip by its handle.
+    local a1, a2 = Scene.Spawn("arms", 0, 0, 0), Scene.Spawn("arms", 1, 0, 0)
+    if not a1 or not a2 then return fail("no arms") end
+    SkinnedAnim.Play(a2, "raise")
+    if SkinnedAnim.IsPlaying(a1) or not SkinnedAnim.IsPlaying(a2) then return fail("a clip by handle plays on the wrong copy") end
+    SkinnedAnim.Play("Arm", "bend")
+    if SkinnedAnim.GetClip(a1) ~= "bend" or SkinnedAnim.GetClip(a2) ~= "raise" then return fail("a clip by name is not on the first copy") end
+    if not SkinnedAnim.GetBone(a2, 0) then return fail("no bone by handle") end
+
     Debug.Log("BOOT OK: spawn pools")
 end

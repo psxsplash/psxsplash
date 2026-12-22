@@ -459,6 +459,7 @@ namespace psxsplash {
 #if PSXSPLASH_FEATURE_SKIN
         // Skinned mesh accessors (for Lua API and renderer)
         int findSkinAnimByObjectName(const char* name) const;
+        int skinAnimOfObject(uint16_t objectIndex) const;  // -1 when it is not skinned
         SkinAnimSet& getSkinAnimSet(int index) { return m_skinAnimSets[index]; }
         SkinAnimState& getSkinAnimState(int index) { return m_skinAnimStates[index]; }
         int getSkinnedMeshCount() const { return m_skinnedMeshCount; }

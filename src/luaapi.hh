@@ -833,19 +833,20 @@ private:
     // SKINNED ANIMATION API - Bone-based mesh animation
     // ========================================================================
 
-    // SkinnedAnim.Play(objectName, clipName) or (objectName, clipName, {loop, fade, onComplete})
+    // object: its handle, or its name (then the first one with it).
+    // SkinnedAnim.Play(object, clipName) or (object, clipName, {loop, fade, onComplete})
     static int SkinnedAnim_Play(lua_State* L);
 
-    // SkinnedAnim.Stop(objectName) -> nil
+    // SkinnedAnim.Stop(object) -> nil
     static int SkinnedAnim_Stop(lua_State* L);
 
-    // SkinnedAnim.IsPlaying(objectName) -> boolean
+    // SkinnedAnim.IsPlaying(object) -> boolean
     static int SkinnedAnim_IsPlaying(lua_State* L);
 
-    // SkinnedAnim.GetClip(objectName) -> string or nil
+    // SkinnedAnim.GetClip(object) -> string or nil
     static int SkinnedAnim_GetClip(lua_State* L);
 
-    // SkinnedAnim.GetBone(objectName, bone[, offset[, rotation]]) -> position, rotation or nil
+    // SkinnedAnim.GetBone(object, bone[, offset[, rotation]]) -> position, rotation or nil
     // bone is a joint name or a 0-based joint index. position is in world
     // units like Entity.GetPosition; rotation is in the units and order
     // Entity.SetRotation takes. nil if the pack predates bone data (v26).
@@ -992,6 +993,7 @@ private:
 
     // Read an actor id from a handle table. Returns 0xFFFF if invalid.
     static uint16_t ReadActorId(psyqo::Lua& L, int idx);
+    static int ReadSkin(psyqo::Lua& L, int idx);
     
     // Read a Vec3 table from the stack
     static void ReadVec3(psyqo::Lua& L, int idx, 

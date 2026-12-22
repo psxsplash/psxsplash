@@ -5205,14 +5205,24 @@ int LuaAPI::Animation_IsPlaying(lua_State* L) {
 // SKINNED ANIMATION API IMPLEMENTATION
 // ============================================================================
 
+// The skinned object an argument stands for: its handle, or its name (the
+// first object with it, so a spawn pool's copies need the handle). -1 for none.
+int LuaAPI::ReadSkin(psyqo::Lua& lua, int idx) {
+    if (!s_sceneManager) return -1;
+    if (lua.isTable(idx)) {
+        const uint16_t actor = ReadActorId(lua, idx);
+        return actor != 0xFFFF && actor > 0 ? s_sceneManager->skinAnimOfObject(actor - 1) : -1;
+    }
+    return lua.isString(idx) ? s_sceneManager->findSkinAnimByObjectName(lua.toString(idx)) : -1;
+}
+
 int LuaAPI::SkinnedAnim_Play(lua_State* L) {
     psyqo::Lua lua(L);
-    if (!s_sceneManager || !lua.isString(1) || !lua.isString(2)) return 0;
+    if (!lua.isString(2)) return 0;
 
-    const char* objectName = lua.toString(1);
     const char* clipName = lua.toString(2);
 
-    int si = s_sceneManager->findSkinAnimByObjectName(objectName);
+    int si = ReadSkin(lua, 1);
     if (si < 0) return 0;
 
     SkinAnimSet& animSet = s_sceneManager->getSkinAnimSet(si);
@@ -5272,9 +5282,7 @@ int LuaAPI::SkinnedAnim_Play(lua_State* L) {
 
 int LuaAPI::SkinnedAnim_Stop(lua_State* L) {
     psyqo::Lua lua(L);
-    if (!s_sceneManager || !lua.isString(1)) return 0;
-
-    int si = s_sceneManager->findSkinAnimByObjectName(lua.toString(1));
+    int si = ReadSkin(lua, 1);
     if (si < 0) return 0;
 
     SkinAnimState& animState = s_sceneManager->getSkinAnimState(si);
@@ -5292,12 +5300,7 @@ int LuaAPI::SkinnedAnim_Stop(lua_State* L) {
 
 int LuaAPI::SkinnedAnim_IsPlaying(lua_State* L) {
     psyqo::Lua lua(L);
-    if (!s_sceneManager || !lua.isString(1)) {
-        lua.push(false);
-        return 1;
-    }
-
-    int si = s_sceneManager->findSkinAnimByObjectName(lua.toString(1));
+    int si = ReadSkin(lua, 1);
     if (si < 0) {
         lua.push(false);
         return 1;
@@ -5369,11 +5372,7 @@ static psyqo::Vec3 RotationToPiUnits(const psyqo::Matrix33& rot) {
 
 int LuaAPI::SkinnedAnim_GetBone(lua_State* L) {
     psyqo::Lua lua(L);
-    if (!s_sceneManager || !lua.isString(1)) {
-        lua.push();
-        return 1;
-    }
-    int si = s_sceneManager->findSkinAnimByObjectName(lua.toString(1));
+    int si = ReadSkin(lua, 1);
     if (si < 0) {
         lua.push();
         return 1;
@@ -5417,12 +5416,7 @@ int LuaAPI::SkinnedAnim_GetBone(lua_State* L) {
 
 int LuaAPI::SkinnedAnim_GetClip(lua_State* L) {
     psyqo::Lua lua(L);
-    if (!s_sceneManager || !lua.isString(1)) {
-        lua_pushnil(L);
-        return 1;
-    }
-
-    int si = s_sceneManager->findSkinAnimByObjectName(lua.toString(1));
+    int si = ReadSkin(lua, 1);
     if (si < 0) {
         lua_pushnil(L);
         return 1;

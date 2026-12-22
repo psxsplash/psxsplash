@@ -2334,6 +2334,7 @@ void psxsplash::SceneManager::clearScene() {
 #endif
 
     // 2. Clear all vectors to free their heap storage (game objects, Lua files, names, etc)
+    m_spawnPools.unload();
     { eastl::vector<GameObject*>    tmp; tmp.swap(m_gameObjects); }
     { eastl::vector<LuaFile*>       tmp; tmp.swap(m_luaFiles); }
     { eastl::vector<const char*>    tmp; tmp.swap(m_objectNames); }
@@ -2470,11 +2471,15 @@ int psxsplash::SceneManager::findSkinAnimByObjectName(const char* name) const {
     if (!name || m_objectNames.empty()) return -1;
     for (size_t i = 0; i < m_objectNames.size() && i < m_gameObjects.size(); i++) {
         if (m_objectNames[i] && streq(m_objectNames[i], name)) {
-            for (int si = 0; si < m_skinnedMeshCount; si++) {
-                if (m_skinAnimSets[si].gameObjectIndex == (uint16_t)i) return si;
-            }
-            return -1;  // Object found but not skinned
+            return skinAnimOfObject(static_cast<uint16_t>(i));
         }
+    }
+    return -1;
+}
+
+int psxsplash::SceneManager::skinAnimOfObject(uint16_t objectIndex) const {
+    for (int si = 0; si < m_skinnedMeshCount; si++) {
+        if (m_skinAnimSets[si].gameObjectIndex == objectIndex) return si;
     }
     return -1;
 }
