@@ -26,7 +26,6 @@ src/profiler.cpp \
 src/bvh.cpp \
 src/memoverlay.cpp \
 src/musicmanager.cpp \
-src/loadbuffer_patch.cpp \
 src/psexetag.cpp
 
 # FEATURES     → Engine subsystems to compile in (see src/features.hh), space or
@@ -160,9 +159,6 @@ LDFLAGS += -Wl,--defsym=__stack_reserve=0x8000
 # NOPARSER=1  → Use precompiled bytecode, strip Lua parser from runtime (~25KB savings)
 ifeq ($(NOPARSER),1)
 LIBRARIES := $(subst liblua.a,liblua-noparser.a,$(LIBRARIES))
-# Wrap luaL_loadbufferx to intercept psyqo-lua's source-text FixedPoint
-# metatable init and redirect it to pre-compiled bytecode.
-LDFLAGS += -Wl,--wrap=luaL_loadbufferx
 endif
 
 # make does not see a changed -D, so a build with different FEATURES (or any
