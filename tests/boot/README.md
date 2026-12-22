@@ -79,6 +79,13 @@ Alarm 250 came. An engine without these tracks prints `BOOT FAIL timeline events
 
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 300 tests/boot/fixture-timeline-events 'BOOT OK: timeline events'
 
+`fixture-spawnpool/` has a spawn pool of four copies of a crate. The scene script takes them out with
+`Scene.Spawn`, gives them back with `Scene.Despawn`, and prints `BOOT OK: spawn pools` when every
+expectation held. Build it with `splashpack-cli build tests/boot/scene/spawnpool.scene -o <dir>` and
+copy the three files:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-spawnpool 'BOOT OK: spawn pools'
+
 A fourth, `fixture-movie/`, plays `CLIP` with `Movie.Play`, then `TV` on a crate with
 `Movie.PlayOn`, and prints `BOOT OK: movies`. Movies stream off the drive (over PCdrv, off a disc of movies in it, as SplashEdit's Play mounts), and
 the engine finds `MOVIES/CLIP.STR` as a stream entry of the archive (raw Form 2 sectors, so its
