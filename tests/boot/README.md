@@ -47,6 +47,11 @@ where Bone was. Build it with
 
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 300 tests/boot/fixture-callbacks 'BOOT OK: callbacks'
 
+`fixture-colliders/` has a crate with a dynamic collider that a script puts on the player, away and
+back: its collision box must go along. Built from `tests/boot/scene/colliders.scene` as the one above:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-colliders 'BOOT OK: colliders'
+
 `inspect.lua` reads `g_inspect` (`src/inspectblock.hh`) out of the running engine's RAM, the way the
 editor's live inspector does: the block must be there once, name every object of `fixture-agents`,
 and Hound's position must change as it walks:

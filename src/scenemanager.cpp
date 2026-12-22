@@ -513,6 +513,11 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
 
         CollisionType type = static_cast<CollisionType>(collider->collisionType);
 
+        if (const GameObject* go = getGameObject(collider->gameObjectIndex)) {
+            bounds.min -= go->position;
+            bounds.max -= go->position;
+        }
+
         m_collisionSystem.registerCollider(
             collider->gameObjectIndex,
             bounds,
