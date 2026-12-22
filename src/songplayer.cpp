@@ -69,7 +69,11 @@ void SongPlayer::arm() {
 void SongPlayer::aim(int wait) {
     // A hblank is 269 to 271 of the counter's ticks, and a turn of it 65536.
     if (wait > 200) wait = 200;
-    COUNTERS[2].target = COUNTERS[2].value + wait * 270 + 100;
+    uint16_t target = COUNTERS[2].value + wait * 270 + 100;
+    // PCSX-Redux raises no interrupt for a target of 0 or FFFFh, and one that never comes leaves the
+    // song standing until the next tick(), which a scene load puts off by a second or more.
+    if (target == 0 || target == 0xffff) target = 1;
+    COUNTERS[2].target = target;
 }
 
 void SongPlayer::disarm() {
