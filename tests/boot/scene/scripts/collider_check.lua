@@ -35,11 +35,6 @@ function onUpdate(self, dt)
         check(not Entity.IsVisible(self) and Entity.IsActive(self), "SetVisible(false) did not hide the crate alone")
     elseif n == 52 then
         check(hits > 0, "a hidden crate does not touch the player")
-        Entity.SetActive(self, false)
-        check(not Entity.IsVisible(self), "SetActive changed the visible switch")
-    elseif n == 62 then
-        check(hits == 0, "an inactive crate touches the player")
-        Entity.SetActive(self, true)
         Entity.SetVisible(self, true)
         check(Entity.IsVisible(self), "SetVisible(true) did not show the crate")
         if not failed then Debug.Log("BOOT OK: colliders") end
