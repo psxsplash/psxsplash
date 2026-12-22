@@ -70,6 +70,8 @@ class PcdrvSocket final : public INetTransport {
     /// so a scene change keeps the server-side session.
     bool open(const char* server);
     void close();
+    /// Sends what is queued at once, whatever the pacing says, then closes.
+    void finish();
     bool isOpen() const { return m_fd >= 0; }
 
     // --- INetTransport ---
