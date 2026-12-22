@@ -775,13 +775,15 @@ private:
     // Music.Stop() -> nil
     static int Music_Stop(lua_State* L);
 
-    // Music.SetVolume(volume) -> nil, 0 to 128, kept from song to song
+    // Music.SetVolume(volume) -> nil
+    // 0 to 128, kept from song to song.
     static int Music_SetVolume(lua_State* L);
 
     // Music.IsPlaying() or Music.IsPlaying(name) -> boolean
     static int Music_IsPlaying(lua_State* L);
 
-    // Music.Position() -> order, row (nothing when no song plays), to time things to the music
+    // Music.Position() -> order, row
+    // Where the song is, to time things to it. Nothing when no song plays.
     static int Music_Position(lua_State* L);
 
     // Movie.Play(name) or Movie.Play(name, {skip=bool, loop=bool, overlay=bool, x=n, y=n, speed=1|2, behind=element, onComplete=fn(result, shown, dropped), onUpdate=fn(frame), thenScene=n, rgb24=bool}) -> queued
