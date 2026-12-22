@@ -372,8 +372,6 @@ class Renderer final {
     // triangle at zIndex and before its fog pass (fogPass: one follows).
     void insertShinePass(const psyqo::Vertex& a, const psyqo::Vertex& b, const psyqo::Vertex& c, const EnvUV& env,
                          const int32_t fogIR[3], bool fogPass, OT& ot, Balloc& balloc, int32_t zIndex);
-    // A texture page setting the additive blend back, at zIndex.
-    void insertBlendRestore(OT& ot, Balloc& balloc, int32_t zIndex);
     void beginShineFrame(OT& ot, Balloc& balloc);
 #endif
 
@@ -432,8 +430,10 @@ class Renderer final {
 
     // The additive fog pass over a textured triangle.
     void insertFogPass(const Tri& tri, const psyqo::Vertex& a, const psyqo::Vertex& b, const psyqo::Vertex& c,
-                       psyqo::PrimPieces::UVCoords uvOffset, const int32_t fogIR[3],
+                       psyqo::PrimPieces::UVCoords uvOffset, const int32_t fogIR[3], int shift,
                        OT& ot, Balloc& balloc, int32_t zIndex);
+    // A texture page that sets the blend mode, at zIndex.
+    void insertBlend(psyqo::Prim::TPageAttr::SemiTrans mode, OT& ot, Balloc& balloc, int32_t zIndex);
 
     void processTriangle(Tri& tri, int32_t fogFarSZ,
                          OT& ot,

@@ -19,6 +19,12 @@ namespace psxsplash {
   // A decal: the exporter clipped it onto the surface under it, so it is drawn
   // kDecalDepthBias buckets in front of its own depth (otdepth.hh).
   static constexpr uint16_t DECAL_FLAG = 0x8;
+  // Semi-transparent: drawn over what is behind it with the GPU blend mode in
+  // the next two bits, which are where the texture page word holds it too
+  // (psyqo::Prim::TPageAttr::SemiTrans). A textured triangle blends only its
+  // texels with the STP bit set, an untextured one everywhere.
+  static constexpr uint16_t BLEND_FLAG = 0x10;
+  static constexpr int BLEND_MODE_SHIFT = 5;
   // Set by the renderer only, on the children of a split triangle, whose
   // corner colours already carry the point lights. Never in a splashpack.
   static constexpr uint16_t SPLIT_LIT_FLAG = 0x8000;
@@ -37,6 +43,11 @@ namespace psxsplash {
       uint16_t clutX;
       uint16_t clutY;
       uint16_t flags;
+
+      /// The GPU blend mode of a triangle with BLEND_FLAG.
+      psyqo::Prim::TPageAttr::SemiTrans blendMode() const {
+          return static_cast<psyqo::Prim::TPageAttr::SemiTrans>((flags >> BLEND_MODE_SHIFT) & 3);
+      }
 
       /// Returns true if this triangle has no texture (vertex-color only).
       bool isUntextured() const {
