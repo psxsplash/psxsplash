@@ -107,6 +107,20 @@ void psxsplash::Renderer::prepareSilhouette(const ShadowRecord& rec, GameObject*
     d.obj = obj; d.bucket = zIndex; d.dark = dark; d.mode = SHADOW_SILHOUETTE;
     d.objectIndex = rec.gameObjectIndex;
     d.floorX = cx; d.floorY = floorY; d.floorZ = cz;
+    // The caster's footprint in view space: how far it comes nearer than the
+    // floor point, and from where to where across. Under 2^18, so the products
+    // fit.
+    const int32_t halfX = eastl::min(eastl::max(cx - obj->aabbMinX, obj->aabbMaxX - cx), int32_t(0x3FFFF));
+    const int32_t halfZ = eastl::min(eastl::max(cz - obj->aabbMinZ, obj->aabbMaxZ - cz), int32_t(0x3FFFF));
+    auto along = [halfX, halfZ](const psyqo::Vec3& axis) {
+        const int32_t x = axis.x.value, z = axis.z.value;
+        return ((x < 0 ? -x : x) * halfX + (z < 0 ? -z : z) * halfZ) >> 12;
+    };
+    const psyqo::Matrix33& view = m_currentCamera->GetRotation();
+    d.cut = shadowmath::depthCut(zIndex, along(view.vs[2]));
+    const int32_t centreX = t.x.value + cameraPosition.x.value, across = along(view.vs[0]);
+    d.minX = centreX - across;
+    d.maxX = centreX + across;
     m_shadowDrawCount++;
 }
 
@@ -386,10 +400,10 @@ void psxsplash::Renderer::renderSilhouette(const ShadowDraw& d, OT& ot, Balloc& 
     int32_t bucketOf[2 * shadowmath::kDepthSteps - 1];
     Rectangle* restoreRect = nullptr;
     const psyqo::Color colour = {.r = d.dark, .g = d.dark, .b = d.dark};
-    auto emit = [&](const psyqo::Vertex& a, const psyqo::Vertex& b, const psyqo::Vertex& c, int32_t minZ) {
+    auto emit = [&](const psyqo::Vertex& a, const psyqo::Vertex& b, const psyqo::Vertex& c, int32_t minZ, int32_t cut) {
         if (balloc.remaining() < kTriangleBytes + kBracketBytes + reserve) return;
         int step = 0;
-        const int32_t z = trail ? d.bucket : shadowmath::depthBucket(d.bucket, minZ, WORLD_DEPTH_MIN, step);
+        const int32_t z = trail ? d.bucket : shadowmath::depthBucket(d.bucket, cut, minZ, WORLD_DEPTH_MIN, step);
         if (z >= (int32_t)m_otSize) return;
         if (!(used & (1u << step))) {
             used |= 1u << step;
@@ -424,20 +438,22 @@ void psxsplash::Renderer::renderSilhouette(const ShadowDraw& d, OT& ot, Balloc& 
     screen.ofy = (int32_t)readRaw<Register::OFY, Safe>() >> 16;
     screen.width = screenW;
     screen.height = screenH;
-    const int32_t cut = trail ? 0 : shadowmath::depthCut(d.bucket);
+    // A triangle nearer than besideCut anywhere may be both under the caster and
+    // in front of it or beside it.
+    const int32_t besideCut = shadowmath::depthCut(d.bucket, 0);
     // A projected triangle: drawn as the GTE has it when that is exact and the
     // GPU takes it, else clipped from its view positions, which `view` gives.
     auto draw = [&](const psyqo::Vertex p[3], const int32_t sz[3], auto&& view) {
         const int32_t minZ = eastl::min(sz[0], eastl::min(sz[1], sz[2]));
         const int32_t maxZ = eastl::max(sz[0], eastl::max(sz[1], sz[2]));
-        const bool cutInTwo = minZ < cut && maxZ > cut && cut > CLIP_NEAR_Z;
+        const bool cutUp = !trail && minZ < besideCut && maxZ > d.cut;
         if (minZ >= m_nearSZ) {
             if ((p[0].x < 0 && p[1].x < 0 && p[2].x < 0) || (p[0].y < 0 && p[1].y < 0 && p[2].y < 0) ||
                 (p[0].x >= screenW && p[1].x >= screenW && p[2].x >= screenW) ||
                 (p[0].y >= screenH && p[1].y >= screenH && p[2].y >= screenH))
                 return;
-            if (!cutInTwo && !(outsideRasterizerRange(p[0]) | outsideRasterizerRange(p[1]) | outsideRasterizerRange(p[2]))) {
-                emit(p[0], p[1], p[2], minZ);
+            if (!cutUp && !(outsideRasterizerRange(p[0]) | outsideRasterizerRange(p[1]) | outsideRasterizerRange(p[2]))) {
+                emit(p[0], p[1], p[2], minZ, besideCut);
                 return;
             }
         } else if (maxZ <= 0) {
@@ -446,14 +462,26 @@ void psxsplash::Renderer::renderSilhouette(const ShadowDraw& d, OT& ot, Balloc& 
         flatclip::Point corners[3];
         view(corners);
         int16_t sx[flatclip::kMaxCorners], sy[flatclip::kMaxCorners];
-        auto piece = [&](int32_t nearZ, int32_t farZ) {
-            const int n = flatclip::clip(corners, screen, nearZ, farZ, sx, sy);
+        auto piece = [&](const flatclip::Range& range, int32_t cut) {
+            const int n = flatclip::clip(corners, screen, range, sx, sy);
             for (int i = 1; i + 1 < n; i++)
                 emit({{.x = sx[0], .y = sy[0]}}, {{.x = sx[i], .y = sy[i]}}, {{.x = sx[i + 1], .y = sy[i + 1]}},
-                     eastl::max(minZ, nearZ));
+                     eastl::max(minZ, range.nearZ), cut);
         };
-        if (cutInTwo) piece(cut, 0x7FFFFFFF);
-        piece(CLIP_NEAR_Z, cutInTwo ? cut : 0x7FFFFFFF);
+        auto twoPieces = [&](int32_t cut, int32_t minX, int32_t maxX) {
+            if (cut > CLIP_NEAR_Z) piece({cut, 0x7FFFFFFF, minX, maxX}, cut);
+            piece({CLIP_NEAR_Z, cut > CLIP_NEAR_Z ? cut : 0x7FFFFFFF, minX, maxX}, cut);
+        };
+        static constexpr int32_t kAny = 0x7FFFFFFF;
+        if (!cutUp) {
+            piece({CLIP_NEAR_Z}, besideCut);
+        } else if (d.cut == besideCut) {
+            twoPieces(besideCut, -kAny, kAny);
+        } else {
+            twoPieces(d.cut, d.minX, d.maxX);
+            twoPieces(besideCut, -kAny, d.minX);
+            twoPieces(besideCut, d.maxX, kAny);
+        }
     };
     auto readView = [](flatclip::Point& v) {
         v.x = (int32_t)readRaw<Register::MAC1, Safe>();

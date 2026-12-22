@@ -344,6 +344,7 @@ class Renderer final {
         psyqo::Vertex sxy[1 + shadowmath::kRimVerts];
         int16_t flat[9];
         int32_t floorX, floorY, floorZ;
+        int32_t cut, minX, maxX;  // where its footprint ends in view space (shadowmath::depthCut)
     };
     psyqo::Vec3 m_shadowCameraPosition;
     // A silhouette's triangles, between its mask passes.

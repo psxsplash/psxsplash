@@ -238,20 +238,24 @@ static constexpr int16_t kDepthStep[kDepthSteps] = {0,   16,  24,  32,  48,  64,
                                                     192, 256, 384, 512, 768, 1024, 1536, 2048};
 
 /// The depth at which a shadow triangle is cut in two: what is beyond it goes
-/// in the caster's shadow bucket or deeper, so the caster's feet stay in front.
-inline int32_t depthCut(int32_t casterBucket) { return casterBucket + otdepth::kShadowDepthBias - kDepthStep[1] + 1; }
+/// in the caster's shadow bucket or deeper, so the caster stays in front of
+/// what lies under it. `reach` is how far the caster's footprint comes towards
+/// the camera from its floor point, 0 for the parts beside it.
+inline int32_t depthCut(int32_t casterBucket, int32_t reach) {
+    return casterBucket + otdepth::kShadowDepthBias - (reach > kDepthStep[1] ? reach : kDepthStep[1]) + 1;
+}
 
 /// The bucket for a shadow triangle whose nearest corner is minZ, from the
-/// caster's shadow bucket (its floor point's depth less kShadowDepthBias),
-/// never under lowest. `step` is the same for two triangles exactly when the
+/// caster's shadow bucket (its floor point's depth less kShadowDepthBias) and
+/// depthCut, never under lowest. `step` is the same for two triangles exactly when the
 /// bucket is: 0..30.
-inline int32_t depthBucket(int32_t casterBucket, int32_t minZ, int32_t lowest, int& step) {
+inline int32_t depthBucket(int32_t casterBucket, int32_t cut, int32_t minZ, int32_t lowest, int& step) {
     const int32_t rel = minZ - otdepth::kShadowDepthBias - casterBucket;
     int i = 0;
     if (rel < 0) {
         // Rounded towards the camera.
         while (i < kDepthSteps - 1 && kDepthStep[i] < -rel && casterBucket - kDepthStep[i] > lowest) i++;
-        if (-rel < kDepthStep[1]) i = 0;
+        if (minZ >= cut) i = 0;
         step = kDepthSteps - 1 + i;
         const int32_t b = casterBucket - kDepthStep[i];
         return b < lowest ? lowest : b;
