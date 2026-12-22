@@ -10,6 +10,7 @@
 #include <psyqo/primitives/rectangles.hh>
 #include <psyqo/primitives/triangles.hh>
 
+#include "facing.hh"
 #include "flatclip.hh"
 #include "navregion.hh"
 #include "otdepth.hh"
@@ -551,7 +552,16 @@ void psxsplash::Renderer::renderSilhouette(const ShadowDraw& d, OT& ot, Balloc& 
     {
         psyqo::Matrix33 rot;
         psyqo::Vec3 trans;
-        silhouetteTransform(d, obj->rotation, obj->position, rot, trans);
+        const psyqo::Matrix33* drawn = &obj->rotation;
+        psyqo::Matrix33 faced;
+        if (obj->facing() != facing::OFF) {
+            // Column Y of the flattening is the way the shadow falls, reversed.
+            psyqo::Matrix33 turn = m_facingTurn[0];
+            facing::lightTurn(-d.flat[1], -d.flat[7], &turn.vs[0].x.value);
+            composeFacing(obj, turn, &faced);
+            drawn = &faced;
+        }
+        silhouetteTransform(d, *drawn, obj->position, rot, trans);
         for (int ti = 0; ti < count; ti++) {
             const Tri& tri = tris[ti];
             writeSafe<PseudoRegister::V0>(tri.v0);

@@ -118,6 +118,20 @@ TEST(upright_turns_the_front_against_the_look) {
     }
 }
 
+TEST(a_silhouette_is_cast_facing_the_light) {
+    for (int fall = -180; fall < 180; fall += 15)
+        for (double slope : {0.05, 1.0, 7.9}) {
+            const double a = fall * kPi / 180;
+            int32_t t[9];
+            CHECK(lightTurn((int32_t)std::lround(std::sin(a) * slope * 4096), (int32_t)std::lround(std::cos(a) * slope * 4096), t));
+            // The front looks back along the shadow, to within a rounded slope.
+            CHECK(off(t, ry(fall + 180)) <= (slope < 0.1 ? 24 : 3));
+        }
+    int32_t t[9] = {7};
+    CHECK(!lightTurn(0, 0, t) && !lightTurn(kMinLightSlope / 2, -kMinLightSlope / 2, t));
+    CHECK_EQ(t[0], 7);
+}
+
 TEST(full_looks_the_same_from_everywhere) {
     int cases = 0;
     for (int yaw = -180; yaw < 180; yaw += 30)

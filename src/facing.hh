@@ -22,6 +22,9 @@ enum Mode : uint32_t {
     FULL = 2,     // follows the camera's pitch and roll as well
 };
 
+/// Less than this (4.12, over the height) and a light is overhead.
+constexpr int32_t kMinLightSlope = 64;
+
 /// The object rotation (local to world, rows first, 4.12) without its heading:
 /// Ry(-heading) * r, or false when nothing else is in it and the result is the
 /// identity, which is most objects. The heading is where the front points on
@@ -54,7 +57,18 @@ inline void uprightTurn(int32_t sin, int32_t cos, int32_t out[9]) {
     out[6] = sin, out[7] = 0, out[8] = -cos;
 }
 
-/// The same for a FULL object, under the camera's world-to-view matrix: the
+/// The turn a facing object casts its silhouette with: its front towards the
+/// light, so the shadow has the picture's whole width and stays put while the
+/// camera turns. (sx, sz) is the way the shadow falls on the floor, of any
+/// length. False when it falls straight down, where no turn is better.
+inline bool lightTurn(int32_t sx, int32_t sz, int32_t out[9]) {
+    const int32_t len = (int32_t)isqrt((uint32_t)(sx * sx) + (uint32_t)(sz * sz));
+    if (len < kMinLightSlope) return false;
+    uprightTurn(sx * 4096 / len, sz * 4096 / len, out);
+    return true;
+}
+
+/// The turn of a FULL object, under the camera's world-to-view matrix: the
 /// view's own axes, turned half way round about its Y.
 inline void fullTurn(const int32_t view[9], int32_t out[9]) {
     for (int i = 0; i < 3; i++) {
