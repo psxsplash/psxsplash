@@ -18,32 +18,34 @@ struct Screen {
     int32_t h;         ///< projection distance
     int32_t ofx, ofy;  ///< screen centre
     int32_t width, height;
-    int32_t nearZ;     ///< at least 1
 };
 
-static constexpr int kMaxCorners = 8;  // three, and one more per plane cut
+static constexpr int kMaxCorners = 9;  // three, and one more per plane cut
 
-/// Sutherland-Hodgman against the near plane and the four screen edges (a
-/// pixel out), then the projection. Leaves screen corners in sx, sy and
+/// Sutherland-Hodgman against z >= nearZ (at least 1), z <= farZ and the four
+/// screen edges (a pixel out), then the projection. A triangle clipped once
+/// up to a depth and once from it leaves two pieces that meet exactly. Leaves screen corners in sx, sy and
 /// returns how many: 0 when nothing is left. The edges are
 /// h*x + c*z >= 0, so no division is needed before the projection.
-inline int clip(const Point in[3], const Screen& s, int16_t sx[kMaxCorners], int16_t sy[kMaxCorners]) {
+inline int clip(const Point in[3], const Screen& s, int32_t nearZ, int32_t farZ, int16_t sx[kMaxCorners], int16_t sy[kMaxCorners]) {
     Point a[kMaxCorners], b[kMaxCorners];
     Point* poly = a;
     Point* next = b;
     for (int i = 0; i < 3; i++) poly[i] = in[i];
     int n = 3;
     const int32_t c[4] = {s.ofx + 1, s.width - s.ofx, s.ofy + 1, s.height - s.ofy};
-    for (int p = 0; p < 5; p++) {
+    for (int p = 0; p < 6; p++) {
         int64_t d[kMaxCorners];
         int inside = 0;
         for (int i = 0; i < n; i++) {
             const Point& v = poly[i];
             if (p == 0) {
-                d[i] = (int64_t)v.z - s.nearZ;
+                d[i] = (int64_t)v.z - nearZ;
+            } else if (p == 1) {
+                d[i] = (int64_t)farZ - v.z;
             } else {
-                const int32_t e = p >= 3 ? v.y : v.x;
-                d[i] = (int64_t)(p & 1 ? s.h : -s.h) * e + (int64_t)c[p - 1] * v.z;
+                const int32_t e = p >= 4 ? v.y : v.x;
+                d[i] = (int64_t)(p & 1 ? -s.h : s.h) * e + (int64_t)c[p - 2] * v.z;
             }
             inside += d[i] >= 0;
         }
@@ -55,10 +57,14 @@ inline int clip(const Point in[3], const Screen& s, int16_t sx[kMaxCorners], int
             const bool inI = d[i] >= 0, inJ = d[j] >= 0;
             if (inI) next[m++] = poly[i];
             if (inI == inJ) continue;
-            // From the inside end, so both triangles on an edge cut it alike.
-            const Point& from = inI ? poly[i] : poly[j];
-            const Point& to = inI ? poly[j] : poly[i];
-            int64_t df = inI ? d[i] : d[j], dt = -(inI ? d[j] : d[i]);
+            // From the inside end, or the far one for a cut in depth, so both
+            // triangles on an edge cut it alike.
+            const bool fromI = p < 2 ? poly[i].z > poly[j].z : inI;
+            const Point& from = fromI ? poly[i] : poly[j];
+            const Point& to = fromI ? poly[j] : poly[i];
+            int64_t df = fromI ? d[i] : d[j], dt = fromI ? d[j] : d[i];
+            if (df < 0) df = -df;
+            if (dt < 0) dt = -dt;
             while ((uint64_t)(df + dt) >> 20) { df >>= 1; dt >>= 1; }
             // df / (df + dt) in 24 bits, in two 32-bit divisions: an edge from
             // far away meets the near plane within a unit.

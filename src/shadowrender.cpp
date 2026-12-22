@@ -424,30 +424,36 @@ void psxsplash::Renderer::renderSilhouette(const ShadowDraw& d, OT& ot, Balloc& 
     screen.ofy = (int32_t)readRaw<Register::OFY, Safe>() >> 16;
     screen.width = screenW;
     screen.height = screenH;
-    screen.nearZ = CLIP_NEAR_Z;
+    const int32_t cut = trail ? 0 : shadowmath::depthCut(d.bucket);
     // A projected triangle: drawn as the GTE has it when that is exact and the
     // GPU takes it, else clipped from its view positions, which `view` gives.
     auto draw = [&](const psyqo::Vertex p[3], const int32_t sz[3], auto&& view) {
         const int32_t minZ = eastl::min(sz[0], eastl::min(sz[1], sz[2]));
+        const int32_t maxZ = eastl::max(sz[0], eastl::max(sz[1], sz[2]));
+        const bool cutInTwo = minZ < cut && maxZ > cut && cut > CLIP_NEAR_Z;
         if (minZ >= m_nearSZ) {
             if ((p[0].x < 0 && p[1].x < 0 && p[2].x < 0) || (p[0].y < 0 && p[1].y < 0 && p[2].y < 0) ||
                 (p[0].x >= screenW && p[1].x >= screenW && p[2].x >= screenW) ||
                 (p[0].y >= screenH && p[1].y >= screenH && p[2].y >= screenH))
                 return;
-            if (!(outsideRasterizerRange(p[0]) | outsideRasterizerRange(p[1]) | outsideRasterizerRange(p[2]))) {
+            if (!cutInTwo && !(outsideRasterizerRange(p[0]) | outsideRasterizerRange(p[1]) | outsideRasterizerRange(p[2]))) {
                 emit(p[0], p[1], p[2], minZ);
                 return;
             }
-        } else if (sz[0] <= 0 && sz[1] <= 0 && sz[2] <= 0) {
+        } else if (maxZ <= 0) {
             return;
         }
         flatclip::Point corners[3];
         view(corners);
         int16_t sx[flatclip::kMaxCorners], sy[flatclip::kMaxCorners];
-        const int n = flatclip::clip(corners, screen, sx, sy);
-        for (int i = 1; i + 1 < n; i++)
-            emit({{.x = sx[0], .y = sy[0]}}, {{.x = sx[i], .y = sy[i]}}, {{.x = sx[i + 1], .y = sy[i + 1]}},
-                 eastl::max(minZ, screen.nearZ));
+        auto piece = [&](int32_t nearZ, int32_t farZ) {
+            const int n = flatclip::clip(corners, screen, nearZ, farZ, sx, sy);
+            for (int i = 1; i + 1 < n; i++)
+                emit({{.x = sx[0], .y = sy[0]}}, {{.x = sx[i], .y = sy[i]}}, {{.x = sx[i + 1], .y = sy[i + 1]}},
+                     eastl::max(minZ, nearZ));
+        };
+        if (cutInTwo) piece(cut, 0x7FFFFFFF);
+        piece(CLIP_NEAR_Z, cutInTwo ? cut : 0x7FFFFFFF);
     };
     auto readView = [](flatclip::Point& v) {
         v.x = (int32_t)readRaw<Register::MAC1, Safe>();

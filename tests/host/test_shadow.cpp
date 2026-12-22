@@ -286,20 +286,20 @@ TEST(silhouette_depth_buckets) {
 // by area for one that reaches behind the camera.
 TEST(flat_clip) {
     using namespace flatclip;
-    const Screen s = {120, 160, 120, 320, 240, 8};
+    const Screen s = {120, 160, 120, 320, 240};
     int16_t x[kMaxCorners], y[kMaxCorners];
     const Point whole[3] = {{-100, 50, 300}, {200, 60, 400}, {0, -80, 200}};
-    CHECK_EQ(clip(whole, s, x, y), 3);
+    CHECK_EQ(clip(whole, s, 8, 0x7fffffff, x, y), 3);
     CHECK_EQ(x[0], 160 - 40); CHECK_EQ(y[0], 120 + 20);
     CHECK_EQ(x[1], 160 + 60); CHECK_EQ(y[2], 120 - 48);
     const Point behind[3] = {{0, 0, -5}, {10, 0, 0}, {0, 10, 7}};
-    CHECK_EQ(clip(behind, s, x, y), 0);
+    CHECK_EQ(clip(behind, s, 8, 0x7fffffff, x, y), 0);
     const Point right[3] = {{500, 0, 100}, {600, 0, 100}, {500, 50, 100}};
-    CHECK_EQ(clip(right, s, x, y), 0);
+    CHECK_EQ(clip(right, s, 8, 0x7fffffff, x, y), 0);
     // A floor strip 100 below the eye from behind the camera to far ahead:
     // the bottom of the screen up to near the horizon.
     const Point strip[3] = {{-100, 100, -500}, {100, 100, -500}, {0, 100, 20000}};
-    const int n = clip(strip, s, x, y);
+    const int n = clip(strip, s, 8, 0x7fffffff, x, y);
     CHECK(n >= 3 && n <= kMaxCorners);
     int lowest = 0, highest = 240;
     for (int i = 0; i < n; i++) {
@@ -308,11 +308,26 @@ TEST(flat_clip) {
         highest = y[i] < highest ? y[i] : highest;
     }
     CHECK(lowest >= 239); CHECK(highest <= 121);
+    // Cut in depth: the two pieces share the cut's corners.
+    int16_t fx[kMaxCorners], fy[kMaxCorners];
+    for (int32_t z = 210; z < 400; z += 7) {
+        const int near = clip(whole, s, 8, z, x, y), far = clip(whole, s, z, 0x7fffffff, fx, fy);
+        int shared = 0;
+        for (int i = 0; i < near; i++)
+            for (int j = 0; j < far; j++) shared += x[i] == fx[j] && y[i] == fy[j];
+        CHECK(near >= 3 && far >= 3 && shared >= 2);
+    }
+    // The part beyond the cut stays in the caster's bucket.
+    for (int32_t caster : {60, 400}) {
+        int step;
+        CHECK_EQ(depthBucket(caster, depthCut(caster), 14, step), caster);
+        CHECK(depthBucket(caster, depthCut(caster) - 1, 14, step) < caster);
+    }
     // Every plane at once, in a big world: a full screen.
     const Point huge[3] = {{-30000000, 30000000, -1000}, {30000000, 30000000, 1000}, {0, -60000000, 2000000}};
-    CHECK(clip(huge, s, x, y) >= 0);
+    CHECK(clip(huge, s, 8, 0x7fffffff, x, y) >= 0);
     const Point full[3] = {{-900000, -900000, 100}, {900000, -900000, 100}, {0, 1800000, 100}};
-    const int f = clip(full, s, x, y);
+    const int f = clip(full, s, 8, 0x7fffffff, x, y);
     int32_t area = 0;
     for (int i = 0; i < f; i++) { const int j = (i + 1) % f; area += x[i] * y[j] - x[j] * y[i]; }
     CHECK(abs(area) / 2 >= 310 * 232);  // a corner may land a few pixels in from the edge

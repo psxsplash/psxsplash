@@ -237,6 +237,10 @@ static constexpr int kDepthSteps = 16;
 static constexpr int16_t kDepthStep[kDepthSteps] = {0,   16,  24,  32,  48,  64,  96,   128,
                                                     192, 256, 384, 512, 768, 1024, 1536, 2048};
 
+/// The depth at which a shadow triangle is cut in two: what is beyond it goes
+/// in the caster's shadow bucket or deeper, so the caster's feet stay in front.
+inline int32_t depthCut(int32_t casterBucket) { return casterBucket + otdepth::kShadowDepthBias - kDepthStep[1] + 1; }
+
 /// The bucket for a shadow triangle whose nearest corner is minZ, from the
 /// caster's shadow bucket (its floor point's depth less kShadowDepthBias),
 /// never under lowest. `step` is the same for two triangles exactly when the
