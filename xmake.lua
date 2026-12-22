@@ -71,7 +71,7 @@ end
 
 -- Every build is its own target with its own file, so building one never
 -- overwrites another: psxsplash, and the same engine with on-screen overlays,
--- -perf (FPS counter and heap bar), -rooms (room wireframe) and -perf-rooms.
+-- -perf (FPS counter, heap bar and profiler), -rooms (room wireframe) and -perf-rooms.
 -- Each reads a Redux `authoring` image (tools/mkdisc.py) from the drive, or
 -- over PCdrv as psxsplash.bin. Without the bootlogo feature each name ends in
 -- -nologo. `xmake` builds them all; `xmake build psxsplash-perf.ps-exe` builds one.
@@ -122,7 +122,7 @@ for _, variant in ipairs(variants) do
         end
         if variant.perf then add_defines("PSXSPLASH_MEMOVERLAY", "PSXSPLASH_FPSOVERLAY") end
         if variant.rooms then add_defines("PSXSPLASH_ROOM_DEBUG") end
-        if has_config("profiler") then add_defines("PSXSPLASH_PROFILER") end
+        if variant.perf or has_config("profiler") then add_defines("PSXSPLASH_PROFILER") end
         if has_config("sio1echo") then
             if not features.net then table.insert(config_errors, "sio1echo needs the net feature") end
             add_defines("PSXSPLASH_SIO1_ECHO")
