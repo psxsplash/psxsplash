@@ -6,6 +6,7 @@
 #include <stdint.h>
 
 #include "interactmath.hh"
+#include "triggershape.hh"
 
 #include "testing.hh"
 
@@ -88,6 +89,45 @@ TEST(radius_round_trip) {
         CHECK(back <= sq);
         CHECK_EQ(radiusFromRadiusSquared(back), reach);
     }
+}
+
+
+// The box shape measures from the bounds, each axis on its own: its corners are
+// square.
+TEST(box_range) {
+    CHECK_EQ(gapToRange(5, 10, 20), -5);
+    CHECK_EQ(gapToRange(15, 10, 20), 0);
+    CHECK_EQ(gapToRange(27, 10, 20), 7);
+    const int32_t sq = radiusSquaredFromRadius(4096);
+    CHECK(inBoxRange(4096, -4096, 4096, sq));  // the corner, past a sphere's reach
+    CHECK(!inRange(distanceSquared(4096, -4096, 4096), sq));
+    CHECK(!inBoxRange(4097 + 4096, 0, 0, sq));
+    CHECK(!inBoxRange(0, 8192, 0, sq));
+    CHECK(!inBoxRange(0, 0, -8192, sq));
+}
+
+// Trigger shapes of radius 100 at the origin, against a small box out on the
+// diagonal: inside the bounds, then inside the round shapes.
+TEST(trigger_shapes) {
+    using namespace psxsplash::triggershape;
+    const int32_t min[3] = {-100, -100, -100}, max[3] = {100, 100, 100};
+    auto at = [&](uint8_t shape, int32_t x, int32_t y, int32_t z) {
+        const int32_t lo[3] = {x, y, z}, hi[3] = {x + 10, y + 10, z + 10};
+        return touches(shape, min, max, lo, hi);
+    };
+    CHECK(at(BOX, 90, 0, 90));
+    CHECK(!at(CYLINDER, 90, 0, 90));
+    CHECK(!at(SPHERE, 90, 0, 90));
+    CHECK(at(CYLINDER, 70, 0, 70));  // 99 from the axis
+    CHECK(!at(CYLINDER, 71, 0, 71));
+    CHECK(!at(CYLINDER, -81, 0, 71));  // the near face, 71, on both axes
+    CHECK(at(CYLINDER, -80, 0, 70));
+    CHECK(at(CYLINDER, 70, 90, 70));  // height does not matter inside the bounds
+    CHECK(!at(SPHERE, 70, 90, 70));
+    CHECK(at(SPHERE, 57, 57, 57));  // 98.7
+    CHECK(!at(SPHERE, 58, 58, 58));  // 100.5
+    CHECK(at(SPHERE, -5, -5, -5));  // around the middle
+    CHECK(at(200, 90, 0, 90));  // a shape this engine does not know
 }
 
 int main() { return psxsplash::test::runAll(); }

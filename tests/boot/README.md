@@ -153,3 +153,11 @@ off when entered:
 
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-triggers 'BOOT OK: triggers'
     build/cli/splashpack-cli export tests/boot/scene/triggers.scene -o tests/boot/fixture-triggers/scene_0.splashpack
+
+`fixture-shapes/` stands the player by five Triggers and two Interactables and checks which have them
+inside: a box and a cylinder of the same bounds at the corner, a cylinder and a sphere of the same bounds
+above the head, a sphere at chest height, and an Interactable measured from its sides beside one
+measured from its middle:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-shapes 'BOOT OK: shapes'
+    build/cli/splashpack-cli export tests/boot/scene/shapes.scene -o tests/boot/fixture-shapes/scene_0.splashpack

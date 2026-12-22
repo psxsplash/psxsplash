@@ -13,7 +13,8 @@ namespace psxsplash {
  * onInteractExit fire when the player comes within the radius and leaves it.
  */
 struct Interactable {
-    // Interaction radius squared (fixed-point 12-bit, pre-squared for fast distance checks)
+    // Interaction radius squared: from the object's position, or with BOX_SHAPE
+    // from each side of its bounds (fixed-point 12-bit, pre-squared for fast distance checks)
     psyqo::FixedPoint<12> radiusSquared;
 
     // Button index that triggers interaction (0-15, matches psyqo::AdvancedPad::Button)
@@ -21,7 +22,8 @@ struct Interactable {
 
     // Configuration flags
     uint8_t flags;  // bit 0: isRepeatable, bit 1: showPrompt, bit 2: requireLineOfSight, bit 3: disabled,
-                    // bits 4-5: runtime, clear in the pack: player inside, enter/exit to fire
+                    // bits 4-5: runtime, clear in the pack: player inside, enter/exit to fire,
+                    // bit 6: box shape
 
     // Cooldown between interactions (in frames)
     uint16_t cooldownFrames;
@@ -48,6 +50,7 @@ struct Interactable {
         if (disabled) flags |= 0x08;
         else flags &= ~0x08;
     }
+    static constexpr uint8_t BOX_SHAPE = 0x40;
     static constexpr uint8_t INSIDE = 0x10;
     static constexpr uint8_t INSIDE_CHANGED = 0x20;
     // The player is within the radius, and the object is on.
