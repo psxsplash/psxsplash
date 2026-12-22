@@ -367,6 +367,17 @@ class Renderer final {
     // baseX, baseZ: what the GTE's translation stands for, from the grid's corner.
     void renderTerrainPatch(const Terrain& t, const TerrainPatch& patch, int32_t baseX, int32_t baseZ, int32_t fogFarSZ,
                             OT& ot, Balloc& balloc);
+    // A quad processTriangle draws: its corners in drawing order.
+    struct SlowQuad {
+        const TerrainLayer* layer;
+        uint32_t rgb[4];
+        int16_t x[4], y[4], z[4];
+        uint8_t u[4], v[4];
+        uint8_t id[4];  // equal for corners a coarse side folded together
+    };
+    __attribute__((noinline)) void drawSlowTerrainQuad(const SlowQuad& q, int32_t fogFarSZ, OT& ot, Balloc& balloc);
+    __attribute__((noinline)) void tagTerrainQuad(psyqo::Fragments::ChainEntry& frag, unsigned bytes, int quad, int32_t zIndex,
+                                                  Balloc& balloc);
 #endif
 
 #if PSXSPLASH_FEATURE_SHINE
