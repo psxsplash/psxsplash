@@ -178,7 +178,7 @@ void AnimationPlayer::tick(int32_t dt12) {
         // animations (this slot too); nothing below reads the slot, and the
         // loop goes on with the next slot as the callback left it.
         deliverLuaEvents(anim->tracks, anim->trackCount, luaFrom, luaTo, m_sceneMgr);
-        if (completeRef != LUA_NOREF) callSlotComplete(completeRef);
+        if (completeRef != LUA_NOREF) callLuaOnce(m_luaState, completeRef);
     }
 }
 
@@ -201,21 +201,7 @@ void AnimationPlayer::fireSlotComplete(ActiveSlot& slot) {
     // animation can reuse this slot and set a new ref on it.
     int ref = slot.onCompleteRef;
     slot.onCompleteRef = LUA_NOREF;
-    callSlotComplete(ref);
-}
-
-void AnimationPlayer::callSlotComplete(int ref) {
-    if (ref == LUA_NOREF || !m_luaState) return;
-    psyqo::Lua L(m_luaState);
-    L.rawGetI(LUA_REGISTRYINDEX, ref);
-    if (L.isFunction(-1)) {
-        if (L.pcall(0, 0) != LUA_OK) {
-            L.pop();
-        }
-    } else {
-        L.pop();
-    }
-    luaL_unref(m_luaState, LUA_REGISTRYINDEX, ref);
+    callLuaOnce(m_luaState, ref);
 }
 
 }  // namespace psxsplash
