@@ -185,6 +185,9 @@ void fireCommandTrack(const CutsceneTrack& track, uint16_t from, uint16_t to, Sc
 /// (scene loads are deferred), so they outlive anything the callback does.
 void deliverLuaEvents(const CutsceneTrack* tracks, uint8_t count, uint16_t from, uint16_t to, SceneManager* sceneMgr);
 
+/// Runs the Lua function behind a registry ref, if there is one, and frees the ref.
+void callLuaOnce(lua_State* luaState, int ref);
+
 /// Screen effect tracks (cutscenes only). Capture reads the current effect
 /// state into initialValues; apply writes the state at frame/subFrame.
 namespace screenfx { struct State; }
@@ -252,7 +255,6 @@ private:
     void applyFrame();
     void applyTrack(CutsceneTrack& track);
     void fireOnComplete();
-    void callOnComplete(int ref);
 };
 
 }  // namespace psxsplash
