@@ -232,7 +232,7 @@ struct SplashpackSceneSetup {
     uint32_t streamTableOffset = 0;
 
     // --- v28 ---
-    /// The shadow table (shadowmath.hh: u16 count, u16 pad, ShadowRecords),
+    /// The shadow table (shadowmath.hh: u16 count, the sun's slopes, ShadowRecords),
     /// or nullptr when the scene has no shadows.
     const uint8_t* shadowTable = nullptr;
 

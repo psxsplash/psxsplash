@@ -103,7 +103,7 @@ $(FADE_BIN): test_fade.cpp testing.hh compat.hh $(SRC_DIR)/fade.hh | $(BUILD)
 $(FACING_BIN): test_facing.cpp testing.hh compat.hh $(SRC_DIR)/facing.hh isqrt_host.cpp | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_facing.cpp isqrt_host.cpp
 
-$(SHADOW_BIN): test_shadow.cpp testing.hh compat.hh $(SRC_DIR)/shadowmath.hh $(SRC_DIR)/splashpackversion.hh | $(BUILD)
+$(SHADOW_BIN): test_shadow.cpp testing.hh compat.hh $(SRC_DIR)/shadowmath.hh $(SRC_DIR)/flatclip.hh $(SRC_DIR)/otdepth.hh $(SRC_DIR)/splashpackversion.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_shadow.cpp
 $(DECAL_BIN): test_decal.cpp testing.hh compat.hh $(SRC_DIR)/otdepth.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_decal.cpp
