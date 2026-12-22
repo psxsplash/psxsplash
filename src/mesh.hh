@@ -25,6 +25,9 @@ namespace psxsplash {
   // texels with the STP bit set, an untextured one everywhere.
   static constexpr uint16_t BLEND_FLAG = 0x10;
   static constexpr int BLEND_MODE_SHIFT = 5;
+  // Some texels of a blended triangle have no STP and are drawn opaque: in the
+  // fog it is drawn as an opaque triangle is, or those would go black.
+  static constexpr uint16_t BLEND_MIXED_FLAG = 0x80;
   // Set by the renderer only, on the children of a split triangle, whose
   // corner colours already carry the point lights. Never in a splashpack.
   static constexpr uint16_t SPLIT_LIT_FLAG = 0x8000;

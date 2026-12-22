@@ -960,8 +960,11 @@ void psxsplash::Renderer::emitTriangle(const Tri& tri, const psyqo::Vertex& p0, 
     const bool blended = tri.flags & BLEND_FLAG;
     const Blend blend = blended ? tri.blendMode() : Blend::FullBackAndFullFront;
     const bool restore = blend != Blend::FullBackAndFullFront;
-    const bool fades = blended && blend != Blend::HalfBackAndHalfFront;
+    const bool mixed = tri.flags & BLEND_MIXED_FLAG;
+    const bool fades = blended && !mixed && blend != Blend::HalfBackAndHalfFront;
 
+    // What draws after the triangle is inserted first, and so allocated first:
+    // a capture tag has to follow its primitive in memory.
     if (tri.isUntextured()) {
         if (hasFog && fades) {
             cA = fogTexColor(cA, fogIR[0]);
@@ -972,15 +975,15 @@ void psxsplash::Renderer::emitTriangle(const Tri& tri, const psyqo::Vertex& p0, 
             cB = fogBlend(cB, fogIR[1], m_fog.color);
             cC = fogBlend(cC, fogIR[2], m_fog.color);
         }
+#if PSXSPLASH_FEATURE_SHINE
+        if (env) insertShinePass(p0, p1, p2, *env, fogIR, false, ot, balloc, zIndex);
+#endif
+        if (restore) insertBlend(Blend::FullBackAndFullFront, ot, balloc, zIndex);
         auto& p = balloc.allocateFragment<psyqo::Prim::GouraudTriangle>();
         p.primitive.pointA = p0; p.primitive.pointB = p1; p.primitive.pointC = p2;
         p.primitive.setColorA(cA); p.primitive.setColorB(cB); p.primitive.setColorC(cC);
         if (blended) p.primitive.setSemiTrans();
         else p.primitive.setOpaque();
-#if PSXSPLASH_FEATURE_SHINE
-        if (env) insertShinePass(p0, p1, p2, *env, fogIR, false, ot, balloc, zIndex);
-#endif
-        if (restore) insertBlend(Blend::FullBackAndFullFront, ot, balloc, zIndex);
         ot.insert(p, zIndex);
         if (m_tagOn) appendCaptureTag(p, sizeof(p), tri, zIndex, kCaptureTagMain, balloc);
         // Drawn before it: an untextured primitive has no blend mode of its own.
@@ -990,8 +993,12 @@ void psxsplash::Renderer::emitTriangle(const Tri& tri, const psyqo::Vertex& p0, 
         psyqo::Color texB = fogTexColor(cB, fogIR[1]);
         psyqo::Color texC = fogTexColor(cC, fogIR[2]);
 
-        if (!fades) insertFogPass(tri, p0, p1, p2, uvOffset, fogIR, blended ? 1 : 0, ot, balloc, zIndex);
+        if (!fades) insertFogPass(tri, p0, p1, p2, uvOffset, fogIR, blended && !mixed ? 1 : 0, ot, balloc, zIndex);
 
+#if PSXSPLASH_FEATURE_SHINE
+        if (env) insertShinePass(p0, p1, p2, *env, fogIR, !fades, ot, balloc, zIndex);
+#endif
+        if (restore) insertBlend(Blend::FullBackAndFullFront, ot, balloc, zIndex);
         auto& texP = balloc.allocateFragment<psyqo::Prim::GouraudTexturedTriangle>();
         texP.primitive.pointA = p0; texP.primitive.pointB = p1; texP.primitive.pointC = p2;
         texP.primitive.uvA.u = tri.uvA.u + uvOffset.u; texP.primitive.uvA.v = tri.uvA.v + uvOffset.v;
@@ -1004,14 +1011,14 @@ void psxsplash::Renderer::emitTriangle(const Tri& tri, const psyqo::Vertex& p0, 
         texP.primitive.setColorA(texA); texP.primitive.setColorB(texB); texP.primitive.setColorC(texC);
         if (blended) texP.primitive.setSemiTrans();
         else texP.primitive.setOpaque();
-#if PSXSPLASH_FEATURE_SHINE
-        if (env) insertShinePass(p0, p1, p2, *env, fogIR, !fades, ot, balloc, zIndex);
-#endif
-        if (restore) insertBlend(Blend::FullBackAndFullFront, ot, balloc, zIndex);
         ot.insert(texP, zIndex);
         if (m_tagOn) appendCaptureTag(texP, sizeof(texP), tri, zIndex, kCaptureTagMain, balloc);
     } else {
 
+#if PSXSPLASH_FEATURE_SHINE
+        if (env) insertShinePass(p0, p1, p2, *env, fogIR, false, ot, balloc, zIndex);
+#endif
+        if (restore) insertBlend(Blend::FullBackAndFullFront, ot, balloc, zIndex);
         auto& p = balloc.allocateFragment<psyqo::Prim::GouraudTexturedTriangle>();
         p.primitive.pointA = p0; p.primitive.pointB = p1; p.primitive.pointC = p2;
         p.primitive.uvA.u = tri.uvA.u + uvOffset.u; p.primitive.uvA.v = tri.uvA.v + uvOffset.v;
@@ -1024,10 +1031,6 @@ void psxsplash::Renderer::emitTriangle(const Tri& tri, const psyqo::Vertex& p0, 
         p.primitive.setColorA(cA); p.primitive.setColorB(cB); p.primitive.setColorC(cC);
         if (blended) p.primitive.setSemiTrans();
         else p.primitive.setOpaque();
-#if PSXSPLASH_FEATURE_SHINE
-        if (env) insertShinePass(p0, p1, p2, *env, fogIR, false, ot, balloc, zIndex);
-#endif
-        if (restore) insertBlend(Blend::FullBackAndFullFront, ot, balloc, zIndex);
         ot.insert(p, zIndex);
         if (m_tagOn) appendCaptureTag(p, sizeof(p), tri, zIndex, kCaptureTagMain, balloc);
     }
