@@ -8,14 +8,19 @@ inline int32_t absOf(int32_t v) { return v < 0 ? -v : v; }
 
 bool terrain::heightAt(const Terrain& t, int32_t x, int32_t z, int32_t& y) {
     if (x < 0 || z < 0) return false;
-    // The cell, from the 16.16 cell size, then settled against the rounded
-    // grid lines, which are where the triangles' corners are.
-    int cx = (int)(((int64_t)x << 16) / t.rec->cellX), cz = (int)(((int64_t)z << 16) / t.rec->cellZ);
+    if (x >= t.lineX(t.cellsX()) || z >= t.lineZ(t.cellsZ())) return false;
+    // The cell, within one of it (there is no 64-bit divide to link), then
+    // settled against the rounded grid lines, which are where the triangles'
+    // corners are.
+    auto cellOf = [](int32_t at, int32_t cell) {
+        while (at >= 1 << 23) at >>= 1, cell >>= 1;
+        return (int)(((uint32_t)at << 8) / (uint32_t)(cell >> 8));
+    };
+    int cx = cellOf(x, t.rec->cellX), cz = cellOf(z, t.rec->cellZ);
     if (x < t.lineX(cx)) cx--;
     else if (x >= t.lineX(cx + 1)) cx++;
     if (z < t.lineZ(cz)) cz--;
     else if (z >= t.lineZ(cz + 1)) cz++;
-    if (cx >= t.cellsX() || cz >= t.cellsZ()) return false;
     if (t.cell(cx, cz, 0) & kTerrainCellHole) return false;
     const int32_t x0 = t.lineX(cx), z0 = t.lineZ(cz);
     const int32_t w = t.lineX(cx + 1) - x0, d = t.lineZ(cz + 1) - z0;
@@ -48,7 +53,7 @@ const char* terrain::validateTable(const uint8_t* data, uint32_t offset, uint32_
         if (r.objectIndex >= objectCount) return "Terrain names an object the scene does not have";
         if (r.chunksX == 0 || r.chunksZ == 0 || r.chunksX > kTerrainMaxChunks || r.chunksZ > kTerrainMaxChunks)
             return "Terrain has a bad size";
-        if (r.cellX <= 0 || r.cellZ <= 0) return "Terrain has a bad cell size";
+        if (r.cellX < 65536 || r.cellZ < 65536) return "Terrain has a bad cell size";
         const int s = r.rootStep;
         if (s < 4 || s > 16 || (s & (s - 1)) || (r.chunksX * kTerrainChunkCells) % (s * kTerrainPatchQuads) ||
             (r.chunksZ * kTerrainChunkCells) % (s * kTerrainPatchQuads))
