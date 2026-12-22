@@ -304,7 +304,7 @@ private:
     // Entity.SetPosition(object, {x, y, z})
     static int Entity_SetPosition(lua_State* L);
     
-    // Entity.GetRotationY(object) -> number (radians)
+    // Entity.GetRotationY(object) -> number in pi units (1 = 180 degrees)
     static int Entity_GetRotationY(lua_State* L);
     
     // Entity.SetRotationY(object, angle) -> nil
@@ -485,13 +485,14 @@ private:
     // Camera.GetPosition() -> {x, y, z}
     static int Camera_GetPosition(lua_State* L);
     
-    // Camera.SetPosition(x, y, z)
+    // Camera.SetPosition({x, y, z})
     static int Camera_SetPosition(lua_State* L);
     
     // Camera.GetRotation() -> {x, y, z}
     static int Camera_GetRotation(lua_State* L);
     
-    // Camera.SetRotation(x, y, z)
+    // Camera.SetRotation({x, y, z})
+    // In pi units (1 = 180 degrees).
     static int Camera_SetRotation(lua_State* L);
     
     // Camera.GetForward() 
@@ -509,7 +510,7 @@ private:
     // Camera.MoveRight(step) 
     static int Camera_MoveRight(lua_State* L);
 
-    // Camera.FollowPsxPlayer 
+    // Camera.FollowPsxPlayer(follow)
     static int Camera_FollowPsxPlayer(lua_State* L);
 
     // Camera.SetFollowTarget(actor)
@@ -581,7 +582,7 @@ private:
     // Audio.Stop(channelId)
     static int Audio_Stop(lua_State* L);
     
-    // Audio.SetVolume(channelId, volume)
+    // Audio.SetVolume(channelId, volume [, pan])
     static int Audio_SetVolume(lua_State* L);
     
     // Audio.StopAll()
@@ -603,10 +604,11 @@ private:
     // Audio.StopCDDA()
     static int Audio_StopCDDA(lua_State* L);
 
-    // Audio.TellCDDA()
+    // Audio.TellCDDA(callback)
+    // Calls callback(position) with the seconds played, once the drive has answered.
     static int Audio_TellCDDA(lua_State* L);
 
-    // Audio.SetCDDAVolume()
+    // Audio.SetCDDAVolume(left, right)
     static int Audio_SetCDDAVolume(lua_State* L);
     
     // ========================================================================
@@ -614,6 +616,7 @@ private:
     // ========================================================================
     
     // Debug.Log(message)
+    // Takes any value, as print does.
     static int Debug_Log(lua_State* L);
     
     // Debug.DrawLine(start, end, color) - draws debug line next frame
@@ -636,6 +639,9 @@ private:
     // MATH API - Additional math functions
     // ========================================================================
     
+    // The first six take whole numbers and give a whole number; with a
+    // FixedPoint among the arguments they give a FixedPoint.
+
     // Math.Clamp(value, min, max)
     static int Math_Clamp(lua_State* L);
     
@@ -654,13 +660,13 @@ private:
     // Math.Max(a, b)  
     static int Math_Max(lua_State* L);
     
-    // Math.Cos(value)
+    // Math.Cos(degrees)
     static int Math_Cos(lua_State* L);
 
-    // Math.Sin(value)
+    // Math.Sin(degrees)
     static int Math_Sin(lua_State* L);
 
-    // Math.Convert3DTo2D(x, y, z) -> screenX, screenY, visible
+    // Math.Convert3DTo2D({x, y, z}) -> screenX, screenY, visible
     static int Math_Convert3DTo2D(lua_State* L);
 
     // ========================================================================
@@ -730,6 +736,7 @@ private:
     static int Persist_Get(lua_State* L);
     
     // Persist.Set(key, value)
+    // A whole number under a key of up to 31 characters, 16 keys at most; nil takes the key out.
     static int Persist_Set(lua_State* L);
     
     // Reset all persistent data
@@ -946,6 +953,8 @@ private:
     // PLAYER API - Controlling the PsxPlayer
     // ========================================================================
     
+    // Player.SetPosition({x, y, z}) or Player.SetPosition(x, y, z)
+    // Three whole numbers are in 1/4096ths of a world unit, FixedPoints in world units as the table is.
     static int Player_SetPosition(lua_State* L);
     static int Player_GetPosition(lua_State* L);
     static int Player_SetRotation(lua_State* L);

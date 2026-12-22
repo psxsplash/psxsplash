@@ -61,6 +61,9 @@ static psyqo::FixedPoint<12> readFP(psyqo::Lua& L, int idx) {
     return psyqo::FixedPoint<12>(static_cast<int32_t>(L.toNumber(idx) * kFixedScale), psyqo::FixedPoint<12>::RAW);
 }
 
+// A colour channel or another byte: clamped, where a cast would wrap 256 to 0.
+static uint8_t toByte(lua_Number v) { return v < 0 ? 0 : v > 255 ? 255 : static_cast<uint8_t>(v); }
+
 // Angle scale: psyqo::Angle is FixedPoint<10>, so 1.0_pi = raw 1024
 static constexpr lua_Number kAngleScale = 1024;
 
@@ -1499,7 +1502,7 @@ int LuaAPI::Entity_SetRotationY(lua_State* L) {
 int LuaAPI::Entity_SetRotation(lua_State* L) {
     psyqo::Lua lua(L);
 
-    if (!lua.isTable(1)) return 0;
+    if (!lua.isTable(1) || !lua.isTable(2)) return 0;
 
     lua.getField(1, "__cpp_ptr");
     auto go = lua.toUserdata<GameObject>(-1);
@@ -1740,7 +1743,8 @@ int LuaAPI::Entity_ForEach(lua_State* L) {
         }
         lua.pushNumber(i);  // push index as second argument
         if (lua.pcall(2, 0) != LUA_OK) {
-            lua.pop();  // pop error message
+            printf("Entity.ForEach: %s\n", lua.optString(-1, "unknown error"));
+            lua.pop();
         }
     }
     
@@ -1856,7 +1860,7 @@ int LuaAPI::Entity_SetParent(lua_State* L)
 {
     psyqo::Lua lua(L);
 
-    if (!lua.isTable(1) || !lua.isTable(2))
+    if (!lua.isTable(1) || !lua.isTable(2) || !lua.isTable(3))
         return 0;
 
     lua.getField(1, "__cpp_ptr");
@@ -1906,9 +1910,9 @@ int LuaAPI::Entity_SetParent(lua_State* L)
                 goParent->rotation.vs[2].z * localOffset.z)
         );
 
-    goChild->position.x = goParent->position.x + worldOffset.x;
-    goChild->position.y = goParent->position.y + worldOffset.y;
-    goChild->position.z = goParent->position.z + worldOffset.z;
+    // Its bounds move with it, for culling.
+    LuaUtility::SetPosition(goChild, goParent->position.x + worldOffset.x, goParent->position.y + worldOffset.y,
+                            goParent->position.z + worldOffset.z);
 
     goChild->rotation = goParent->rotation;
 
@@ -2901,7 +2905,7 @@ int LuaAPI::Net_SetRemoteAvatar(lua_State* L) {
 int LuaAPI::Net_RegisterActor(lua_State* L) {
     psyqo::Lua lua(L);
     uint16_t actorId = ReadActorId(lua, 1);
-    lua.push(NetworkManager::Get().registerNetworkedActor(actorId));
+    lua.push(actorId != 0xFFFF && NetworkManager::Get().registerNetworkedActor(actorId));
     return 1;
 }
 
@@ -3658,7 +3662,7 @@ int LuaAPI::Camera_GetForward(lua_State* L) {
 int LuaAPI::Camera_MoveForward(lua_State* L) {
     psyqo::Lua lua(L);
 
-    if (!s_sceneManager || !lua.isTable(1)) return 0;
+    if (!s_sceneManager || lua.isNoneOrNil(1)) return 0;
 
     psyqo::FixedPoint<12> stepAmount = readFP(lua, 1);
 
@@ -3684,7 +3688,7 @@ int LuaAPI::Camera_MoveForward(lua_State* L) {
 int LuaAPI::Camera_MoveBackward(lua_State* L) {
     psyqo::Lua lua(L);
 
-    if (!s_sceneManager || !lua.isTable(1)) return 0;
+    if (!s_sceneManager || lua.isNoneOrNil(1)) return 0;
 
     psyqo::FixedPoint<12> stepAmount = readFP(lua, 1);
 
@@ -3710,7 +3714,7 @@ int LuaAPI::Camera_MoveBackward(lua_State* L) {
 int LuaAPI::Camera_MoveLeft(lua_State* L) {
     psyqo::Lua lua(L);
 
-    if (!s_sceneManager || !lua.isTable(1)) return 0;
+    if (!s_sceneManager || lua.isNoneOrNil(1)) return 0;
 
     psyqo::FixedPoint<12> stepAmount = readFP(lua, 1);
 
@@ -3737,7 +3741,7 @@ int LuaAPI::Camera_MoveLeft(lua_State* L) {
 int LuaAPI::Camera_MoveRight(lua_State* L) {
     psyqo::Lua lua(L);
 
-    if (!s_sceneManager || !lua.isTable(1)) return 0;
+    if (!s_sceneManager || lua.isNoneOrNil(1)) return 0;
 
     psyqo::FixedPoint<12> stepAmount = readFP(lua, 1);
 
@@ -3815,7 +3819,8 @@ int LuaAPI::Camera_LookAt(lua_State* L) {
     
     psyqo::FixedPoint<12> tx, ty, tz;
     
-    if (lua.isTable(1)) {
+    // A FixedPoint is a table too: there it is the x of x, y, z.
+    if (lua.isTable(1) && !IsFixedPointSafe(lua, 1)) {
         ReadVec3(lua, 1, tx, ty, tz);
     } else {
         tx = lua.isNoneOrNil(1) ? psyqo::FixedPoint<12>() : readFP(lua, 1);
@@ -4046,6 +4051,7 @@ int LuaAPI::Audio_StopCDDA(lua_State *L) {
 int LuaAPI::Audio_TellCDDA(lua_State *L) {
     if (!s_sceneManager) return 0;
     if (s_sceneManager->movieStreaming()) return refuseWhileMovie(L, "Audio.TellCDDA");
+    if (!lua_isfunction(L, 1)) return 0;
     s_sceneManager->getMusic().tellCDDA(L);
     return 0;
 }
@@ -4062,10 +4068,10 @@ int LuaAPI::Audio_SetCDDAVolume(lua_State *L) {
 // ============================================================================
 
 int LuaAPI::Debug_Log(lua_State* L) {
-    psyqo::Lua lua(L);
-    if (lua.isString(1)) {
-        printf("%s\n", lua.toString(1));
-    }
+    // As print does: a FixedPoint, a boolean, nil and a table have a text too.
+    if (lua_gettop(L) == 0) return 0;
+    printf("%s\n", luaL_tolstring(L, 1, nullptr));
+    lua_pop(L, 1);
     return 0;
 }
 
@@ -4136,69 +4142,66 @@ int LuaAPI::Convert_FpToInt(lua_State* L) {
 // MATH API IMPLEMENTATION
 // ============================================================================
 
+// PSXMath takes whole numbers and gives a whole number, or, when any argument
+// is a FixedPoint, works in 4.12 and gives a FixedPoint.
+static bool anyFixed(psyqo::Lua& lua, int count) {
+    for (int i = 1; i <= count; i++)
+        if (IsFixedPointSafe(lua, i)) return true;
+    return false;
+}
+
+static lua_Number mathArg(psyqo::Lua& lua, int idx, bool fixed) { return fixed ? readFP(lua, idx).value : lua.toNumber(idx); }
+
+static int pushMath(psyqo::Lua& lua, lua_Number v, bool fixed) {
+    if (fixed) lua.push(psyqo::FixedPoint<12>(static_cast<int32_t>(v), psyqo::FixedPoint<12>::RAW));
+    else lua.pushNumber(v);
+    return 1;
+}
+
 int LuaAPI::Math_Clamp(lua_State* L) {
     psyqo::Lua lua(L);
-    
-    lua_Number value = lua.toNumber(1);
-    lua_Number minVal = lua.toNumber(2);
-    lua_Number maxVal = lua.toNumber(3);
-    
+    const bool fixed = anyFixed(lua, 3);
+    lua_Number value = mathArg(lua, 1, fixed);
+    const lua_Number minVal = mathArg(lua, 2, fixed), maxVal = mathArg(lua, 3, fixed);
     if (value < minVal) value = minVal;
     if (value > maxVal) value = maxVal;
-    
-    lua.pushNumber(value);
-    return 1;
+    return pushMath(lua, value, fixed);
 }
 
 int LuaAPI::Math_Lerp(lua_State* L) {
     psyqo::Lua lua(L);
-    
-    lua_Number a = lua.toNumber(1);
-    lua_Number b = lua.toNumber(2);
-    lua_Number t = lua.toNumber(3);
-    
-    lua.pushNumber(a + (b - a) * t);
-    return 1;
+    const bool fixed = anyFixed(lua, 3);
+    const lua_Number a = mathArg(lua, 1, fixed), b = mathArg(lua, 2, fixed), t = mathArg(lua, 3, fixed);
+    if (!fixed) return pushMath(lua, a + (b - a) * t, false);
+    return pushMath(lua, a + static_cast<int32_t>((static_cast<int64_t>(b - a) * t) >> 12), true);
 }
 
 int LuaAPI::Math_Sign(lua_State* L) {
     psyqo::Lua lua(L);
-    
-    lua_Number value = lua.toNumber(1);
-    
-    if (value > 0) lua.pushNumber(1);
-    else if (value < 0) lua.pushNumber(-1);
-    else lua.pushNumber(0);
-    
+    const lua_Number value = mathArg(lua, 1, anyFixed(lua, 1));
+    lua.pushNumber(value > 0 ? 1 : value < 0 ? -1 : 0);
     return 1;
 }
 
 int LuaAPI::Math_Abs(lua_State* L) {
     psyqo::Lua lua(L);
-    
-    lua_Number value = lua.toNumber(1);
-    lua.pushNumber(value < 0 ? -value : value);
-    return 1;
+    const bool fixed = anyFixed(lua, 1);
+    const lua_Number value = mathArg(lua, 1, fixed);
+    return pushMath(lua, value < 0 ? -value : value, fixed);
 }
 
 int LuaAPI::Math_Min(lua_State* L) {
     psyqo::Lua lua(L);
-    
-    lua_Number a = lua.toNumber(1);
-    lua_Number b = lua.toNumber(2);
-    
-    lua.pushNumber(a < b ? a : b);
-    return 1;
+    const bool fixed = anyFixed(lua, 2);
+    const lua_Number a = mathArg(lua, 1, fixed), b = mathArg(lua, 2, fixed);
+    return pushMath(lua, a < b ? a : b, fixed);
 }
 
 int LuaAPI::Math_Max(lua_State* L) {
     psyqo::Lua lua(L);
-    
-    lua_Number a = lua.toNumber(1);
-    lua_Number b = lua.toNumber(2);
-    
-    lua.pushNumber(a > b ? a : b);
-    return 1;
+    const bool fixed = anyFixed(lua, 2);
+    const lua_Number a = mathArg(lua, 1, fixed), b = mathArg(lua, 2, fixed);
+    return pushMath(lua, a > b ? a : b, fixed);
 }
 
 int LuaAPI::Math_Cos(lua_State* L)
@@ -4542,28 +4545,35 @@ int LuaAPI::Persist_Set(lua_State* L) {
     psyqo::Lua lua(L);
     const char* key = lua.toString(1);
     if (!key) return 0;
-    
-    lua_Number value = lua.toNumber(2);
-    
-    // Update existing key
-    for (int i = 0; i < 16; i++) {
-        if (s_persistData[i].used && streq(s_persistData[i].key, key)) {
-            s_persistData[i].value = value;
-            return 0;
-        }
+    if (__builtin_strlen(key) >= sizeof(s_persistData[0].key)) {
+        printf("Persist.Set: the key '%s' is longer than %d characters, not kept\n", key, (int)sizeof(s_persistData[0].key) - 1);
+        return 0;
     }
-    
-    // Find empty slot
-    for (int i = 0; i < 16; i++) {
-        if (!s_persistData[i].used) {
-            strcopy(s_persistData[i].key, key, 32);
-            s_persistData[i].value = value;
-            s_persistData[i].used = true;
-            return 0;
+    PersistEntry* entry = nullptr;
+    for (auto& e : s_persistData) {
+        if (e.used && streq(e.key, key)) {
+            entry = &e;
+            break;
         }
+        if (!e.used && !entry) entry = &e;
     }
-    
-    return 0;  // No room - silently fail
+    // nil takes the key out, as it does in a table.
+    if (lua.isNoneOrNil(2)) {
+        if (entry) entry->used = false;
+        return 0;
+    }
+    if (!lua.isNumber(2)) {
+        printf("Persist.Set: '%s' keeps a whole number only, not a FixedPoint, a boolean or a table\n", key);
+        return 0;
+    }
+    if (!entry) {
+        printf("Persist.Set: no room for '%s', %d keys are kept\n", key, (int)(sizeof(s_persistData) / sizeof(s_persistData[0])));
+        return 0;
+    }
+    if (!entry->used) strcopy(entry->key, key, sizeof(entry->key));
+    entry->value = lua.toNumber(2);
+    entry->used = true;
+    return 0;
 }
 
 void LuaAPI::PersistClear() {
@@ -5600,8 +5610,8 @@ int LuaAPI::UI_SetText(lua_State* L) {
     psyqo::Lua lua(L);
     if (!s_uiSystem || !lua.isNumber(1)) return 0;
     int handle = static_cast<int>(lua.toNumber(1));
-    const char* text = lua.isString(2) ? lua.toString(2) : "";
-    s_uiSystem->setText(handle, text);
+    // nil empties it; a FixedPoint shows as its decimals.
+    s_uiSystem->setText(handle, lua.isNoneOrNil(2) ? "" : luaL_tolstring(L, 2, nullptr));
     return 0;
 }
 
@@ -5631,9 +5641,9 @@ int LuaAPI::UI_SetColor(lua_State* L) {
     psyqo::Lua lua(L);
     if (!s_uiSystem || !lua.isNumber(1)) return 0;
     int handle = static_cast<int>(lua.toNumber(1));
-    uint8_t r = static_cast<uint8_t>(lua.toNumber(2));
-    uint8_t g = static_cast<uint8_t>(lua.toNumber(3));
-    uint8_t b = static_cast<uint8_t>(lua.toNumber(4));
+    uint8_t r = toByte(lua.toNumber(2));
+    uint8_t g = toByte(lua.toNumber(3));
+    uint8_t b = toByte(lua.toNumber(4));
     s_uiSystem->setColor(handle, r, g, b);
     return 0;
 }
@@ -5714,12 +5724,12 @@ int LuaAPI::UI_SetProgressColors(lua_State* L) {
     psyqo::Lua lua(L);
     if (!s_uiSystem || !lua.isNumber(1)) return 0;
     int handle = static_cast<int>(lua.toNumber(1));
-    uint8_t bgR = static_cast<uint8_t>(lua.toNumber(2));
-    uint8_t bgG = static_cast<uint8_t>(lua.toNumber(3));
-    uint8_t bgB = static_cast<uint8_t>(lua.toNumber(4));
-    uint8_t fR  = static_cast<uint8_t>(lua.toNumber(5));
-    uint8_t fG  = static_cast<uint8_t>(lua.toNumber(6));
-    uint8_t fB  = static_cast<uint8_t>(lua.toNumber(7));
+    uint8_t bgR = toByte(lua.toNumber(2));
+    uint8_t bgG = toByte(lua.toNumber(3));
+    uint8_t bgB = toByte(lua.toNumber(4));
+    uint8_t fR  = toByte(lua.toNumber(5));
+    uint8_t fG  = toByte(lua.toNumber(6));
+    uint8_t fB  = toByte(lua.toNumber(7));
     s_uiSystem->setProgressColors(handle, bgR, bgG, bgB, fR, fG, fB);
     return 0;
 }
@@ -5859,7 +5869,9 @@ int LuaAPI::UI_DrawLine(lua_State* L) {
 int LuaAPI::UI_DrawTriangle(lua_State* L) {
     psyqo::Lua lua(L);
 
-    if (!s_uiSystem || !lua.isTable(1) || !lua.isTable(2) || !lua.isTable(3)) return 0;
+    if (!s_uiSystem || !lua.isTable(1) || !lua.isTable(2) || !lua.isTable(3) || !lua.isTable(4) ||
+        !lua.isTable(5) || !lua.isTable(6))
+        return 0;
 
     // lua.rawGetI always goes: (table, index)
 
@@ -6108,22 +6120,23 @@ int LuaAPI::Player_SetPosition(lua_State* L) {
     if (!s_sceneManager) return 0;
     
     // vec3
-    if(lua.isTable(1)){
+    if (lua.isTable(1) && !IsFixedPointSafe(lua, 1)) {
         psyqo::FixedPoint<12> x, y, z;
         ReadVec3(lua, 1, x, y, z);
         s_sceneManager->setPlayerPosition(x,y,z);
         return 0;
     }
     
-    // Three numbers passed in world coordinates 
-    if(lua.isNumber(1) && lua.isNumber(2) && lua.isNumber(3)){
-        psyqo::FixedPoint<12> x, y, z;
-        x = psyqo::FixedPoint<12>(static_cast<int32_t>(lua.toNumber(1)), psyqo::FixedPoint<12>::RAW);
-        y = psyqo::FixedPoint<12>(static_cast<int32_t>(lua.toNumber(2)), psyqo::FixedPoint<12>::RAW);
-        z = psyqo::FixedPoint<12>(static_cast<int32_t>(lua.toNumber(3)), psyqo::FixedPoint<12>::RAW);
-
-        s_sceneManager->setPlayerPosition(x,y,z);
+    if (lua.isNoneOrNil(1) || lua.isNoneOrNil(2) || lua.isNoneOrNil(3)) return 0;
+    if (anyFixed(lua, 3)) {
+        s_sceneManager->setPlayerPosition(readFP(lua, 1), readFP(lua, 2), readFP(lua, 3));
+        return 0;
     }
+    // Three whole numbers are 1/4096ths of a world unit, as a position's _raw
+    // is: games written before FixedPoints were taken here count on it.
+    psyqo::FixedPoint<12> p[3];
+    for (int i = 0; i < 3; i++) p[i].value = static_cast<int32_t>(lua.toNumber(i + 1));
+    s_sceneManager->setPlayerPosition(p[0], p[1], p[2]);
 
     return 0;
 }
@@ -6323,7 +6336,7 @@ int LuaAPI::Sprite_Create(lua_State* L) {
         return 1;
     }
     // Accept a sheet name or an index, so callers can skip the SheetIndex step.
-    int sheet = lua.isString(1) ? s_spriteSystem->sheetIndex(lua.toString(1))
+    int sheet = lua_type(L, 1) == LUA_TSTRING ? s_spriteSystem->sheetIndex(lua.toString(1))
                                 : static_cast<int>(lua.checkNumber(1));
     lua.pushNumber(s_spriteSystem->create(sheet));
     return 1;
@@ -6400,7 +6413,7 @@ int LuaAPI::Sprite_PlayAnim(lua_State* L) {
     psyqo::Lua lua(L);
     if (!s_spriteSystem) return 0;
     int id = static_cast<int>(lua.checkNumber(1));
-    int anim = lua.isString(2) ? s_spriteSystem->animIndex(lua.toString(2))
+    int anim = lua_type(L, 2) == LUA_TSTRING ? s_spriteSystem->animIndex(lua.toString(2))
                                : static_cast<int>(lua.checkNumber(2));
     // Default to NOT restarting: re-issuing the same anim every frame (the
     // natural way to write a movement script) must not pin it to frame 0.
@@ -6420,7 +6433,7 @@ int LuaAPI::Sprite_SetFacingFromYaw(lua_State* L) {
     psyqo::Lua lua(L);
     if (!s_spriteSystem) return 0;
     int id = static_cast<int>(lua.checkNumber(1));
-    int animBase = lua.isString(2) ? s_spriteSystem->animIndex(lua.toString(2))
+    int animBase = lua_type(L, 2) == LUA_TSTRING ? s_spriteSystem->animIndex(lua.toString(2))
                                    : static_cast<int>(lua.checkNumber(2));
     uint8_t dirCount = static_cast<uint8_t>(lua.checkNumber(3));
 
@@ -6462,9 +6475,9 @@ int LuaAPI::Sprite_SetColor(lua_State* L) {
     psyqo::Lua lua(L);
     if (!s_spriteSystem) return 0;
     s_spriteSystem->setColor(static_cast<int>(lua.checkNumber(1)),
-                             static_cast<uint8_t>(lua.checkNumber(2)),
-                             static_cast<uint8_t>(lua.checkNumber(3)),
-                             static_cast<uint8_t>(lua.checkNumber(4)));
+                             toByte(lua.checkNumber(2)),
+                             toByte(lua.checkNumber(3)),
+                             toByte(lua.checkNumber(4)));
     return 0;
 }
 
@@ -6571,14 +6584,14 @@ int LuaAPI::Tile_RayClear(lua_State* L) {
 int LuaAPI::Tile_MoveActor(lua_State* L) {
     psyqo::Lua lua(L);
     if (!s_sceneManager || !lua.isTable(1)) {
-        lua.push(nullptr);
+        lua.push();
         return 1;
     }
 
     const uint16_t actorId = ReadActorId(lua, 1);
     psyqo::Vec3 pos;
     if (!s_sceneManager->getActorPosition(actorId, pos)) {
-        lua.push(nullptr);
+        lua.push();
         return 1;
     }
 
@@ -6656,7 +6669,7 @@ int LuaAPI::Tile_ObjectAt(lua_State* L) {
     const int idx = static_cast<int>(lua.checkNumber(1)) - 1;  // Lua is 1-based
     const TileObject* o = s_tileSystem ? s_tileSystem->object(idx) : nullptr;
     if (!o) {
-        lua.push(nullptr);
+        lua.push();
         return 1;
     }
     int32_t px = 0, pz = 0;

@@ -51,6 +51,12 @@ namespace psxsplash {
     // Forward-declare; full definition in loadingscreen.hh
     class LoadingScreen;
 
+    // A speed or a range as an agent keeps it, unsigned 4.12 in 16 bits: from
+    // 16 up it stays at the largest, where a cast would wrap 16.0 to 0.
+    constexpr uint16_t toUFixed16(psyqo::FixedPoint<12> v) {
+        return v.value < 0 ? 0 : v.value > 0xFFFF ? 0xFFFF : static_cast<uint16_t>(v.value);
+    }
+
     class SceneManager {
     public:
         static constexpr uint16_t PLAYER_ACTOR_ID = 0;
@@ -337,7 +343,7 @@ namespace psxsplash {
             auto* agent = ensureAgent(actorId);
             if (!agent) return false;
             agent->flags |= AGENT_FLAG_REGISTERED;
-            agent->moveSpeed.value = speed.value > 0 ? static_cast<uint16_t>(speed.value) : 0;
+            agent->moveSpeed.value = toUFixed16(speed);
             return true;
         }
         psyqo::FixedPoint<12> getActorMoveSpeed(uint16_t actorId) const {
@@ -367,7 +373,7 @@ namespace psxsplash {
         void setActorVisionRange(uint16_t actorId, psyqo::FixedPoint<12> range) {
             auto* ag = ensureAgent(actorId);
             if (!ag) return;
-            ag->visionRange.value = static_cast<uint16_t>(range.value > 0 ? range.value : 0);
+            ag->visionRange.value = toUFixed16(range);
             if (ag->visionRange.value > 0) ag->flags |= AGENT_FLAG_HAS_VISION;
             else ag->flags &= ~AGENT_FLAG_HAS_VISION;
         }
@@ -382,7 +388,7 @@ namespace psxsplash {
         void setActorHearingRange(uint16_t actorId, psyqo::FixedPoint<12> range) {
             auto* ag = ensureAgent(actorId);
             if (!ag) return;
-            ag->hearingRange.value = static_cast<uint16_t>(range.value > 0 ? range.value : 0);
+            ag->hearingRange.value = toUFixed16(range);
             if (ag->hearingRange.value > 0) ag->flags |= AGENT_FLAG_HAS_HEARING;
             else ag->flags &= ~AGENT_FLAG_HAS_HEARING;
         }
