@@ -38,8 +38,8 @@ struct AABB {
 static_assert(sizeof(AABB) == 24);
 
 struct CollisionData {
-    AABB localBounds;
-    AABB bounds;
+    AABB localBounds;  // relative to the object's position
+    AABB bounds;       // in the world, of this frame's check
     CollisionType type;
     CollisionMask layerMask;
     uint16_t gameObjectIndex;
@@ -120,10 +120,9 @@ public:
     /// Heap bytes held for the loaded scene (0 when it has no colliders/triggers).
     uint32_t storageBytes() const { return m_storageBytes; }
 
+    // localBounds: relative to the object's position, which it moves with.
     void registerCollider(uint16_t gameObjectIndex, const AABB& localBounds,
                           CollisionType type, CollisionMask mask);
-    void updateCollider(uint16_t gameObjectIndex, const psyqo::Vec3& position,
-                        const psyqo::Matrix33& rotation);
 
     // followObject: GameObject index + 1 the box moves with (bounds relative
     // to its position), 0 for a box fixed in the world.
