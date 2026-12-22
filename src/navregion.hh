@@ -8,7 +8,7 @@
  *   - Adjacent regions share portal edges.
  *   - Player has a single current region index.
  *   - Movement: point-in-polygon test, portal crossing, neighbor update.
- *   - Floor Y: project XZ onto region's floor plane.
+ *   - Floor Y: project XZ onto region's floor plane, or the terrain under it.
  */
 
 #include <stdint.h>
@@ -16,6 +16,8 @@
 #include <psyqo/vector.hh>
 
 #include "features.hh"
+#include "gameobject.hh"
+#include "terrain.hh"
 
 namespace psxsplash {
 
@@ -29,6 +31,7 @@ static constexpr int NAV_MAX_SEARCH_REGIONS = 256;    // Max regions searched by
 static constexpr uint16_t NAV_NO_REGION = 0xFFFF;     // Sentinel: no region
 static constexpr int32_t NAV_ATTACH_DISTANCE = 512;
 static constexpr uint8_t NAV_FLAG_PLATFORM = 0x01;
+static constexpr uint8_t NAV_FLAG_TERRAIN = 0x02;     // the floor is the heightmap terrain, not the plane
 // ============================================================================
 // Surface type for navigation regions
 // ============================================================================
@@ -70,7 +73,7 @@ struct NavRegion {
     // Metadata
     NavSurfaceType surfaceType;  // 1 byte
     uint8_t  roomIndex;          // Interior room (0xFF = exterior)  1 byte
-    uint8_t  flags;              // bit 0 = platform (unwalled, walkoff all boundary edges)  1 byte
+    uint8_t  flags;              // bit 0 = platform (unwalled, walkoff all boundary edges), bit 1 = terrain  1 byte
     uint8_t  walkoffEdgeMask;    // bit i = edge i to (i+1)%vertCount allows walkoff  1 byte
     // Total: 32 + 32 + 12 + 4 + 4 = 84 bytes
 };
@@ -109,6 +112,13 @@ public:
     /// every nav path in the engine into dead code.
     bool isLoaded() const { return PSXSPLASH_FEATURE_NAV && m_regions != nullptr; }
 
+    /// The scene's terrains and its objects, for the regions on a terrain.
+    void setTerrains(const Terrain* terrains, int count, const GameObject* const* objects) {
+        m_terrains = terrains;
+        m_terrainCount = count;
+        m_objects = objects;
+    }
+
     void relocate(intptr_t delta) {
         if (m_regions) m_regions = reinterpret_cast<const NavRegion*>(reinterpret_cast<intptr_t>(m_regions) + delta);
         if (m_portals) m_portals = reinterpret_cast<const NavPortal*>(reinterpret_cast<intptr_t>(m_portals) + delta);
@@ -141,7 +151,8 @@ public:
     /// Test if a point (XZ) is inside a specific region.
     bool pointInRegion(int32_t x, int32_t z, uint16_t regionIndex) const;
 
-    /// Compute floor Y at a given XZ within a region using the floor plane.
+    /// Compute floor Y at a given XZ within a region: the terrain in a region
+    /// flagged NAV_FLAG_TERRAIN, else the floor plane.
     int32_t getFloorY(int32_t x, int32_t z, uint16_t regionIndex) const;
 
     /// Find which region contains a point (brute-force, for initialization).
@@ -198,6 +209,9 @@ public:
     NavDataHeader m_header = {};
     const NavRegion* m_regions = nullptr;
     const NavPortal* m_portals = nullptr;
+    const Terrain* m_terrains = nullptr;
+    int m_terrainCount = 0;
+    const GameObject* const* m_objects = nullptr;
 
     /// Point-in-convex-polygon test (XZ plane).
     /// Uses cross-product sign consistency (all edges same winding).

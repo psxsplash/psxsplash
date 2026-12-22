@@ -336,6 +336,7 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
         m_terrainCount = terrain::load(splashpackData, sceneSetup.terrainTableOffset, m_terrains);
     }
     Renderer::GetInstance().SetTerrains(m_terrains, m_terrainCount);
+    m_navRegions.setTerrains(m_terrains, m_terrainCount, m_gameObjects.data());
 #endif
 
 #if PSXSPLASH_FEATURE_SHINE
