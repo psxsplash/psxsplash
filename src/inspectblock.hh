@@ -31,7 +31,8 @@
 // A GameObject has its position at +4 (3 x int32 4.12), rotation at +16
 // (9 x int32 4.12, by rows), flags at +56 and world bounds at +68 (min then
 // max, 6 x int32 4.12). Whoever writes a position adds the same change to the
-// bounds and sets bit 3 of the flags, or culling goes by the old place.
+// bounds and sets bit 3 of the flags, or culling goes by the old place. A
+// collider keeps the place it was registered at, as after a script's move.
 
 namespace psxsplash {
 

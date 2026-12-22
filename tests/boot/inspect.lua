@@ -29,7 +29,7 @@ listener = PCSX.Events.createEventListener('GPU::Vsync', function()
         if not base then return fail(n .. ' blocks found') end
     end
     local function word(address) return ram[bit.band(address, 0x1fffff) / 4] end
-    local function signed(address) return ffi.cast('int32_t', word(address)) end
+    local function signed(address) return bit.tobit(word(address)) end
     local loads, objects, names, size = ram[base + 3], ram[base + 5], ram[base + 7], ram[base + 11]
     if objects == 0 then return end
     if loads ~= 1 or ram[base + 4] ~= 0 then return fail('scene ' .. ram[base + 4] .. ' load ' .. loads) end
@@ -40,7 +40,7 @@ listener = PCSX.Events.createEventListener('GPU::Vsync', function()
         at[name] = word(ram[base + 6] + i * 4)
     end
     if not at.Hound or not at.Bone then return fail('Hound or Bone is not in the table') end
-    local x = tonumber(signed(at.Hound + 4))
+    local x = signed(at.Hound + 4)
     first = first or x
     if math.abs(x - first) > 64 then
         print(string.format('BOOT OK: inspect, %d objects', tonumber(objects)))
