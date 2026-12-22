@@ -45,7 +45,7 @@ TEST(version_gate) {
     CHECK(splashpackVersionSupported(33));
     CHECK(splashpackVersionSupported(34));
     CHECK(splashpackVersionSupported(35));
-    CHECK_EQ(kSplashpackNewestVersion, 35);
+    CHECK_EQ(kSplashpackNewestVersion, 36);
     CHECK_EQ(PSXSPLASH_SPLASHPACK_NEWEST, kSplashpackNewestVersion);
     // A pack from a newer editor is refused, not parsed with this header.
     CHECK(!splashpackVersionSupported(kSplashpackNewestVersion + 1));
