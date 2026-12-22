@@ -154,6 +154,9 @@ for _, variant in ipairs(variants) do
         -- Send Lua's allocator through the OOM-logging wrapper in src/lua.cpp.
         -- This has to come after psyqo-lua's own luaI_realloc definition.
         add_ldflags("-Wl,--defsym,luaI_realloc=lua_oom_realloc", {force = true})
+
+        -- The top of RAM the heap leaves to the stack; see the Makefile.
+        add_ldflags("-Wl,--defsym=__stack_reserve=0x8000", {force = true})
     end)
 
     target(name .. ".ps-exe", function()

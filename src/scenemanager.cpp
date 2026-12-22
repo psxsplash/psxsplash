@@ -124,6 +124,10 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
 #endif
 
     SplashpackSceneSetup sceneSetup;
+#if PSXSPLASH_FEATURE_CUTSCENE
+    sceneSetup.loadedCutscenes = m_cutscenes;
+    sceneSetup.loadedAnimations = m_animations;
+#endif
 #if PSXSPLASH_FEATURE_SKIN
     sceneSetup.loadedSkinAnimSets = m_skinAnimSets;
 #endif
@@ -211,11 +215,9 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
     if (loading && loading->isActive()) loading->updateProgress(gpu, 55);
 
 #if PSXSPLASH_FEATURE_CUTSCENE
-    // Copy cutscene data into scene manager storage (sceneSetup is stack-local)
+    // The loader wrote the cutscenes and animations straight into
+    // m_cutscenes and m_animations.
     m_cutsceneCount = sceneSetup.cutsceneCount;
-    for (int i = 0; i < m_cutsceneCount; i++) {
-        m_cutscenes[i] = sceneSetup.loadedCutscenes[i];
-    }
 
     // Initialize cutscene player (v12+)
     m_cutscenePlayer.init(
@@ -228,11 +230,7 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
         &m_controls[0]
     );
 
-    // Copy animation data into scene manager storage
     m_animationCount = sceneSetup.animationCount;
-    for (int i = 0; i < m_animationCount; i++) {
-        m_animations[i] = sceneSetup.loadedAnimations[i];
-    }
 
     // Initialize animation player
     m_animationPlayer.init(

@@ -127,6 +127,14 @@ stick threshold (0.25) the scene carries. It needs a splashedit-ng that writes v
 
 The export writes `scene_0.vram` and `scene_0.spu` beside the `.splashpack`. Commit all three.
 
+`fixture-memfull/` fills the heap with strings until nothing fits, then nests `string.gsub` calls,
+the engine's largest stack frames. The heap stops `__stack_reserve` short of the top of RAM (see
+the Makefile), so the script gets errors it can catch and its strings stay as written; without the
+reserve the strings overwrite the stack and the engine crashes:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 300 tests/boot/fixture-memfull 'BOOT OK: memory full'
+    build/cli/splashpack-cli export tests/boot/scene/memfull.scene -o tests/boot/fixture-memfull/scene_0.splashpack
+
 `fixture-interact/` has one Interactable, exported with Circle, in range of the player.
 `pad/interact_press.lua`, run by pcsx-redux beside the engine (`BOOT_DOFILE`), presses Circle and
 Triangle in turn. The script checks, four presses each, that Circle uses it while

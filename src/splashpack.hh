@@ -186,8 +186,10 @@ struct SplashpackSceneSetup {
     psyqo::FixedPoint<12, uint16_t> playerRadius;    // Collision radius (fp12)
 
 #if PSXSPLASH_FEATURE_CUTSCENE
-    Cutscene loadedCutscenes[MAX_CUTSCENES];
-    Animation loadedAnimations[MAX_ANIMATIONS];
+    /// MAX_CUTSCENES and MAX_ANIMATIONS entries to load into, owned by the
+    /// caller like loadedSkinAnimSets below.
+    Cutscene* loadedCutscenes = nullptr;
+    Animation* loadedAnimations = nullptr;
 #endif
     int cutsceneCount = 0;
     int animationCount = 0;
