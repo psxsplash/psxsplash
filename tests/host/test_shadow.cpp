@@ -51,8 +51,9 @@ TEST(version_gate) {
     CHECK(!splashpackVersionSupported(kSplashpackNewestVersion + 1));
     CHECK(!splashpackVersionSupported(0xFFFF));
     CHECK_EQ(splashpackHeaderSize(34), kSplashpackHeaderSizeV33);
-    CHECK_EQ(splashpackHeaderSize(kSplashpackNewestVersion), kSplashpackHeaderSizeV35);
+    CHECK_EQ(splashpackHeaderSize(kSplashpackNewestVersion), kSplashpackHeaderSizeV36);
     CHECK_EQ(kSplashpackHeaderSizeV35 - kSplashpackHeaderSizeV33, 4);
+    CHECK_EQ(kSplashpackHeaderSizeV36 - kSplashpackHeaderSizeV35, 4);
     CHECK_EQ(kSplashpackHeaderSizeV33 - kSplashpackHeaderSizeV32, 4);
 }
 

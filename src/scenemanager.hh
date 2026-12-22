@@ -39,6 +39,7 @@
 #include "backgroundsystem.hh"
 #include "particlesystem.hh"
 #include "spawnpool.hh"
+#include "terrain.hh"
 #include "uisystem.hh"
 #include "movieplayer.hh"
 #include "movietexture.hh"
@@ -770,6 +771,11 @@ namespace psxsplash {
         ParticleSystem m_particleSystem;
 #endif
         SpawnPools m_spawnPools;
+#if PSXSPLASH_FEATURE_TERRAIN
+        // Heightmap terrains, pointing into the splashpack.
+        Terrain m_terrains[MAX_SCENE_TERRAINS];
+        int m_terrainCount = 0;
+#endif
         uint32_t m_authoredSceneHash = 0;
 
 #if PSXSPLASH_FEATURE_LIGHTS

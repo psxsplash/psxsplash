@@ -141,6 +141,9 @@ struct SPLASHPACKFileHeader {
     // --- v35 (appended; the header grows from 176 to 180) ---
     // Offset to the spawn pool table (spawnpool.hh), or 0 if none.
     uint32_t spawnPoolTableOffset;
+    // --- v36 (appended; the header grows from 180 to 184) ---
+    // Offset to the terrain table (terrain.hh), or 0 if none.
+    uint32_t terrainTableOffset;
 };
 static_assert(sizeof(SPLASHPACKFileHeader) == splashpackHeaderSize(kSplashpackNewestVersion),
               "SPLASHPACKFileHeader must be the newest version's header size");
@@ -838,6 +841,9 @@ void SplashPackLoader::LoadSplashpack(uint8_t *data, SplashpackSceneSetup &setup
         psyqo::Kernel::assert(problem == nullptr, problem ? problem : "");
         setup.spawnPoolTable = table;
     }
+
+    // Heightmap terrain (v36+). The scene manager checks and reads the table.
+    if (header->version >= 36) setup.terrainTableOffset = header->terrainTableOffset;
 
     // Streamed world geometry. This word was reserved and written as 0 since v21.
     if (header->version >= 21) {

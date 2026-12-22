@@ -73,28 +73,8 @@ psxsplash_callOnStack:
     .size psxsplash_callOnStack, . - psxsplash_callOnStack
 )");
 
-namespace {
-// Where the RAM stack was when the scratchpad run started.
-uintptr_t s_ramSp;
-
-// f() with the stack in the scratchpad.
-template <typename F>
-inline void onScratchpadStack(F&& f) {
-    if (psxsplash::onScratchpad()) {
-        f();
-        return;
-    }
-    s_ramSp = (psxsplash::currentSp() - 64) & ~uintptr_t(7);
-    psxsplash::callOnStack(psxsplash::SCRATCHPAD_TOP, f);
-}
-
-// f() back on the RAM stack, for the paths too deep for the scratchpad.
-template <typename F>
-inline void offScratchpad(F&& f) {
-    if (psxsplash::onScratchpad()) psxsplash::callOnStack(s_ramSp, f);
-    else f();
-}
-}  // namespace
+using psxsplash::offScratchpad;
+using psxsplash::onScratchpadStack;
 
 using namespace psyqo::fixed_point_literals;
 using namespace psyqo::trig_literals;
@@ -1428,6 +1408,13 @@ void psxsplash::Renderer::Render(eastl::vector<GameObject*>& objects) {
                 processTriangle(obj->polygons[i], fogFarSZ, ot, balloc, obj->uvOffset);
         });
     }
+#if PSXSPLASH_FEATURE_TERRAIN
+    if (m_terrainCount) {
+        Frustum frustum;
+        m_currentCamera->ExtractFrustum(frustum);
+        renderTerrains(objects, frustum, fogFarSZ, ot, balloc);
+    }
+#endif
 #if PSXSPLASH_FEATURE_SKIN
     renderSkinnedObjects(objects, cameraPosition, fogFarSZ, ot, balloc);
 #endif
@@ -1502,6 +1489,9 @@ void psxsplash::Renderer::RenderWithBVH(eastl::vector<GameObject*>& objects, con
     // Second pass: render dynamically-moved objects (their BVH references are stale).
     // Uses per-object AABB frustum test then renders all triangles - like the non-BVH path.
     renderMovedObjects(objects, frustum, cameraPosition, fogFarSZ, ot, balloc);
+#if PSXSPLASH_FEATURE_TERRAIN
+    if (m_terrainCount) renderTerrains(objects, frustum, fogFarSZ, ot, balloc);
+#endif
 
 #if PSXSPLASH_FEATURE_SKIN
     renderSkinnedObjects(objects, cameraPosition, fogFarSZ, ot, balloc, &frustum);
@@ -2193,6 +2183,9 @@ void psxsplash::Renderer::RenderWithRooms(eastl::vector<GameObject*>& objects,
 
     // Render dynamically-moved objects that bypass room/portal culling
     renderMovedObjects(objects, frustum, cameraPosition, fogFarSZ, ot, balloc);
+#if PSXSPLASH_FEATURE_TERRAIN
+    if (m_terrainCount) renderTerrains(objects, frustum, fogFarSZ, ot, balloc);
+#endif
 
 #if PSXSPLASH_FEATURE_SKIN
     renderSkinnedObjects(objects, cameraPosition, fogFarSZ, ot, balloc, &frustum);

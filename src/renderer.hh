@@ -24,6 +24,7 @@
 #include "shadowmath.hh"
 #include "shinemath.hh"
 #include "skinmesh.hh"
+#include "terrain.hh"
 #include "triclip.hh"
 
 namespace psxsplash {
@@ -201,6 +202,11 @@ class Renderer final {
     void SetShadowFloor(const NavRegionSystem* nav) { m_shadowNav = nav; }
 #endif
 
+#if PSXSPLASH_FEATURE_TERRAIN
+    /// The scene's heightmap terrains (terrain.hh). nullptr / 0 draws none.
+    void SetTerrains(const Terrain* terrains, int count) { m_terrains = terrains; m_terrainCount = count; }
+#endif
+
 #if PSXSPLASH_FEATURE_SHINE
     /// Shine records by object index (byObject[i] for the object at
     /// firstObject + i, all of a scene's objects being one array in
@@ -349,6 +355,18 @@ class Renderer final {
     void prepareShadows(eastl::vector<GameObject*>& objects, const psyqo::Vec3& cameraPosition, int32_t fogFarSZ);
     // After the meshes: the blobs prepareShadows kept.
     void renderShadows(OT& ot, Balloc& balloc);
+#endif
+
+#if PSXSPLASH_FEATURE_TERRAIN
+    const Terrain* m_terrains = nullptr;
+    int m_terrainCount = 0;
+    static constexpr int kMaxTerrainPatches = 128;
+    TerrainPatch m_terrainPatches[kMaxTerrainPatches];
+    void renderTerrains(eastl::vector<GameObject*>& objects, const Frustum& frustum, int32_t fogFarSZ, OT& ot,
+                        Balloc& balloc);
+    // baseX, baseZ: what the GTE's translation stands for, from the grid's corner.
+    void renderTerrainPatch(const Terrain& t, const TerrainPatch& patch, int32_t baseX, int32_t baseZ, int32_t fogFarSZ,
+                            OT& ot, Balloc& balloc);
 #endif
 
 #if PSXSPLASH_FEATURE_SHINE
