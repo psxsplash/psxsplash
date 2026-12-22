@@ -284,22 +284,26 @@ TEST(silhouette_depth_buckets) {
 
 // Clipping: against the GPU's own arithmetic for a triangle nothing cuts, and
 // by area for one that reaches behind the camera.
+static int clip(const flatclip::Point v[3], const flatclip::Screen& s, const flatclip::Range& r, int16_t* x, int16_t* y) {
+    return flatclip::clip(v, flatclip::boundsOf(v), s, r, true, x, y);
+}
+
 TEST(flat_clip) {
     using namespace flatclip;
     const Screen s = {120, 160, 120, 320, 240};
     int16_t x[kMaxCorners], y[kMaxCorners];
     const Point whole[3] = {{-100, 50, 300}, {200, 60, 400}, {0, -80, 200}};
-    CHECK_EQ(clip(whole, s, {8}, x, y), 3);
+    CHECK_EQ(::clip(whole, s, {8}, x, y), 3);
     CHECK_EQ(x[0], 160 - 40); CHECK_EQ(y[0], 120 + 20);
     CHECK_EQ(x[1], 160 + 60); CHECK_EQ(y[2], 120 - 48);
     const Point behind[3] = {{0, 0, -5}, {10, 0, 0}, {0, 10, 7}};
-    CHECK_EQ(clip(behind, s, {8}, x, y), 0);
+    CHECK_EQ(::clip(behind, s, {8}, x, y), 0);
     const Point right[3] = {{500, 0, 100}, {600, 0, 100}, {500, 50, 100}};
-    CHECK_EQ(clip(right, s, {8}, x, y), 0);
+    CHECK_EQ(::clip(right, s, {8}, x, y), 0);
     // A floor strip 100 below the eye from behind the camera to far ahead:
     // the bottom of the screen up to near the horizon.
     const Point strip[3] = {{-100, 100, -500}, {100, 100, -500}, {0, 100, 20000}};
-    const int n = clip(strip, s, {8}, x, y);
+    const int n = ::clip(strip, s, {8}, x, y);
     CHECK(n >= 3 && n <= kMaxCorners);
     int lowest = 0, highest = 240;
     for (int i = 0; i < n; i++) {
@@ -311,7 +315,7 @@ TEST(flat_clip) {
     // Cut in depth: the two pieces share the cut's corners.
     int16_t fx[kMaxCorners], fy[kMaxCorners];
     for (int32_t z = 210; z < 400; z += 7) {
-        const int near = clip(whole, s, {8, z}, x, y), far = clip(whole, s, {z}, fx, fy);
+        const int near = ::clip(whole, s, {8, z}, x, y), far = ::clip(whole, s, {z}, fx, fy);
         int shared = 0;
         for (int i = 0; i < near; i++)
             for (int j = 0; j < far; j++) shared += x[i] == fx[j] && y[i] == fy[j];
@@ -319,8 +323,8 @@ TEST(flat_clip) {
     }
     // And across.
     for (int32_t at = -90; at < 190; at += 7) {
-        const int left = clip(whole, s, {8, 0x7fffffff, -0x7fffffff, at}, x, y);
-        const int right = clip(whole, s, {8, 0x7fffffff, at, 0x7fffffff}, fx, fy);
+        const int left = ::clip(whole, s, {8, 0x7fffffff, -0x7fffffff, at}, x, y);
+        const int right = ::clip(whole, s, {8, 0x7fffffff, at, 0x7fffffff}, fx, fy);
         int shared = 0;
         for (int i = 0; i < left; i++)
             for (int j = 0; j < right; j++) shared += x[i] == fx[j] && y[i] == fy[j];
@@ -338,12 +342,55 @@ TEST(flat_clip) {
     }
     // Every plane at once, in a big world: a full screen.
     const Point huge[3] = {{-30000000, 30000000, -1000}, {30000000, 30000000, 1000}, {0, -60000000, 2000000}};
-    CHECK(clip(huge, s, {8}, x, y) >= 0);
+    CHECK(::clip(huge, s, {8}, x, y) >= 0);
     const Point full[3] = {{-900000, -900000, 100}, {900000, -900000, 100}, {0, 1800000, 100}};
-    const int f = clip(full, s, {8}, x, y);
+    const int f = ::clip(full, s, {8}, x, y);
     int32_t area = 0;
     for (int i = 0; i < f; i++) { const int j = (i + 1) % f; area += x[i] * y[j] - x[j] * y[i]; }
     CHECK(abs(area) / 2 >= 310 * 232);  // a corner may land a few pixels in from the edge
+}
+
+// Triangles that are whole on the screen skip the screen edges. The cut
+// pieces are the same as with them, and together cover the triangle.
+TEST(flat_clip_without_the_screen_edges) {
+    using namespace flatclip;
+    const Screen s = {120, 160, 120, 320, 240};
+    uint32_t seed = 7;
+    auto pick = [&seed](int32_t lo, int32_t hi) {
+        seed = seed * 1664525 + 1013904223;
+        return lo + (int32_t)((seed >> 8) % (uint32_t)(hi - lo));
+    };
+    auto area = [](const int16_t* x, const int16_t* y, int n) {
+        int32_t a = 0;
+        for (int i = 0; i < n; i++) a += x[i] * y[(i + 1) % n] - x[(i + 1) % n] * y[i];
+        return a < 0 ? -a : a;
+    };
+    int cut = 0;
+    for (int i = 0; i < 4000; i++) {
+        Point v[3];
+        for (Point& p : v) {
+            p.z = pick(150, 900);
+            p.x = pick(-150, 150) * p.z / s.h;
+            p.y = pick(-110, 110) * p.z / s.h;
+        }
+        const Bounds b = boundsOf(v);
+        const int32_t z = pick(200, 800), at = pick(-300, 300);
+        const Range parts[4] = {{z, 0x7fffffff, -0x7fffffff, at}, {z, 0x7fffffff, at}, {8, z, -0x7fffffff, at}, {8, z, at}};
+        int16_t x[kMaxCorners], y[kMaxCorners], ex[kMaxCorners], ey[kMaxCorners];
+        const int whole = area(x, y, flatclip::clip(v, b, s, {8}, false, x, y));
+        int32_t sum = 0, pieces = 0;
+        for (const Range& r : parts) {
+            const int n = flatclip::clip(v, b, s, r, false, x, y);
+            CHECK_EQ(flatclip::clip(v, b, s, r, true, ex, ey), n);
+            for (int k = 0; k < n; k++) CHECK(x[k] == ex[k] && y[k] == ey[k]);
+            pieces += n >= 3;
+            sum += n >= 3 ? area(x, y, n) : 0;
+        }
+        cut += pieces > 1;
+        // Corners are whole pixels: half a pixel along each side, twice over.
+        CHECK(std::abs(sum - whole) <= 2 * 4 * (320 + 240) / 2);
+    }
+    CHECK(cut > 2000);
 }
 
 int main() { return psxsplash::test::runAll(); }

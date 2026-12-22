@@ -447,12 +447,14 @@ void psxsplash::Renderer::renderSilhouette(const ShadowDraw& d, OT& ot, Balloc& 
         const int32_t minZ = eastl::min(sz[0], eastl::min(sz[1], sz[2]));
         const int32_t maxZ = eastl::max(sz[0], eastl::max(sz[1], sz[2]));
         const bool cutUp = !trail && minZ < besideCut && maxZ > d.cut;
+        bool edges = true;  // clipped to the screen as well
         if (minZ >= m_nearSZ) {
             if ((p[0].x < 0 && p[1].x < 0 && p[2].x < 0) || (p[0].y < 0 && p[1].y < 0 && p[2].y < 0) ||
                 (p[0].x >= screenW && p[1].x >= screenW && p[2].x >= screenW) ||
                 (p[0].y >= screenH && p[1].y >= screenH && p[2].y >= screenH))
                 return;
-            if (!cutUp && !(outsideRasterizerRange(p[0]) | outsideRasterizerRange(p[1]) | outsideRasterizerRange(p[2]))) {
+            edges = outsideRasterizerRange(p[0]) | outsideRasterizerRange(p[1]) | outsideRasterizerRange(p[2]);
+            if (!cutUp && !edges) {
                 emit(p[0], p[1], p[2], minZ, besideCut);
                 return;
             }
@@ -461,9 +463,10 @@ void psxsplash::Renderer::renderSilhouette(const ShadowDraw& d, OT& ot, Balloc& 
         }
         flatclip::Point corners[3];
         view(corners);
+        const flatclip::Bounds bounds = flatclip::boundsOf(corners);
         int16_t sx[flatclip::kMaxCorners], sy[flatclip::kMaxCorners];
         auto piece = [&](const flatclip::Range& range, int32_t cut) {
-            const int n = flatclip::clip(corners, screen, range, sx, sy);
+            const int n = flatclip::clip(corners, bounds, screen, range, edges, sx, sy);
             for (int i = 1; i + 1 < n; i++)
                 emit({{.x = sx[0], .y = sy[0]}}, {{.x = sx[i], .y = sy[i]}}, {{.x = sx[i + 1], .y = sy[i + 1]}},
                      eastl::max(minZ, range.nearZ), cut);
