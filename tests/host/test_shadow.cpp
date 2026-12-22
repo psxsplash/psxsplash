@@ -87,6 +87,11 @@ TEST(table_parse_keeps_blobs_and_silhouettes) {
     CHECK_EQ(out[1].gameObjectIndex, 4);
     CHECK_EQ(out[1].mode, SHADOW_SILHOUETTE);
     CHECK_EQ(out[1].darkness, 200);
+    putRecord(t + 12, 4, SHADOW_SILHOUETTE_CLOSED, 200, 20, 102);
+    CHECK_EQ(parseTable(t, 500, out, 4), 3);
+    CHECK_EQ(out[1].mode, SHADOW_SILHOUETTE_CLOSED);
+    putRecord(t + 12, 4, SHADOW_SILHOUETTE_CLOSED + 1, 200, 20, 102);
+    CHECK_EQ(parseTable(t, 500, out, 4), 2);
     // The cap.
     CHECK_EQ(parseTable(t, 500, out, 1), 1);
     // Empty table.

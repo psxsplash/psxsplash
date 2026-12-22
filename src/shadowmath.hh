@@ -41,7 +41,12 @@ enum ShadowMode : uint8_t {
     /// light, drawn with the GPU mask bit set and checked so overlapping
     /// triangles darken each pixel once (shadowrender.cpp).
     SHADOW_SILHOUETTE = 2,
+    /// The same for a closed mesh: every triangle edge has a second triangle
+    /// running along it the other way. Whatever light a back throws a shadow
+    /// from hits a front first, so the backs are left out.
+    SHADOW_SILHOUETTE_CLOSED = 3,
 };
+inline bool isShadow(uint8_t mode) { return mode >= SHADOW_BLOB && mode <= SHADOW_SILHOUETTE_CLOSED; }
 
 /// A shadow as stored in the splashpack (v28). The shadow table is a uint16
 /// count and the sun's direction (sunSlopes, 0 in packs made before
@@ -76,7 +81,7 @@ inline int parseTable(const uint8_t* table, uint16_t objectCount, ShadowRecord* 
         r.darkness = p[3];
         r.size = (uint16_t)(p[4] | (p[5] << 8));
         r.fadeHeight = (uint16_t)(p[6] | (p[7] << 8));
-        if ((r.mode != SHADOW_BLOB && r.mode != SHADOW_SILHOUETTE) || r.gameObjectIndex >= objectCount) continue;
+        if (!isShadow(r.mode) || r.gameObjectIndex >= objectCount) continue;
         out[n++] = r;
     }
     return n;

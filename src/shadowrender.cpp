@@ -104,7 +104,7 @@ void psxsplash::Renderer::prepareSilhouette(const ShadowRecord& rec, GameObject*
     if (dark == 0) return;
     int32_t zIndex = centreZ - kShadowDepthBias;
     if (zIndex < WORLD_DEPTH_MIN) zIndex = WORLD_DEPTH_MIN;
-    d.obj = obj; d.bucket = zIndex; d.dark = dark; d.mode = SHADOW_SILHOUETTE;
+    d.obj = obj; d.bucket = zIndex; d.dark = dark; d.mode = rec.mode;
     d.objectIndex = rec.gameObjectIndex;
     d.floorX = cx; d.floorY = floorY; d.floorZ = cz;
     // The caster's footprint in view space: how far it comes nearer than the
@@ -132,7 +132,7 @@ void psxsplash::Renderer::prepareShadows(eastl::vector<GameObject*>& objects, co
     const bool nav = m_shadowNav != nullptr && m_shadowNav->isLoaded();
     for (int si = 0; si < m_shadowCount; si++) {
         const ShadowRecord& rec = m_shadows[si];
-        if ((rec.mode != SHADOW_BLOB && rec.mode != SHADOW_SILHOUETTE) || rec.gameObjectIndex >= objects.size())
+        if (!isShadow(rec.mode) || rec.gameObjectIndex >= objects.size())
             continue;
         GameObject* obj = objects[rec.gameObjectIndex];
         if (obj == nullptr || !obj->isActive()) continue;
@@ -155,7 +155,7 @@ void psxsplash::Renderer::prepareShadows(eastl::vector<GameObject*>& objects, co
         }
         const int32_t fade = shadowmath::heightFade(floorY - bottom, rec.fadeHeight);
         if (fade == 0) continue;
-        if (rec.mode == SHADOW_SILHOUETTE) {
+        if (rec.mode != SHADOW_BLOB) {
             prepareSilhouette(rec, obj, cx, middle, cz, floorY, region, fade, cameraPosition, fogFarSZ);
             continue;
         }
@@ -266,7 +266,7 @@ void psxsplash::Renderer::renderShadows(OT& ot, Balloc& balloc) {
     m_casterCap = kNoCasterCap;
     for (int di = 0; di < m_shadowDrawCount; di++) {
         const ShadowDraw& d = m_shadowDraws[di];
-        if (d.mode == SHADOW_SILHOUETTE) {
+        if (d.mode != SHADOW_BLOB) {
             renderSilhouette(d, ot, balloc);
             continue;
         }
@@ -441,6 +441,7 @@ void psxsplash::Renderer::renderSilhouette(const ShadowDraw& d, OT& ot, Balloc& 
     // A triangle nearer than besideCut anywhere may be both under the caster and
     // in front of it or beside it.
     const int32_t besideCut = shadowmath::depthCut(d.bucket, 0);
+    const bool closed = d.mode == SHADOW_SILHOUETTE_CLOSED;
     // A projected triangle: drawn as the GTE has it when that is exact and the
     // GPU takes it, else clipped from its view positions, which `view` gives.
     auto draw = [&](const psyqo::Vertex p[3], const int32_t sz[3], auto&& view) {
@@ -454,6 +455,12 @@ void psxsplash::Renderer::renderSilhouette(const ShadowDraw& d, OT& ot, Balloc& 
                 (p[0].y >= screenH && p[1].y >= screenH && p[2].y >= screenH))
                 return;
             clip = outsideRasterizerRange(p[0]) | outsideRasterizerRange(p[1]) | outsideRasterizerRange(p[2]);
+            if (!clip) {
+                // Seen edge on, or the back of a closed mesh.
+                Kernels::nclip();
+                const int32_t area = (int32_t)readRaw<Register::MAC0, Safe>();
+                if (area == 0 || (area < 0 && closed)) return;
+            }
             if (!cutUp && !clip) {
                 emit(p[0], p[1], p[2], minZ, besideCut);
                 return;
