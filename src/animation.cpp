@@ -35,9 +35,9 @@ Animation* AnimationPlayer::findByName(const char* name) const {
     return nullptr;
 }
 
-bool AnimationPlayer::play(const char* name, bool loop) {
+int AnimationPlayer::play(const char* name, bool loop) {
     Animation* anim = findByName(name);
-    if (!anim) return false;
+    if (!anim) return -1;
 
     // Find a free slot
     int freeSlot = -1;
@@ -47,7 +47,7 @@ bool AnimationPlayer::play(const char* name, bool loop) {
             break;
         }
     }
-    if (freeSlot < 0) return false;
+    if (freeSlot < 0) return -1;
 
     ActiveSlot& slot = m_slots[freeSlot];
     slot.anim  = anim;
@@ -56,10 +56,9 @@ bool AnimationPlayer::play(const char* name, bool loop) {
     slot.loop  = loop;
     slot.nextSkinAnim = 0;
     slot.commandFrom = 0;
-    // onCompleteRef is set separately via setOnCompleteRef before play()
 
     captureInitialValues(anim);
-    return true;
+    return freeSlot;
 }
 
 void AnimationPlayer::stop(const char* name) {
@@ -94,17 +93,6 @@ bool AnimationPlayer::isPlaying(const char* name) const {
             return true;
     }
     return false;
-}
-
-void AnimationPlayer::setOnCompleteRef(const char* name, int ref) {
-    // Find the most recently started slot for this animation (highest index with frame 0)
-    // Fallback: find first slot with this name
-    for (int i = MAX_SIMULTANEOUS_ANIMS - 1; i >= 0; i--) {
-        if (m_slots[i].anim && m_slots[i].anim->name && streq(m_slots[i].anim->name, name)) {
-            m_slots[i].onCompleteRef = ref;
-            return;
-        }
-    }
 }
 
 void AnimationPlayer::applySlotFrame(ActiveSlot& slot) {
