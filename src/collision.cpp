@@ -1,5 +1,6 @@
 #include "collision.hh"
 #include "scenemanager.hh"
+#include "triggershape.hh"
 
 #include <psyqo/alloc.h>
 #include <psyqo/fixed-point.hh>
@@ -199,7 +200,8 @@ void CollisionSystem::registerCollider(uint16_t gameObjectIndex, const AABB& loc
     data.gameObjectIndex = gameObjectIndex;
 }
 
-void CollisionSystem::registerTriggerBox(const AABB& bounds, int16_t luaFileIndex, uint16_t followObject) {
+void CollisionSystem::registerTriggerBox(const AABB& bounds, int16_t luaFileIndex, uint16_t followObject,
+                                         uint8_t shape) {
     if (m_triggerBoxCount >= m_triggerBoxCapacity) return;
 
     TriggerBoxData& tb = m_triggerBoxes[m_triggerBoxCount++];
@@ -207,6 +209,7 @@ void CollisionSystem::registerTriggerBox(const AABB& bounds, int16_t luaFileInde
     tb.luaFileIndex = luaFileIndex;
     tb.followObject = followObject;
     tb.flags = 0;
+    tb.shape = shape;
 }
 
 void CollisionSystem::updateCollider(uint16_t gameObjectIndex, const psyqo::Vec3& position,
@@ -303,6 +306,13 @@ void CollisionSystem::detectTriggers(const AABB& playerAABB, SceneManager& scene
         }
 
         if (!playerAABB.intersects(bounds)) continue;
+        if (tb.shape != triggershape::BOX) {
+            const int32_t min[3] = {bounds.min.x.value, bounds.min.y.value, bounds.min.z.value};
+            const int32_t max[3] = {bounds.max.x.value, bounds.max.y.value, bounds.max.z.value};
+            const int32_t lo[3] = {playerAABB.min.x.value, playerAABB.min.y.value, playerAABB.min.z.value};
+            const int32_t hi[3] = {playerAABB.max.x.value, playerAABB.max.y.value, playerAABB.max.z.value};
+            if (!triggershape::touches(tb.shape, min, max, lo, hi)) continue;
+        }
 
         if (pair) {
             pair->framesSinceContact = 0;

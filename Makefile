@@ -152,6 +152,12 @@ src/renderer.o: CPPFLAGS += -O2
 # Redirect Lua's allocator through our OOM-guarded wrapper
 LDFLAGS := $(subst luaI_realloc=libc_realloc,luaI_realloc=lua_oom_realloc,$(LDFLAGS))
 
+# The top of RAM the heap leaves to the stack, 32 KB: a full heap then fails an
+# allocation instead of overwriting live stack frames. Scenes use 4 to 12 KB of
+# it; each nested string.gsub, string.format or table.concat takes 4 KB more.
+# Keep it the same in xmake.lua and in SplashEdit's kEngineStackReserve.
+LDFLAGS += -Wl,--defsym=__stack_reserve=0x8000
+
 # NOPARSER=1  → Use precompiled bytecode, strip Lua parser from runtime (~25KB savings)
 ifeq ($(NOPARSER),1)
 LIBRARIES := $(subst liblua.a,liblua-noparser.a,$(LIBRARIES))

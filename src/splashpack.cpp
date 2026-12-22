@@ -410,6 +410,7 @@ void SplashPackLoader::LoadSplashpack(uint8_t *data, SplashpackSceneSetup &setup
     skipCompiledOut(header->animationTableOffset ? header->animationCount : 0, "animations", "cutscene");
 #else
     if (header->cutsceneCount > 0 && header->cutsceneTableOffset != 0) {
+        psyqo::Kernel::assert(setup.loadedCutscenes != nullptr, "Cutscenes loaded with no storage");
         setup.cutsceneCount = 0;
         uint8_t* tablePtr = data + header->cutsceneTableOffset;
         int csCount = header->cutsceneCount;
@@ -466,7 +467,7 @@ void SplashPackLoader::LoadSplashpack(uint8_t *data, SplashpackSceneSetup &setup
                 track.trackType     = static_cast<TrackType>(*trackPtr++);
                 track.keyframeCount = *trackPtr++;
                 uint8_t objNameLen  = *trackPtr++;
-                uint8_t lightIndex  = *trackPtr++;  // light tracks only; pad otherwise
+                uint8_t lightIndex  = *trackPtr++;  // light tracks; TrackAxisFlags on transform tracks
                 uint32_t objNameOff = *reinterpret_cast<uint32_t*>(trackPtr); trackPtr += 4;
                 uint32_t kfOff      = *reinterpret_cast<uint32_t*>(trackPtr); trackPtr += 4;
 
@@ -476,6 +477,7 @@ void SplashPackLoader::LoadSplashpack(uint8_t *data, SplashpackSceneSetup &setup
                                   : nullptr;
 
                 // Resolve target object by name (or store UI name for later resolution)
+                track.axisFlags = isTransformTrackType(track.trackType) ? lightIndex : 0;
                 track.target = nullptr;
                 track.uiHandle = isIndexedTrackType(track.trackType) ? lightIndex : -1;
                 if (objNameLen > 0 && objNameOff != 0 && !isIndexedTrackType(track.trackType)) {
@@ -530,6 +532,7 @@ void SplashPackLoader::LoadSplashpack(uint8_t *data, SplashpackSceneSetup &setup
 #if PSXSPLASH_FEATURE_CUTSCENE
     // Animation loading (v17+)
     if (header->animationCount > 0 && header->animationTableOffset != 0) {
+        psyqo::Kernel::assert(setup.loadedAnimations != nullptr, "Animations loaded with no storage");
         setup.animationCount = 0;
         uint8_t* tablePtr = data + header->animationTableOffset;
         int anCount = header->animationCount;
@@ -578,7 +581,7 @@ void SplashPackLoader::LoadSplashpack(uint8_t *data, SplashpackSceneSetup &setup
                 track.trackType     = static_cast<TrackType>(*trackPtr++);
                 track.keyframeCount = *trackPtr++;
                 uint8_t objNameLen  = *trackPtr++;
-                uint8_t lightIndex  = *trackPtr++;  // light tracks only; pad otherwise
+                uint8_t lightIndex  = *trackPtr++;  // light tracks; TrackAxisFlags on transform tracks
                 uint32_t objNameOff = *reinterpret_cast<uint32_t*>(trackPtr); trackPtr += 4;
                 uint32_t kfOff      = *reinterpret_cast<uint32_t*>(trackPtr); trackPtr += 4;
 
@@ -586,6 +589,7 @@ void SplashPackLoader::LoadSplashpack(uint8_t *data, SplashpackSceneSetup &setup
                                   ? reinterpret_cast<CutsceneKeyframe*>(data + kfOff)
                                   : nullptr;
 
+                track.axisFlags = isTransformTrackType(track.trackType) ? lightIndex : 0;
                 track.target = nullptr;
                 track.uiHandle = isIndexedTrackType(track.trackType) ? lightIndex : -1;
                 if (objNameLen > 0 && objNameOff != 0 && !isIndexedTrackType(track.trackType)) {

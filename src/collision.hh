@@ -60,7 +60,8 @@ struct TriggerBoxData {
     int16_t luaFileIndex;
     uint16_t followObject;  // GameObject index + 1, 0 = fixed in the world
     uint8_t flags;
-    uint8_t padding[3];
+    uint8_t shape;  // triggershape.hh; its bounds are the ones above
+    uint8_t padding[2];
 };
 
 struct TriggerPair {
@@ -126,7 +127,7 @@ public:
 
     // followObject: GameObject index + 1 the box moves with (bounds relative
     // to its position), 0 for a box fixed in the world.
-    void registerTriggerBox(const AABB& bounds, int16_t luaFileIndex, uint16_t followObject = 0);
+    void registerTriggerBox(const AABB& bounds, int16_t luaFileIndex, uint16_t followObject = 0, uint8_t shape = 0);
 
     int detectCollisions(const AABB& playerAABB, psyqo::Vec3& pushBack, class SceneManager& scene);
 

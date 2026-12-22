@@ -72,7 +72,7 @@ end
 
 -- Every build is its own target with its own file, so building one never
 -- overwrites another: psxsplash, and the same engine with on-screen overlays,
--- -perf (FPS counter and heap bar), -rooms (room wireframe) and -perf-rooms.
+-- -perf (FPS counter, heap bar and profiler), -rooms (room wireframe) and -perf-rooms.
 -- Each reads a Redux `authoring` image (tools/mkdisc.py) from the drive, or
 -- over PCdrv as psxsplash.bin. Without the bootlogo feature each name ends in
 -- -nologo. `xmake` builds them all; `xmake build psxsplash-perf.ps-exe` builds one.
@@ -123,7 +123,7 @@ for _, variant in ipairs(variants) do
         end
         if variant.perf then add_defines("PSXSPLASH_MEMOVERLAY", "PSXSPLASH_FPSOVERLAY") end
         if variant.rooms then add_defines("PSXSPLASH_ROOM_DEBUG") end
-        if has_config("profiler") then add_defines("PSXSPLASH_PROFILER") end
+        if variant.perf or has_config("profiler") then add_defines("PSXSPLASH_PROFILER") end
         if has_config("sio1echo") then
             if not features.net then table.insert(config_errors, "sio1echo needs the net feature") end
             add_defines("PSXSPLASH_SIO1_ECHO")
@@ -155,6 +155,9 @@ for _, variant in ipairs(variants) do
         -- Send Lua's allocator through the OOM-logging wrapper in src/lua.cpp.
         -- This has to come after psyqo-lua's own luaI_realloc definition.
         add_ldflags("-Wl,--defsym,luaI_realloc=lua_oom_realloc", {force = true})
+
+        -- The top of RAM the heap leaves to the stack; see the Makefile.
+        add_ldflags("-Wl,--defsym=__stack_reserve=0x8000", {force = true})
     end)
 
     target(name .. ".ps-exe", function()

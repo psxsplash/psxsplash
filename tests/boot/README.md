@@ -127,6 +127,21 @@ stick threshold (0.25) the scene carries. It needs a splashedit-ng that writes v
 
 The export writes `scene_0.vram` and `scene_0.spu` beside the `.splashpack`. Commit all three.
 
+`fixture-axes/` plays position tracks that leave axes alone or whose keys are offsets from the
+start: a crate that rises while the script sets its X, one that steps 1 m twice from wherever it is,
+and a cutscene that moves the camera 2 m along Z only:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-axes 'BOOT OK: track axes'
+    build/cli/splashpack-cli export tests/boot/scene/axes.scene -o tests/boot/fixture-axes/scene_0.splashpack
+
+`fixture-memfull/` fills the heap with strings until nothing fits, then nests `string.gsub` calls,
+the engine's largest stack frames. The heap stops `__stack_reserve` short of the top of RAM (see
+the Makefile), so the script gets errors it can catch and its strings stay as written; without the
+reserve the strings overwrite the stack and the engine crashes:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 300 tests/boot/fixture-memfull 'BOOT OK: memory full'
+    build/cli/splashpack-cli export tests/boot/scene/memfull.scene -o tests/boot/fixture-memfull/scene_0.splashpack
+
 `fixture-interact/` has one Interactable, exported with Circle, in range of the player.
 `pad/interact_press.lua`, run by pcsx-redux beside the engine (`BOOT_DOFILE`), presses Circle and
 Triangle in turn. The script checks, four presses each, that Circle uses it while
@@ -152,3 +167,11 @@ restart it, and that `Music.Stop` and a song that is not on the disc leave silen
 
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-music 'BOOT OK: music'
     build/cli/splashpack-cli export tests/boot/scene/music.scene -o tests/boot/fixture-music/scene_0.splashpack
+
+`fixture-shapes/` stands the player by five Triggers and two Interactables and checks which have them
+inside: a box and a cylinder of the same bounds at the corner, a cylinder and a sphere of the same bounds
+above the head, a sphere at chest height, and an Interactable measured from its sides beside one
+measured from its middle:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-shapes 'BOOT OK: shapes'
+    build/cli/splashpack-cli export tests/boot/scene/shapes.scene -o tests/boot/fixture-shapes/scene_0.splashpack

@@ -125,6 +125,10 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
 #endif
 
     SplashpackSceneSetup sceneSetup;
+#if PSXSPLASH_FEATURE_CUTSCENE
+    sceneSetup.loadedCutscenes = m_cutscenes;
+    sceneSetup.loadedAnimations = m_animations;
+#endif
 #if PSXSPLASH_FEATURE_SKIN
     sceneSetup.loadedSkinAnimSets = m_skinAnimSets;
 #endif
@@ -194,7 +198,7 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
     for (size_t i = 0; i < sceneSetup.triggerBoxes.size(); i++) {
         const SPLASHPACKTriggerBox* tb = sceneSetup.triggerBoxes[i];
         if (tb) m_reverb.addZone(tb->minX, tb->minY, tb->minZ, tb->maxX, tb->maxY, tb->maxZ, tb->reverbPreset,
-                                 uint8_t(i < 0xFF ? i : 0xFF));
+                                 uint8_t(i < 0xFF ? i : 0xFF), tb->shape);
     }
     m_reverb.begin(sceneSetup.reverbDefault, sceneSetup.cdReverb, m_audio.getClipsEnd());
     // Copy component arrays
@@ -212,11 +216,9 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
     if (loading && loading->isActive()) loading->updateProgress(gpu, 55);
 
 #if PSXSPLASH_FEATURE_CUTSCENE
-    // Copy cutscene data into scene manager storage (sceneSetup is stack-local)
+    // The loader wrote the cutscenes and animations straight into
+    // m_cutscenes and m_animations.
     m_cutsceneCount = sceneSetup.cutsceneCount;
-    for (int i = 0; i < m_cutsceneCount; i++) {
-        m_cutscenes[i] = sceneSetup.loadedCutscenes[i];
-    }
 
     // Initialize cutscene player (v12+)
     m_cutscenePlayer.init(
@@ -229,11 +231,7 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
         &m_controls[0]
     );
 
-    // Copy animation data into scene manager storage
     m_animationCount = sceneSetup.animationCount;
-    for (int i = 0; i < m_animationCount; i++) {
-        m_animations[i] = sceneSetup.loadedAnimations[i];
-    }
 
     // Initialize animation player
     m_animationPlayer.init(
@@ -543,7 +541,7 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
             }
         }
 
-        m_collisionSystem.registerTriggerBox(bounds, tb->luaFileIndex, follow);
+        m_collisionSystem.registerTriggerBox(bounds, tb->luaFileIndex, follow, tb->shape);
     }
 #endif
 
@@ -1145,9 +1143,21 @@ void psxsplash::SceneManager::updateInteractionSystem() {
         psyqo::FixedPoint<12> dx = playerX - go->position.x;
         psyqo::FixedPoint<12> dy = playerY - go->position.y;
         psyqo::FixedPoint<12> dz = playerZ - go->position.z;
+        const bool box = interactable->flags & Interactable::BOX_SHAPE;
+        if (box) {
+            // From the player to the object's bounds. Up and down it is the
+            // whole body that is near them: the position is the eyes.
+            const AABB body = playerBox();
+            dx.value = interactmath::gapToRange(playerX.value, go->aabbMinX, go->aabbMaxX);
+            dz.value = interactmath::gapToRange(playerZ.value, go->aabbMinZ, go->aabbMaxZ);
+            dy.value = body.max.y.value < go->aabbMinY   ? body.max.y.value - go->aabbMinY
+                       : body.min.y.value > go->aabbMaxY ? body.min.y.value - go->aabbMaxY
+                                                         : 0;
+        }
         uint64_t distSq = interactmath::distanceSquared(dx.value, dy.value, dz.value);
 
-        bool inside = interactmath::inRange(distSq, interactable->radiusSquared.value);
+        bool inside = box ? interactmath::inBoxRange(dx.value, dy.value, dz.value, interactable->radiusSquared.value)
+                          : interactmath::inRange(distSq, interactable->radiusSquared.value);
         insideChanged |= interactable->setInside(inside);
         if (!inside) continue;
 
@@ -1158,7 +1168,8 @@ void psxsplash::SceneManager::updateInteractionSystem() {
         // avoid the square root. Done on the raw values in 64 bits, because
         // scene distances are small fractions of a unit and fp12 squares of
         // them round to zero.
-        if (interactable->requireLineOfSight()) {
+        // A box is faced toward its closest point, and from within it always.
+        if (interactable->requireLineOfSight() && !(box && dx.value == 0 && dz.value == 0)) {
             int64_t dot = -((int64_t)forwardX.value * dx.value + (int64_t)forwardZ.value * dz.value);
             int64_t lenSq = (int64_t)dx.value * dx.value + (int64_t)dz.value * dz.value;
             int64_t cosine = interactable->facingCosine;
