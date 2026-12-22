@@ -170,23 +170,72 @@ TEST(silhouette_flatten) {
     CHECK(!flattenMatrix(kMaxLightSlope, 0, kMaxFloorSlope, 0, m));
 }
 
-TEST(silhouette_light_slopes) {
-    int32_t sx, sz;
-    lightSlopes(0, 4096, 0, sx, sz);
+TEST(silhouette_sun) {
+    int32_t sx = 1, sz = 1;
+    const uint8_t old[4] = {3, 0, 0, 0};  // a table from before silhouettes
+    sunSlopes(old, sx, sz);
     CHECK_EQ(sx, 0); CHECK_EQ(sz, 0);
-    lightSlopes(2048, 4096, -4096, sx, sz);
-    CHECK_EQ(sx, 2048); CHECK_EQ(sz, -4096);
-    // Level with or below the caster: straight down.
-    lightSlopes(4096, 0, 0, sx, sz);
-    CHECK_EQ(sx, 0);
-    lightSlopes(4096, -100, 0, sx, sz);
-    CHECK_EQ(sx, 0);
-    // Low lights clamp; big world distances do not overflow.
-    lightSlopes(40960000, 4096000, 0, sx, sz);
-    CHECK_EQ(sx, kMaxLightSlope);
-    lightSlopes(-300000000, 400000000, 100000000, sx, sz);
-    CHECK(sx > -3100 && sx < -3040);
-    CHECK(sz > 1000 && sz < 1050);
+    const uint8_t t[4] = {3, 0, 32, 0x81};
+    sunSlopes(t, sx, sz);
+    CHECK_EQ(sx, 2048); CHECK_EQ(sz, -127 * 64);
+}
+
+static void mixOne(int32_t dx, int32_t dy, int32_t dz, int32_t radius, uint16_t intensity, int32_t& sx, int32_t& sz) {
+    LightMix m;
+    m.add(dx, dy, dz, radius, intensity);
+    m.finish(sx, sz);
+}
+
+TEST(silhouette_light_mix) {
+    // No light in range: the sun's.
+    int32_t sx = 1000, sz = -2000;
+    LightMix().finish(sx, sz);
+    CHECK_EQ(sx, 1000); CHECK_EQ(sz, -2000);
+    mixOne(3000, 4000, 0, 5000, 4096, sx, sz);  // exactly at the range
+    CHECK_EQ(sx, 1000); CHECK_EQ(sz, -2000);
+    mixOne(0, -500, 0, 5000, 4096, sx, sz);  // below the caster
+    CHECK_EQ(sx, 1000); CHECK_EQ(sz, -2000);
+    // A strong light close by: its own direction, whatever the sun.
+    mixOne(1000, 2000, -1000, 20000, 65535, sx, sz);
+    CHECK(sx > 2040 && sx < 2056); CHECK(sz < -2040 && sz > -2056);
+    // The same light far bigger than 16 bits of position.
+    sx = sz = 0;
+    mixOne(1000 << 10, 2000 << 10, -1000 << 10, 20000 << 10, 65535, sx, sz);
+    CHECK(sx > 2040 && sx < 2056); CHECK(sz < -2040 && sz > -2056);
+    // Two equal lights on both sides cancel out.
+    LightMix two;
+    two.add(1000, 2000, 0, 20000, 4096);
+    two.add(-1000, 2000, 0, 20000, 4096);
+    sx = sz = 0;
+    two.finish(sx, sz);
+    CHECK(sx >= -8 && sx <= 8);
+    // Sixteen at full strength do not overflow.
+    LightMix all;
+    for (int i = 0; i < 16; i++) all.add(2000, 1000, 2000, 20000, 65535);
+    sx = sz = 0;
+    all.finish(sx, sz);
+    CHECK(sx > kMaxLightSlope - 80 && sx <= kMaxLightSlope);
+    CHECK(sz > kMaxLightSlope - 80 && sz <= kMaxLightSlope);
+}
+
+// Walking past a light, out of its range or under it, moves the shadow in
+// small steps only.
+TEST(silhouette_light_mix_is_continuous) {
+    int32_t px = 0, pz = 0;
+    for (int32_t x = -12000; x <= 12000; x += 20) {
+        int32_t sx = -800, sz = 400;
+        mixOne(x, 1500, 300, 10000, 4096, sx, sz);
+        if (x > -12000) { CHECK(abs(sx - px) < 128); CHECK(abs(sz - pz) < 128); }
+        px = sx; pz = sz;
+    }
+    CHECK_EQ(px, -800);
+    for (int32_t y = 3000; y >= -200; y -= 2) {
+        int32_t sx = -800, sz = 400;
+        mixOne(1000, y, 300, 10000, 4096, sx, sz);
+        if (y < 3000) { CHECK(abs(sx - px) < 128); CHECK(abs(sz - pz) < 128); }
+        px = sx; pz = sz;
+    }
+    CHECK_EQ(px, -800);
 }
 
 int main() { return psxsplash::test::runAll(); }

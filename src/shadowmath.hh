@@ -4,7 +4,7 @@
 
 #include "fade.hh"
 
-// Blob shadow arithmetic, free of psyqo and the GTE so that
+// Shadow arithmetic, free of psyqo and the GTE so that
 // tests/host/test_shadow.cpp compiles this exact code natively. The renderer
 // (renderer.cpp renderShadows) finds the floor and projects; what a blob looks
 // like for a given floor distance is decided here.
@@ -37,19 +37,20 @@ enum ShadowMode : uint8_t {
     SHADOW_OFF = 0,
     SHADOW_BLOB = 1,
     /// The caster's own triangles flattened onto the floor plane along the
-    /// main light, drawn with the GPU mask bit set and checked so overlapping
+    /// light, drawn with the GPU mask bit set and checked so overlapping
     /// triangles darken each pixel once (shadowrender.cpp).
     SHADOW_SILHOUETTE = 2,
 };
 
 /// A shadow as stored in the splashpack (v28). The shadow table is a uint16
-/// count and a uint16 pad, then `count` of these.
+/// count and the sun's direction (sunSlopes, 0 in packs made before
+/// silhouettes), then `count` of these.
 struct ShadowRecord {
     uint16_t gameObjectIndex;
     uint8_t mode;         ///< ShadowMode
-    uint8_t darkness;     ///< 0..255, subtracted from the floor at the centre
-    uint16_t size;        ///< blob radius on the ground, 20.12 position units
-    uint16_t fadeHeight;  ///< height at which the blob is gone, 20.12 position units
+    uint8_t darkness;     ///< 0..255, subtracted from the floor (a blob: at its centre)
+    uint16_t size;        ///< 20.12 position units: a blob's radius on the ground; a silhouette's fade near a walk-off edge
+    uint16_t fadeHeight;  ///< height at which the shadow is gone, 20.12 position units
 };
 static_assert(sizeof(ShadowRecord) == 8, "ShadowRecord must be 8 bytes");
 
@@ -129,23 +130,58 @@ static constexpr int32_t kMaxFloorSlope = 4096;
 /// Below this k (4.12) the light grazes the floor and the shadow is skipped.
 static constexpr int32_t kMinFlattenK = 1024;
 
-/// Slopes (4.12) of the light direction (dx, dy, dz) from the light to the
-/// caster. A light level with the caster or below it gives straight down.
-inline void lightSlopes(int32_t dx, int32_t dy, int32_t dz, int32_t& sx, int32_t& sz) {
-    sx = sz = 0;
-    if (dy <= 0) return;
-    // Bring every component under 2^18 so the << 12 fits 32 bits.
-    while (dy >= (1 << 18) || dx >= (1 << 18) || dx <= -(1 << 18) || dz >= (1 << 18) || dz <= -(1 << 18)) {
-        dx >>= 1; dy >>= 1; dz >>= 1;
-    }
-    if (dy <= 0) return;
-    sx = (dx << 12) / dy;
-    sz = (dz << 12) / dy;
-    if (sx > kMaxLightSlope) sx = kMaxLightSlope;
-    if (sx < -kMaxLightSlope) sx = -kMaxLightSlope;
-    if (sz > kMaxLightSlope) sz = kMaxLightSlope;
-    if (sz < -kMaxLightSlope) sz = -kMaxLightSlope;
+/// The sun's slopes, 4.12, from the shadow table's second word: two signed
+/// bytes, X then Z, in 1/64. 0 is straight down.
+inline void sunSlopes(const uint8_t* table, int32_t& sx, int32_t& sz) {
+    sx = (int8_t)table[2] * 64;
+    sz = (int8_t)table[3] * 64;
 }
+
+/// Mixes the light a silhouette falls away from: every point light that
+/// reaches the caster pulls by its strength there, and what they leave (all of
+/// it with none in range) is the sun's. A light's pull goes to zero at the end
+/// of its range and as it sinks level with the caster, so a shadow turns as
+/// its caster walks from one light to the next and never jumps.
+struct LightMix {
+    int32_t weight = 0;     ///< 4.12, summed
+    int32_t x = 0, z = 0;  ///< weight times slope, >> 2
+
+    /// (dx, dy, dz) from the light to the caster, Y down.
+    void add(int32_t dx, int32_t dy, int32_t dz, int32_t radius, uint16_t intensity) {
+        if (dy <= 0 || radius <= 0) return;
+        if (dx >= radius || dx <= -radius || dy >= radius || dz >= radius || dz <= -radius) return;
+        // Under 2^14, so three squares fit 32 bits; all are less than radius.
+        while (radius >= (1 << 14)) { dx >>= 1; dy >>= 1; dz >>= 1; radius >>= 1; }
+        if (dy <= 0) return;
+        uint32_t r2 = (uint32_t)(radius * radius), d2 = (uint32_t)(dx * dx + dy * dy + dz * dz);
+        if (d2 >= r2) return;
+        while (r2 >= (1u << 19)) { r2 >>= 1; d2 >>= 1; }
+        int32_t w = (int32_t)(((r2 - d2) << 12) / r2);
+        w = (int32_t)(((uint32_t)intensity * (uint32_t)w) >> 12);
+        int32_t sx = (dx << 12) / dy, sz = (dz << 12) / dy;
+        const int32_t ax = sx < 0 ? -sx : sx, az = sz < 0 ? -sz : sz;
+        const int32_t steep = ax > az ? ax : az;
+        if (steep > kMaxLightSlope) {
+            // Lower than the clamp: along the same heading, and weaker.
+            const int32_t k = (kMaxLightSlope << 12) / steep;
+            sx = (sx >> 6) * k >> 6;
+            sz = (sz >> 6) * k >> 6;
+            w = (w * k) >> 12;
+        }
+        weight += w;
+        x += (w >> 2) * sx;
+        z += (w >> 2) * sz;
+    }
+
+    /// The slopes to cast along, with the sun's in and the mix out.
+    void finish(int32_t& sx, int32_t& sz) const {
+        const int32_t w = weight >> 2;
+        if (w <= 0) return;
+        const int32_t k = weight < 4096 ? weight : 4096;
+        sx = (x / w * k + sx * (4096 - k)) >> 12;
+        sz = (z / w * k + sz * (4096 - k)) >> 12;
+    }
+};
 
 inline int16_t clamp16(int32_t v) { return (int16_t)(v > 0x7FFF ? 0x7FFF : v < -0x7FFF ? -0x7FFF : v); }
 

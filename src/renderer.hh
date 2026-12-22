@@ -192,9 +192,11 @@ class Renderer final {
 #endif
 
 #if PSXSPLASH_FEATURE_SHADOWS
-    /// The scene's blob shadows (shadowmath.hh). nullptr / 0 draws none.
-    void SetShadows(const ShadowRecord* shadows, int count) {
+    /// The scene's shadows and its sun's slopes (shadowmath.hh). nullptr / 0
+    /// draws none.
+    void SetShadows(const ShadowRecord* shadows, int count, int32_t sunSlopeX = 0, int32_t sunSlopeZ = 0) {
         m_shadows = shadows; m_shadowCount = count; m_shadowDrawCount = 0;
+        m_sunSlopeX = sunSlopeX; m_sunSlopeZ = sunSlopeZ;
     }
     /// The floor shadows land on. nullptr (or nav not loaded) puts each blob
     /// flat under its object's bounds.
@@ -299,6 +301,10 @@ class Renderer final {
     const SkinAnimSet* m_skinSets = nullptr;
     const SkinAnimState* m_skinStates = nullptr;
     int m_skinCount = 0;
+    // Scratch for the skin being drawn, or casting a silhouette: one bone each.
+    static psyqo::Matrix33 s_composedRots[SKINMESH_MAX_BONES];
+    static psyqo::Vec3 s_composedTrans[SKINMESH_MAX_BONES];
+    static BakedBoneMatrix s_lerpedBones[SKINMESH_MAX_BONES];
 #endif
 
 #if PSXSPLASH_FEATURE_LIGHTS
@@ -324,6 +330,7 @@ class Renderer final {
 #if PSXSPLASH_FEATURE_SHADOWS
     const ShadowRecord* m_shadows = nullptr;
     int m_shadowCount = 0;
+    int32_t m_sunSlopeX = 0, m_sunSlopeZ = 0;
     const NavRegionSystem* m_shadowNav = nullptr;
     // A shadow that will be drawn this frame: its bucket and darkness, and for
     // a blob its fan, for a silhouette the flatten matrix and the floor point

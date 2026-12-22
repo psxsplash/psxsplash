@@ -2220,6 +2220,10 @@ void psxsplash::Renderer::RenderWithRooms(eastl::vector<GameObject*>& objects,
 // Skinned mesh rendering - per-vertex bone transforms via rtps()
 // ============================================================================
 
+psyqo::Matrix33 psxsplash::Renderer::s_composedRots[SKINMESH_MAX_BONES];
+psyqo::Vec3 psxsplash::Renderer::s_composedTrans[SKINMESH_MAX_BONES];
+psxsplash::BakedBoneMatrix psxsplash::Renderer::s_lerpedBones[SKINMESH_MAX_BONES];
+
 void psxsplash::Renderer::renderSkinnedObjects(
     eastl::vector<GameObject*>& objects,
     const psyqo::Vec3& cameraPosition,
@@ -2245,9 +2249,9 @@ void psxsplash::Renderer::renderSkinnedObjects(
     psyqo::Matrix33 identity = {};
     identity.vs[0].x.value = identity.vs[1].y.value = identity.vs[2].z.value = 4096;
 
-    static psyqo::Matrix33 composedRots[SKINMESH_MAX_BONES];
-    static psyqo::Vec3 composedTrans[SKINMESH_MAX_BONES];
-    static BakedBoneMatrix lerpedBones[SKINMESH_MAX_BONES];
+    psyqo::Matrix33* composedRots = s_composedRots;
+    psyqo::Vec3* composedTrans = s_composedTrans;
+    BakedBoneMatrix* lerpedBones = s_lerpedBones;
 
     for (int si = 0; si < m_skinCount; si++) {
         const SkinAnimSet& animSet = m_skinSets[si];

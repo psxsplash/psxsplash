@@ -1,4 +1,4 @@
-// Renderer::renderShadows (blob shadows), in its own file so that the
+// Renderer::renderShadows (blob and silhouette shadows), in its own file so that the
 // shadows feature leaves renderer.cpp's code, and what follows it in the
 // link, where it is without the feature.
 #include "renderer.hh"
@@ -37,9 +37,9 @@ using psxsplash::otdepth::kShadowDepthBias;  // otdepth.hh, next to the decal bi
 static constexpr int32_t kSupportTolerance = 2;
 
 // Silhouettes: the caster's own triangles flattened onto the floor plane
-// under it along the main light, flat and untextured, drawn with the GPU
+// under it along the light (shadowmath::LightMix), flat and untextured, drawn with the GPU
 // mask bit so that where its triangles overlap a pixel is darkened once.
-// Measured on an SCPH-5501 (2026-12-10, mask test in the PR): with GP0(E6h)
+// Measured on an SCPH-5501: with GP0(E6h)
 // set+check two overlapping subtract triangles darken the overlap once; set
 // alone darkens it twice. A pixel that already has the bit (every pixel
 // while the trail is on, and texels with the STP bit) would block the shadow,
@@ -48,37 +48,6 @@ static constexpr int32_t kSupportTolerance = 2;
 // Under the trail a second such rectangle with the bit forced puts it back
 // (the trail blends only pixels that carry it). The frame clear (a fill)
 // leaves every bit clear for the next frame.
-
-#if PSXSPLASH_FEATURE_LIGHTS
-// The main light for a caster: of the enabled point lights above it that
-// reach it, the strongest there (intensity times 1 - d^2/r^2). Returns
-// false with none.
-static bool mainLight(const psxsplash::PointLight* lights, int count, int32_t x, int32_t y, int32_t z,
-                      int32_t& dx, int32_t& dy, int32_t& dz) {
-    int64_t best = 0;
-    bool found = false;
-    for (int i = 0; i < count; i++) {
-        const psxsplash::PointLight& l = lights[i];
-        if (!l.enabled || l.radius <= 0 || l.y >= y) continue;
-        const int64_t ex = x - l.x, ey = y - l.y, ez = z - l.z;
-        const int64_t d2 = ex * ex + ey * ey + ez * ez;
-        const int64_t r2 = (int64_t)l.radius * l.radius;
-        if (d2 >= r2) continue;
-        // intensity * (1 - d2 / r2) in 4.12, with a 32-bit divide (the
-        // engine links no 64-bit one): both brought under 2^19 first.
-        uint64_t ur2 = (uint64_t)r2, ud2 = (uint64_t)d2;
-        while (ur2 >= (1u << 19)) { ur2 >>= 1; ud2 >>= 1; }
-        if (ur2 == 0) continue;
-        const int32_t keep = (int32_t)(((uint32_t)(ur2 - ud2) << 12) / (uint32_t)ur2);
-        const int64_t w = (int64_t)l.intensity * keep;
-        if (!found || w > best) {
-            best = w; found = true;
-            dx = (int32_t)ex; dy = (int32_t)ey; dz = (int32_t)ez;
-        }
-    }
-    return found;
-}
-#endif
 
 void psxsplash::Renderer::prepareSilhouette(const ShadowRecord& rec, GameObject* obj, int32_t cx, int32_t middle,
                                             int32_t cz, int32_t floorY, uint16_t region, int32_t fade,
@@ -90,10 +59,14 @@ void psxsplash::Renderer::prepareSilhouette(const ShadowRecord& rec, GameObject*
         a = (m_shadowNav->getFloorY(cx + kStep, cz, region) - floorY) * (4096 / kStep);
         b = (m_shadowNav->getFloorY(cx, cz + kStep, region) - floorY) * (4096 / kStep);
     }
-    int32_t sx = 0, sz = 0;
+    int32_t sx = m_sunSlopeX, sz = m_sunSlopeZ;
 #if PSXSPLASH_FEATURE_LIGHTS
-    int32_t ldx, ldy, ldz;
-    if (mainLight(m_lights, m_lightCount, cx, middle, cz, ldx, ldy, ldz)) shadowmath::lightSlopes(ldx, ldy, ldz, sx, sz);
+    shadowmath::LightMix mix;
+    for (int i = 0; i < m_lightCount; i++) {
+        const PointLight& l = m_lights[i];
+        if (l.enabled) mix.add(cx - l.x, middle - l.y, cz - l.z, l.radius, l.intensity);
+    }
+    mix.finish(sx, sz);
 #endif
     ShadowDraw& d = m_shadowDraws[m_shadowDrawCount];
     if (!shadowmath::flattenMatrix(sx, sz, a, b, d.flat)) return;
@@ -402,6 +375,11 @@ void psxsplash::Renderer::renderSilhouette(const ShadowDraw& d, OT& ot, Balloc& 
     auto emit = [&](psyqo::Vertex p[3], const uint32_t sz[3]) {
         for (int k = 0; k < 3; k++)
             if ((int32_t)sz[k] < NEAR_SZ_THRESHOLD) return;
+        // Off one edge of the screen: nothing to draw.
+        if ((p[0].x < 0 && p[1].x < 0 && p[2].x < 0) || (p[0].y < 0 && p[1].y < 0 && p[2].y < 0) ||
+            (p[0].x >= screenW && p[1].x >= screenW && p[2].x >= screenW) ||
+            (p[0].y >= screenH && p[1].y >= screenH && p[2].y >= screenH))
+            return;
         auto& f = balloc.allocateFragment<Triangle>();
         for (int k = 0; k < 3; k++) {
             clampForRasterizer(p[k]);
@@ -421,9 +399,10 @@ void psxsplash::Renderer::renderSilhouette(const ShadowDraw& d, OT& ot, Balloc& 
         const BakedBoneMatrix* bonesA;
         const BakedBoneMatrix* bonesB;
         uint16_t sf;
-        static BakedBoneMatrix posed[SKINMESH_MAX_BONES];
-        static psyqo::Matrix33 boneRots[SKINMESH_MAX_BONES];
-        static psyqo::Vec3 boneTrans[SKINMESH_MAX_BONES];
+        // renderSkinnedObjects's scratch: it is done with it by now.
+        BakedBoneMatrix* posed = s_lerpedBones;
+        psyqo::Matrix33* boneRots = s_composedRots;
+        psyqo::Vec3* boneTrans = s_composedTrans;
         if (!SkinMesh_CurrentFrames(*skin, *skinState, &bonesA, &bonesB, &sf)) return;
         const BakedBoneMatrix* bones = bonesA;
         if (bonesB || SkinPose_Fading(*skinState)) {
