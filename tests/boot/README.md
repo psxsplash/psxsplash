@@ -127,6 +127,13 @@ stick threshold (0.25) the scene carries. It needs a splashedit-ng that writes v
 
 The export writes `scene_0.vram` and `scene_0.spu` beside the `.splashpack`. Commit all three.
 
+`fixture-axes/` plays position tracks that leave axes alone or whose keys are offsets from the
+start: a crate that rises while the script sets its X, one that steps 1 m twice from wherever it is,
+and a cutscene that moves the camera 2 m along Z only:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-axes 'BOOT OK: track axes'
+    build/cli/splashpack-cli export tests/boot/scene/axes.scene -o tests/boot/fixture-axes/scene_0.splashpack
+
 `fixture-memfull/` fills the heap with strings until nothing fits, then nests `string.gsub` calls,
 the engine's largest stack frames. The heap stops `__stack_reserve` short of the top of RAM (see
 the Makefile), so the script gets errors it can catch and its strings stay as written; without the

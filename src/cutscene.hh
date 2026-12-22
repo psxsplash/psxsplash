@@ -99,6 +99,13 @@ inline bool isLightTrackType(TrackType t) {
 /// record's pad byte (light tracks, particle tracks) rather than a name.
 inline bool isIndexedTrackType(TrackType t) { return isLightTrackType(t) || isParticleTrackType(t); }
 
+/// Helper: true if a TrackType takes TrackAxisFlags in the track record's pad
+/// byte. Object rotation does not: an object keeps no angles to start from, so
+/// the exporter works its keys out from the object's rotation in the scene.
+inline bool isTransformTrackType(TrackType t) {
+    return t == TrackType::CameraPosition || t == TrackType::CameraRotation || t == TrackType::ObjectPosition;
+}
+
 /// Helper: true if a TrackType drives a vibration motor.
 inline bool isVibrationTrackType(TrackType t) {
     return t == TrackType::RumbleSmall || t == TrackType::RumbleLarge;
@@ -129,7 +136,8 @@ static_assert(sizeof(CutsceneSkinAnimEvent) == 8, "CutsceneSkinAnimEvent must be
 struct CutsceneTrack {
     TrackType         trackType;
     uint8_t           keyframeCount;
-    uint8_t           pad[2];
+    uint8_t           axisFlags;  // TrackAxisFlags, transform tracks only
+    uint8_t           pad;
     CutsceneKeyframe* keyframes;  
     GameObject*       target; 
     int16_t uiHandle;   // UI canvas/element handle, point light index for light tracks,
