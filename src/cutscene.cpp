@@ -287,22 +287,29 @@ void CutscenePlayer::applyTrack(CutsceneTrack& track) {
     switch (track.trackType) {
         case TrackType::CameraPosition: {
             if (!m_camera) return;
-            psxsplash::lerpKeyframesSub(track.keyframes, track.keyframeCount, m_frame, m_subFrame, track.initialValues, out);
+            const psyqo::Vec3& pos = m_camera->GetPosition();
+            const int32_t current[3] = {pos.x.value, pos.y.value, pos.z.value};
+            int32_t to[3];
+            psxsplash::transformTrackSub(track.keyframes, track.keyframeCount, m_frame, m_subFrame, track.axisFlags,
+                                         false, track.initialValues, current, to);
             psyqo::FixedPoint<12> x, y, z;
-            x.value = (int32_t)out[0];
-            y.value = (int32_t)out[1];
-            z.value = (int32_t)out[2];
+            x.value = to[0];
+            y.value = to[1];
+            z.value = to[2];
             m_camera->SetPosition(x, y, z);
             break;
         }
 
         case TrackType::CameraRotation: {
             if (!m_camera) return;
-            psxsplash::lerpCameraRotationSub(track.keyframes, track.keyframeCount, m_frame, m_subFrame, track.initialValues, out);
+            const int32_t current[3] = {m_camera->GetAngleX(), m_camera->GetAngleY(), m_camera->GetAngleZ()};
+            int32_t to[3];
+            psxsplash::transformTrackSub(track.keyframes, track.keyframeCount, m_frame, m_subFrame, track.axisFlags,
+                                         true, track.initialValues, current, to);
             psyqo::Angle rx, ry, rz;
-            rx.value = (int32_t)out[0];
-            ry.value = (int32_t)out[1];
-            rz.value = (int32_t)out[2];
+            rx.value = to[0];
+            ry.value = to[1];
+            rz.value = to[2];
             m_camera->SetRotation(rx, ry, rz);
             break;
         }
@@ -411,14 +418,18 @@ void applySharedTrack(CutsceneTrack& track, uint16_t frame, uint16_t subFrame, U
     switch (track.trackType) {
         case TrackType::ObjectPosition: {
             if (!track.target) return;
-            psxsplash::lerpKeyframesSub(track.keyframes, track.keyframeCount, frame, subFrame, track.initialValues, out);
+            auto& pos = track.target->position;
+            const int32_t current[3] = {pos.x.value, pos.y.value, pos.z.value};
+            int32_t to[3];
+            psxsplash::transformTrackSub(track.keyframes, track.keyframeCount, frame, subFrame, track.axisFlags,
+                                         false, track.initialValues, current, to);
             // Compute delta and shift AABB for frustum culling
-            int32_t dx = (int32_t)out[0] - track.target->position.x.value;
-            int32_t dy = (int32_t)out[1] - track.target->position.y.value;
-            int32_t dz = (int32_t)out[2] - track.target->position.z.value;
-            track.target->position.x.value = (int32_t)out[0];
-            track.target->position.y.value = (int32_t)out[1];
-            track.target->position.z.value = (int32_t)out[2];
+            int32_t dx = to[0] - pos.x.value;
+            int32_t dy = to[1] - pos.y.value;
+            int32_t dz = to[2] - pos.z.value;
+            pos.x.value = to[0];
+            pos.y.value = to[1];
+            pos.z.value = to[2];
             track.target->aabbMinX += dx; track.target->aabbMaxX += dx;
             track.target->aabbMinY += dy; track.target->aabbMaxY += dy;
             track.target->aabbMinZ += dz; track.target->aabbMaxZ += dz;

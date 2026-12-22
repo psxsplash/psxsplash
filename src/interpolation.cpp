@@ -201,4 +201,23 @@ void lerpCameraRotationSub(CutsceneKeyframe* kf, uint8_t count, uint16_t frame, 
     lerpAnglesSub(kf, count, frame, subFrame, initial, out);
 }
 
+void transformTrackSub(CutsceneKeyframe* kf, uint8_t count, uint16_t frame, uint16_t subFrame, uint8_t flags,
+                       bool angles, const int16_t initial[3], const int32_t current[3], int32_t out[3]) {
+    static constexpr int16_t zero[3] = {0, 0, 0};
+    const bool relative = flags & TRACK_RELATIVE;
+    int16_t v[3];
+    if (angles && !relative) {
+        lerpCameraRotationSub(kf, count, frame, subFrame, initial, v);
+    } else {
+        lerpKeyframesSub(kf, count, frame, subFrame, relative ? zero : initial, v);
+    }
+    for (int i = 0; i < 3; i++) {
+        if (flags & (TRACK_KEEP_X << i)) {
+            out[i] = current[i];
+        } else {
+            out[i] = relative ? int32_t(initial[i]) + v[i] : v[i];
+        }
+    }
+}
+
 }  // namespace psxsplash
