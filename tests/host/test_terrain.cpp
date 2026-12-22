@@ -4,6 +4,7 @@
 
 #include "terrain.hh"
 
+#include <math.h>
 #include <stdlib.h>
 
 #include <algorithm>
@@ -33,7 +34,7 @@ struct Pack {
     TerrainRecord& rec() { return *reinterpret_cast<TerrainRecord*>(bytes() + sizeof(TerrainTable)); }
 };
 
-Pack makePack(int chunksX, int chunksZ, int rootStep, int lodCells = 12, int32_t cell = (int32_t)(40.96 * 65536)) {
+Pack makePack(int chunksX, int chunksZ, int rootStep, int lodCells = 12, int32_t cell = (int32_t)(40.96 * 65536), int32_t cellZ = 0) {
     Pack p;
     const uint32_t n = (uint32_t)(chunksX * chunksZ);
     const uint32_t layersAt = sizeof(TerrainTable) + sizeof(TerrainRecord), coloursAt = layersAt + sizeof(TerrainLayer);
@@ -44,12 +45,13 @@ Pack makePack(int chunksX, int chunksZ, int rootStep, int lodCells = 12, int32_t
     TerrainRecord& r = p.rec();
     r.chunksX = (uint8_t)chunksX;
     r.chunksZ = (uint8_t)chunksZ;
-    r.cellX = r.cellZ = cell;
+    r.cellX = cell;
+    r.cellZ = cellZ ? cellZ : cell;
     r.rootStep = (uint8_t)rootStep;
     r.tileShift = 2;
     r.layerCount = 1;
     r.lodCells = (uint8_t)lodCells;
-    r.quadBudget = 600;
+    r.quadBudget = 1024;
     r.layersOffset = layersAt;
     r.chunksOffset = tableAt;
     r.minY = -500;
@@ -146,6 +148,79 @@ TEST(patches_meet_edge_to_edge) {
             checkWatertight(p.t, lod);
             while (lod.coarsen()) {}
             checkWatertight(p.t, lod);
+        }
+    }
+}
+
+TEST(oblong_cells_meet_edge_to_edge) {
+    const int32_t metre = (int32_t)(40.96 * 65536);
+    const int32_t cells[][2] = {{metre, metre / 4}, {metre / 3, metre}, {metre / 16, metre}, {metre * 2, metre * 2 - 7}};
+    for (const auto& c : cells) {
+        Pack p = makePack(8, 8, 16, 12 + rnd(8), c[0], c[1]);
+        CHECK(terrain::validateTable(p.bytes(), 0, p.size(), 1) == nullptr);
+        terrain::load(p.bytes(), 0, &p.t);
+        const int32_t w = p.t.lineX(p.t.cellsX()), d = p.t.lineZ(p.t.cellsZ());
+        for (int k = 0; k < 24; k++) {
+            TerrainLod lod;
+            lod.begin(p.t, rnd(w + 400) - 200, 0, rnd(d + 400) - 200);
+            checkWatertight(p.t, lod);
+        }
+    }
+}
+
+TEST(the_last_quad_folds_where_both_its_sides_are_coarse) {
+    for (int coarse = 0; coarse < 16; coarse++) {
+        // Both sides of one axis cannot be coarse.
+        if ((coarse & 3) == 3 || (coarse & 12) == 12) continue;
+        uint8_t alias[25];
+        terrainAliases((uint8_t)coarse, alias);
+        for (int quad = 0; quad < 16; quad++) {
+            const int a = quad / 4 * 5 + quad % 4;
+            const int c[4] = {alias[a], alias[a + 1], alias[a + 5], alias[a + 6]};
+            // Of the two triangles left when b and c move, one has an area.
+            const bool folds = c[1] != a + 1 && c[2] != a + 5;
+            const bool area = c[0] != c[1] && c[0] != c[2];
+            CHECK_EQ(folds && area, quad == terrainFoldedQuad((uint8_t)coarse));
+        }
+    }
+}
+
+// The most patches a view of 90 degrees and more takes, over camera positions
+// and directions. splashedit-ng writes quad budgets of these sizes.
+TEST(views_fit_the_budget) {
+    const int32_t metre = (int32_t)(40.96 * 65536);
+    const int maps[][3] = {{1, 1, 4}, {2, 2, 8}, {4, 4, 16}, {6, 6, 8}, {8, 8, 16}, {10, 10, 8}, {12, 12, 16}, {14, 14, 8}, {16, 16, 16}};
+    for (const auto& m : maps) {
+        for (int stretch : {1, 4, 16}) {
+            const int budget = m[0] <= 8 || (m[2] == 16 && stretch == 1) ? 62 : 96;
+            int most = 0;
+            Pack p = makePack(m[0], m[1], m[2], 12, metre * 2, metre * 2 / stretch);
+            p.rec().quadBudget = (uint16_t)(budget * 16);
+            terrain::load(p.bytes(), 0, &p.t);
+            const int32_t w = p.t.lineX(p.t.cellsX()), d = p.t.lineZ(p.t.cellsZ());
+            for (int k = 0; k < 600; k++) {
+                const int32_t cx = rnd(w), cz = rnd(d);
+                // Two directions, 2 x 45 to 2 x 53 degrees apart, bound the view.
+                const double yaw = rnd(6283) / 1000.0, half = 0.7854 + rnd(150) / 1000.0;
+                const double nx[2] = {cos(yaw - half), -cos(yaw + half)}, nz[2] = {-sin(yaw - half), sin(yaw + half)};
+                auto visible = [&](int x, int z, int cells) {
+                    for (int i = 0; i < 2; i++) {
+                        const double fx = p.t.lineX(nx[i] > 0 ? x + cells : x) - cx, fz = p.t.lineZ(nz[i] > 0 ? z + cells : z) - cz;
+                        if (nx[i] * fx + nz[i] * fz < 0) return false;
+                    }
+                    return true;
+                };
+                TerrainLod lod;
+                lod.begin(p.t, cx, 0, cz);
+                int patches = 0;
+                do {
+                    patches = 0;
+                    lod.walk(visible, [&](const TerrainPatch&) { patches++; return true; });
+                } while (patches * 16 > p.rec().quadBudget && lod.coarsen());
+                most = std::max(most, patches);
+            }
+            CHECK(most <= budget + 1);  // one over is drawn all the same
+            CHECK(m[0] < 4 || most > budget / 2);
         }
     }
 }
@@ -292,6 +367,8 @@ TEST(bad_tables_are_refused) {
     CHECK(broken([](TerrainRecord& r) { r.layerCount = 9; }));
     CHECK(broken([](TerrainRecord& r) { r.chunksX = 17; }));
     CHECK(broken([](TerrainRecord& r) { r.cellZ = 0; }));
+    CHECK(broken([](TerrainRecord& r) { r.cellZ = r.cellX / 20; }));
+    CHECK(broken([](TerrainRecord& r) { r.cellX = r.cellZ = 1100 * 65536; }));
     CHECK(broken([](TerrainRecord& r) { r.layersOffset = 0xfffffffc; }));
 }
 

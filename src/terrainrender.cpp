@@ -34,6 +34,12 @@ struct Corner {
 constexpr uint32_t kPastLeft = 1u << 24, kPastRight = 2u << 24, kPastTop = 4u << 24, kPastBottom = 8u << 24;
 constexpr uint32_t kPastAny = 15u << 24;
 constexpr uint32_t kSlow = 0x80u << 24, kWide = 0x40u << 24;
+constexpr uint32_t kFades = 0x10u << 24;  // in the fog or the edge fade
+
+// A colour times k / 256.
+inline uint32_t scaled(uint32_t rgb, uint32_t k) {
+    return (((rgb & 0xff00ff) * k >> 8) & 0xff00ff) | (((rgb & 0xff00) * k >> 8) & 0xff00);
+}
 
 // Whether the GPU draws a polygon with these corners: it drops one that spans
 // more than 1023 x 511 pixels.
@@ -51,6 +57,11 @@ inline bool fitsGpu(const Corner& a, const Corner& b, const Corner& c, const Cor
 struct QuadWords {
     QuadWords() {}
     uint32_t w[12];
+};
+// Fog over a textured quad: added to it, in the blend its page word leaves.
+struct FogQuadWords {
+    FogQuadWords() {}
+    uint32_t w[8];
 };
 struct FlatQuadWords {
     FlatQuadWords() {}
@@ -117,7 +128,9 @@ void Renderer::renderTerrains(eastl::vector<GameObject*>& objects, const Frustum
         const int32_t baseX = camX & ~1023, baseZ = camZ & ~1023;
         psyqo::Vec3 at;
         at.x.value = ox + baseX - cam.x.value;
-        at.y.value = oy - cam.y.value;
+        // The vertical distance in two parts: it can be past a GTE vector's 16 bits.
+        const int32_t down = oy - cam.y.value;
+        at.y.value = down >> 1;
         at.z.value = oz + baseZ - cam.z.value;
         ::clear<Register::TRX, Safe>();
         ::clear<Register::TRY, Safe>();
@@ -125,7 +138,16 @@ void Renderer::renderTerrains(eastl::vector<GameObject*>& objects, const Frustum
         writeSafe<PseudoRegister::Rotation>(m_currentCamera->GetRotation());
         writeSafe<PseudoRegister::V0>(at);
         Kernels::mvmva<Kernels::MX::RT, Kernels::MV::V0, Kernels::TV::TR>();
-        const psyqo::Vec3 translation = readSafe<PseudoRegister::SV>();
+        psyqo::Vec3 translation = readSafe<PseudoRegister::SV>();
+        at.x.value = 0;
+        at.y.value = down - (down >> 1);
+        at.z.value = 0;
+        writeSafe<PseudoRegister::V0>(at);
+        Kernels::mvmva<Kernels::MX::RT, Kernels::MV::V0, Kernels::TV::TR>();
+        const psyqo::Vec3 rest = readSafe<PseudoRegister::SV>();
+        translation.x += rest.x;
+        translation.y += rest.y;
+        translation.z += rest.z;
         writeSafe<PseudoRegister::Translation>(translation);
 #if PSXSPLASH_FEATURE_SHADOWS
         m_casterCap = kNoCasterCap;
@@ -139,13 +161,13 @@ void Renderer::renderTerrains(eastl::vector<GameObject*>& objects, const Frustum
         tagObject(t.rec->objectIndex, nullptr, 0);
         m_lost.tris += count * kTerrainPatchQuads * kTerrainPatchQuads * 2;
         onScratchpadStack([&] {
-            for (int k = 0; k < count; k++) renderTerrainPatch(t, m_terrainPatches[k], baseX, baseZ, fogFarSZ, ot, balloc);
+            for (int k = 0; k < count; k++) renderTerrainPatch(t, m_terrainPatches[k], baseX, baseZ, obj->uvOffset, fogFarSZ, ot, balloc);
         });
     }
 }
 
 void Renderer::renderTerrainPatch(const Terrain& t, const TerrainPatch& patch, int32_t baseX, int32_t baseZ,
-                                  int32_t fogFarSZ, OT& ot, Balloc& balloc) {
+                                  psyqo::PrimPieces::UVCoords scroll, int32_t fogFarSZ, OT& ot, Balloc& balloc) {
     const int level = patch.level;
     int32_t vx[5], vz[5];
     for (int k = 0; k < 5; k++) {
@@ -186,6 +208,7 @@ void Renderer::renderTerrainPatch(const Terrain& t, const TerrainPatch& patch, i
     const int32_t nearSZ = m_nearSZ;
     const ScreenMode& mode = currentScreen();
     const int32_t width = mode.width, height = mode.height;
+    uint32_t farthest = 0;
     auto finish = [&](Corner& c, uint32_t sz, uint32_t rgb) {
         c.sz = (uint16_t)sz;
         const int32_t x = c.sxy.x, y = c.sxy.y;
@@ -195,6 +218,7 @@ void Renderer::renderTerrainPatch(const Terrain& t, const TerrainPatch& patch, i
         else if (y > height) rgb |= kPastBottom;
         if (outsideRasterizerRange(c.sxy)) rgb |= gteSaturated(c.sxy) ? kSlow | kWide : kWide;
         if ((int32_t)sz < nearSZ) rgb |= kSlow;
+        if (sz > farthest) farthest = sz;
         c.rgb = rgb;
     };
     Corner* c = corner;
@@ -229,24 +253,39 @@ void Renderer::renderTerrainPatch(const Terrain& t, const TerrainPatch& patch, i
         finish(c[4], sz1, colours[sh[4]]);
     }
 
+    // The fog each corner has over it; its own colour is darkened by as much.
+    uint32_t fog[25];
+    const int32_t fadeStart = m_fadeStartSZ;
+    if ((int32_t)farthest > fadeStart) {
+        const int32_t edgeSZ = m_edgeSZ;
+        const uint32_t fogColour = m_fog.color.packed & 0xffffff;
+        for (int k = 0; k < 25; k++) {
+            const int32_t sz = corner[k].sz;
+            fog[k] = 0;
+            if (sz <= fadeStart) continue;
+            const uint32_t ir = (uint32_t)fade::vertexIR(sz, fogFarSZ, edgeSZ) >> 4;
+            fog[k] = scaled(fogColour, ir);
+            corner[k].rgb = (corner[k].rgb & 0xff000000) | kFades | scaled(corner[k].rgb, 256 - ir);
+        }
+    }
+
     // On a coarse side the odd corners are the even ones before them.
     const uint8_t coarse = patch.coarse;
     if (coarse) {
         uint8_t alias[25];
         terrainAliases(coarse, alias);
         for (int k = 0; k < 25; k++) {
-            if (alias[k] != k) corner[k] = corner[alias[k]], shade[k] = shade[alias[k]];
+            if (alias[k] != k) corner[k] = corner[alias[k]], shade[k] = shade[alias[k]], fog[k] = fog[alias[k]];
         }
     }
-    // The only corner quad with an area and both its b and c moved.
-    const int folded = (coarse & (kTerrainSideX1 | kTerrainSideZ1)) == (kTerrainSideX1 | kTerrainSideZ1) ? 15 : -1;
+    const int folded = terrainFoldedQuad(coarse);
 
     // The layers of the patch's quads, a nibble each: four rows of four.
     const int side = kTerrainChunkCells >> level;
     const int col0 = patch.x >> level, row0 = patch.z >> level;
     const int tileShift = t.rec->tileShift;
     // More than the rest of the frame needs, and all the patch can take.
-    const bool room = balloc.remaining() > 16 * (sizeof(psyqo::Fragments::SimpleFragment<QuadWords>) + sizeof(CaptureTagWords)) + (m_bumpSize >> 3);
+    const bool room = balloc.remaining() > 16 * (sizeof(psyqo::Fragments::SimpleFragment<QuadWords>) + sizeof(psyqo::Fragments::SimpleFragment<FogQuadWords>) + 2 * sizeof(CaptureTagWords)) + (m_bumpSize >> 3);
     if (!room) {
         m_lost.full += 32;
         return;
@@ -254,7 +293,7 @@ void Renderer::renderTerrainPatch(const Terrain& t, const TerrainPatch& patch, i
     int lastLayer = -1;
     const TerrainLayer* layer = nullptr;
     int16_t us[8], vs[8];  // each column's and row's low and high side
-    const int32_t otSize = (int32_t)m_otSize, fadeStart = m_fadeStartSZ;
+    const int32_t otSize = (int32_t)m_otSize;
     const int32_t farSZ = fogFarSZ > 0 ? fogFarSZ : 0x7fffffff;
     int quad = 0;
     for (int qz = 0; qz < kTerrainPatchQuads; qz++) {
@@ -292,13 +331,15 @@ void Renderer::renderTerrainPatch(const Terrain& t, const TerrainPatch& patch, i
                 if (cell & kTerrainCellHole) continue;
                 lastLayer = cell;
                 layer = &t.layers[cell < t.rec->layerCount ? cell : 0];
-                if (layer->textured) {
+                if (layer->flags & kTerrainLayerTextured) {
                     const TerrainUv& tu = layer->uv[level];
+                    const bool moves = layer->flags & kTerrainLayerScrolls;
+                    const int du = moves ? scroll.u : 0, dv = moves ? scroll.v : 0;
                     for (int k = 0; k < 4; k++) {
                         const TerrainSpan u = terrainSpan(tu.u, tu.du, col0 + k, level, tileShift);
                         const TerrainSpan v = terrainSpan(tu.v, tu.dv, row0 + k, level, tileShift);
-                        us[2 * k] = u.lo & 0xff, us[2 * k + 1] = u.hi & 0xff;
-                        vs[2 * k] = v.lo << 8, vs[2 * k + 1] = v.hi << 8;
+                        us[2 * k] = (u.lo + du) & 0xff, us[2 * k + 1] = (u.hi + du) & 0xff;
+                        vs[2 * k] = (v.lo + dv) << 8, vs[2 * k + 1] = (v.hi + dv) << 8;
                     }
                 }
             }
@@ -307,7 +348,10 @@ void Renderer::renderTerrainPatch(const Terrain& t, const TerrainPatch& patch, i
             const bool ad = quad == folded || terrain::splitsAD(a->height, b.height, c2.height, d.height, col0 + qx, row0 + qz);
             const Corner &p0 = ad ? c2 : *a, &p1 = ad ? d : c2, &p2 = ad ? *a : b, &p3 = ad ? b : d;
             const uint32_t any = a->rgb | b.rgb | c2.rgb | d.rgb;
-            if (!(any & kSlow) && maxZ <= fadeStart && (!(any & kWide) || fitsGpu(*a, b, c2, d))) {
+            // Fog is a quad over the quad on a texture without holes.
+            const bool faded = maxZ > fadeStart;
+            const bool simple = !faded || (layer->flags & (kTerrainLayerTextured | kTerrainLayerCutout)) == kTerrainLayerTextured;
+            if (!(any & kSlow) && simple && (!(any & kWide) || fitsGpu(*a, b, c2, d))) {
                 write<Register::SXY0, Unsafe>(p0.sxy.packed);
                 write<Register::SXY1, Unsafe>(p1.sxy.packed);
                 write<Register::SXY2, Safe>(p2.sxy.packed);
@@ -323,9 +367,23 @@ void Renderer::renderTerrainPatch(const Terrain& t, const TerrainPatch& patch, i
                 if (front0 >= 0 && front1 >= 0) {
                     if (maxZ > m_peakZ) m_peakZ = maxZ;
                     const int32_t zIndex = maxZ < WORLD_DEPTH_MIN ? WORLD_DEPTH_MIN : maxZ;
-                    if (layer->textured) {
+                    if (layer->flags & kTerrainLayerTextured) {
                         const uint32_t uLo = us[2 * qx], uHi = us[2 * qx + 1];
                         const uint32_t vLo = (uint16_t)vs[2 * qz], vHi = (uint16_t)vs[2 * qz + 1];
+                        if (any & kFades) {
+                            auto& f = balloc.allocateFragment<FogQuadWords>();
+                            uint32_t* w = f.primitive.w;
+                            w[0] = 0x3a000000 | fog[&p0 - corner];
+                            w[1] = p0.sxy.packed;
+                            w[2] = fog[&p1 - corner];
+                            w[3] = p1.sxy.packed;
+                            w[4] = fog[&p2 - corner];
+                            w[5] = p2.sxy.packed;
+                            w[6] = fog[&p3 - corner];
+                            w[7] = p3.sxy.packed;
+                            ot.insert(f, zIndex);
+                            if (m_tagOn) tagTerrainQuad(f, sizeof(f), quad, zIndex, balloc, kCaptureTagFog);
+                        }
                         auto& p = balloc.allocateFragment<QuadWords>();
                         uint32_t* w = p.primitive.w;
                         w[0] = 0x3c000000 | (p0.rgb & 0xffffff);
@@ -389,8 +447,9 @@ void Renderer::renderTerrainPatch(const Terrain& t, const TerrainPatch& patch, i
 void Renderer::drawSlowTerrainQuad(const SlowQuad& q, int32_t fogFarSZ, OT& ot, Balloc& balloc) {
     Tri tri;
     __builtin_memset(&tri, 0, sizeof(tri));
-    const uint16_t tpage = q.layer->textured ? q.layer->tpage : UNTEXTURED_TPAGE;
+    const uint16_t tpage = (q.layer->flags & kTerrainLayerTextured) ? q.layer->tpage : UNTEXTURED_TPAGE;
     __builtin_memcpy(&tri.tpage, &tpage, 2);
+    if (q.layer->flags & kTerrainLayerCutout) tri.flags = CUTOUT_FLAG;
     tri.clutX = q.layer->clut & 0x3f;
     tri.clutY = q.layer->clut >> 6;
     auto set = [&](PackedVec3& v, psyqo::Color& c, uint8_t& tu, uint8_t& tv, int k) {
@@ -411,10 +470,11 @@ void Renderer::drawSlowTerrainQuad(const SlowQuad& q, int32_t fogFarSZ, OT& ot, 
     }
 }
 
-void Renderer::tagTerrainQuad(psyqo::Fragments::ChainEntry& frag, unsigned bytes, int quad, int32_t zIndex, Balloc& balloc) {
+void Renderer::tagTerrainQuad(psyqo::Fragments::ChainEntry& frag, unsigned bytes, int quad, int32_t zIndex, Balloc& balloc,
+                              int kind) {
     Tri none;
     m_tagRoot = (uint16_t)quad;
-    appendCaptureTag(frag, bytes, none, zIndex, kCaptureTagMain, balloc);
+    appendCaptureTag(frag, bytes, none, zIndex, kind, balloc);
 }
 
 }  // namespace psxsplash

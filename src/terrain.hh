@@ -29,6 +29,7 @@ static constexpr int kTerrainLevels = 5;      // steps 1, 2, 4, 8, 16
 static constexpr int kTerrainPatchQuads = 4;  // per side
 static constexpr int kTerrainMaxLayers = 8;
 static constexpr int MAX_SCENE_TERRAINS = 4;
+static constexpr int kTerrainMaxAspect = 16;  // the longer side of a cell over the shorter
 // The nearest radius a patch may split at, in cells. Below it, patches two
 // levels apart could touch (see TerrainLod::splits).
 static constexpr int kTerrainMinLodCells = 12;
@@ -57,11 +58,14 @@ struct TerrainUv {
 };
 static_assert(sizeof(TerrainUv) == 6, "TerrainUv is not 6 bytes");
 
+constexpr uint8_t kTerrainLayerTextured = 1;
+constexpr uint8_t kTerrainLayerCutout = 2;   // with transparent texels, which fog leaves alone
+constexpr uint8_t kTerrainLayerScrolls = 4;  // the object's UV offset moves it
 struct TerrainLayer {
     uint16_t tpage;         // GP0 texture page word
     uint16_t clut;          // GP0 CLUT word
     uint32_t coloursOffset; // 256 GP0 colour words, by a sample's colour byte
-    uint8_t textured;
+    uint8_t flags;          // kTerrainLayer*
     uint8_t pad;
     TerrainUv uv[kTerrainLevels];
 };
@@ -175,6 +179,11 @@ class TerrainLod {
     // and never less: max + min / 2 over X and Z, or the height above the
     // terrain when that is more.
     int32_t distance(int x, int z, int cells) const;
+    // The same as splits and the radii see it: with the axis of the smaller
+    // cells stretched to the larger ones, where the grid is square.
+    int32_t squareDistance(int x, int z, int cells) const {
+        return m_stretchX | m_stretchZ ? stretchedDistance(x, z, cells) : distance(x, z, cells);
+    }
     // Whether the patch at (x, z) of step 1 << level is replaced by its
     // children. The radius of level k is half that of k + 1. For a patch of
     // step s to touch one two levels finer, the camera would have to be nearer
@@ -182,7 +191,7 @@ class TerrainLod {
     // patch, with the parent 2s cells across: 3s in this distance. So with R
     // at least 12 cells the two sides of an edge are at most one level apart.
     bool splits(int x, int z, int level) const {
-        return level > 0 && distance(x, z, kTerrainPatchQuads << level) < m_radius[level];
+        return level > 0 && squareDistance(x, z, kTerrainPatchQuads << level) < m_radius[level];
     }
     // The coarse sides of a patch that is drawn.
     uint8_t coarseSides(int x, int z, int level) const;
@@ -213,12 +222,14 @@ class TerrainLod {
                descend(x, z + half, level - 1, visible, emit) && descend(x + half, z + half, level - 1, visible, emit);
     }
     void setRadii();
+    int32_t stretchedDistance(int x, int z, int cells) const;
 
     const Terrain* m_t = nullptr;
     int m_cellsX = 0, m_cellsZ = 0, m_root = 0;
     int m_lodCells = kTerrainMinLodCells;
     bool m_noFinest = false;
     int32_t m_x = 0, m_z = 0, m_above = 0;
+    int32_t m_stretchX = 0, m_stretchZ = 0;  // 8 fractional bits; 0 for one
     int32_t m_radius[kTerrainLevels] = {};
 };
 
@@ -230,6 +241,12 @@ void terrainAliases(uint8_t coarse, uint8_t alias[25]);
 // drawn split along a-d: the b-c line would run through a corner of its
 // neighbours.
 inline bool terrainFoldedCorner(const uint8_t alias[25], int a) { return alias[a + 1] != a + 1 && alias[a + 5] != a + 5; }
+
+// The quad of a patch drawn that way that has an area, or -1: the last one,
+// where both of its sides are coarse.
+inline int terrainFoldedQuad(uint8_t coarse) {
+    return (coarse & (kTerrainSideX1 | kTerrainSideZ1)) == (kTerrainSideX1 | kTerrainSideZ1) ? 15 : -1;
+}
 
 // The texture coordinate, along one axis, of a quad's low and high side.
 // q: the quad's column at its step. A copy of the texture spans

@@ -53,7 +53,12 @@ const char* terrain::validateTable(const uint8_t* data, uint32_t offset, uint32_
         if (r.objectIndex >= objectCount) return "Terrain names an object the scene does not have";
         if (r.chunksX == 0 || r.chunksZ == 0 || r.chunksX > kTerrainMaxChunks || r.chunksZ > kTerrainMaxChunks)
             return "Terrain has a bad size";
-        if (r.cellX < 65536 || r.cellZ < 65536) return "Terrain has a bad cell size";
+        const int32_t small = r.cellX < r.cellZ ? r.cellX : r.cellZ, large = r.cellX < r.cellZ ? r.cellZ : r.cellX;
+        if (small < 65536 || large / kTerrainMaxAspect > small) return "Terrain has a bad cell size";
+        // Its corners are 16 bits from a point near the camera.
+        if (((int64_t)r.cellX * r.chunksX * kTerrainChunkCells >> 16) > 32767 ||
+            ((int64_t)r.cellZ * r.chunksZ * kTerrainChunkCells >> 16) > 32767)
+            return "Terrain is too large";
         const int s = r.rootStep;
         if (s < 4 || s > 16 || (s & (s - 1)) || (r.chunksX * kTerrainChunkCells) % (s * kTerrainPatchQuads) ||
             (r.chunksZ * kTerrainChunkCells) % (s * kTerrainPatchQuads))
@@ -97,6 +102,9 @@ void TerrainLod::begin(const Terrain& t, int32_t camX, int32_t camY, int32_t cam
     m_above = camY < t.rec->minY ? t.rec->minY - camY : camY > t.rec->maxY ? camY - t.rec->maxY : 0;
     m_lodCells = t.rec->lodCells;
     m_noFinest = false;
+    const int32_t cx = t.rec->cellX, cz = t.rec->cellZ;
+    m_stretchX = cx < cz ? (int32_t)(((uint32_t)cz >> 4) / ((uint32_t)cx >> 12)) : 0;
+    m_stretchZ = cz < cx ? (int32_t)(((uint32_t)cx >> 4) / ((uint32_t)cz >> 12)) : 0;
     setRadii();
 }
 
@@ -126,6 +134,20 @@ int32_t TerrainLod::distance(int x, int z, int cells) const {
     const int32_t z0 = m_t->lineZ(z), z1 = m_t->lineZ(z + cells);
     const int32_t dx = m_x < x0 ? x0 - m_x : m_x > x1 ? m_x - x1 : 0;
     const int32_t dz = m_z < z0 ? z0 - m_z : m_z > z1 ? m_z - z1 : 0;
+    const int32_t d = dx > dz ? dx + (dz >> 1) : dz + (dx >> 1);
+    return d > m_above ? d : m_above;
+}
+
+int32_t TerrainLod::stretchedDistance(int x, int z, int cells) const {
+    const int32_t x0 = m_t->lineX(x), x1 = m_t->lineX(x + cells);
+    const int32_t z0 = m_t->lineZ(z), z1 = m_t->lineZ(z + cells);
+    int32_t dx = m_x < x0 ? x0 - m_x : m_x > x1 ? m_x - x1 : 0;
+    int32_t dz = m_z < z0 ? z0 - m_z : m_z > z1 ? m_z - z1 : 0;
+    // Farther than any split, and small enough to stretch by up to 16.
+    if (dx > 0x3ffff) dx = 0x3ffff;
+    if (dz > 0x3ffff) dz = 0x3ffff;
+    if (m_stretchX) dx = (dx * m_stretchX) >> 8;
+    if (m_stretchZ) dz = (dz * m_stretchZ) >> 8;
     const int32_t d = dx > dz ? dx + (dz >> 1) : dz + (dx >> 1);
     return d > m_above ? d : m_above;
 }
