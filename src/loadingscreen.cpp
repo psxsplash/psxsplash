@@ -2,6 +2,7 @@
 #include "fileloader.hh"
 #include <psyqo/kernel.hh>
 #include "renderer.hh"
+#include "uitriangledraw.hh"
 
 #include <psyqo/primitives/rectangles.hh>
 #include <psyqo/primitives/misc.hh>
@@ -227,6 +228,23 @@ void LoadingScreen::drawImage(psyqo::GPU& gpu, int handle,
 }
 
 // ----------------------------------------------------------------
+// Draw a Triangle element, blended as UISystem::renderElement does: its draw
+// mode, then the triangle. The drawing area cuts what lies off the screen.
+// ----------------------------------------------------------------
+void LoadingScreen::drawTriangle(psyqo::GPU& gpu, int handle) {
+    const UITriangleData* data;
+    uitriangle::Shape shape;
+    if (!m_ui.getTriangle(handle, data, shape)) return;
+    const UIBlend blend = m_ui.getBlend(handle);
+    if (uitriangle::needsDrawMode(shape, blend)) {
+        psyqo::Prim::TPage tp;
+        tp.attr = uitriangle::drawMode(shape, *data, blend);
+        gpu.sendPrimitive(tp);
+    }
+    uitriangle::sendTriangle(shape, *data, blend, [&](const auto& prim) { gpu.sendPrimitive(prim); });
+}
+
+// ----------------------------------------------------------------
 // Draw custom-font text via sendPrimitive (TPage + Sprite per glyph).
 // DrawingOffset shifts logical coordinates to the correct framebuffer.
 // ----------------------------------------------------------------
@@ -339,6 +357,10 @@ void LoadingScreen::renderToBuffer(psyqo::GPU& gpu, int16_t yOffset) {
 
             case UIElementType::Image:
                 drawImage(gpu, handle, x, y, w, h, r, g, b);
+                break;
+
+            case UIElementType::Triangle:
+                drawTriangle(gpu, handle);
                 break;
 
             case UIElementType::Text: {

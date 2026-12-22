@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 #include "uiblend.hh"
+#include "uitriangle.hh"
 #include "renderer.hh"
 #include <psyqo/font.hh>
 #include <psyqo/gpu.hh>
@@ -33,6 +34,7 @@ enum class UIElementType : uint8_t {
     Text     = 2,
     Progress = 3,
     Line     = 4,
+    Triangle = 5,
 };
 
 /// A UI image is a rectangle of the VRAM atlas drawn at the element's rect.
@@ -78,9 +80,12 @@ struct UIElement {
     uint8_t anchorMinX, anchorMinY, anchorMaxX, anchorMaxY; // 8.8 fixed
     uint8_t colorR, colorG, colorB;
     UIBlend blend;             // every type but system-font Text; see uiblend.hh
-    union { UIImageData image; UIProgressData progress; UITextData textData; UILineData lineData;  };
+    union { UIImageData image; UIProgressData progress; UITextData textData; UILineData lineData;
+            const UITriangleData* triangle; };  // triangle points into splashpack data
     char textBuf[UI_TEXT_BUF]; // UIText: mutable, starts with default
 };
+
+static_assert(sizeof(void*) != 4 || sizeof(UIElement) == 108, "UIElement size, budgeted per authored element");
 
 struct UICanvas {
     const char* name;
@@ -175,6 +180,10 @@ public:
 
     // Raw accessors for loading-screen direct rendering
     const UIImageData* getImageData(int handle) const;
+    /// A Triangle's record and its shape on screen; false for any other element
+    /// and for a triangle that cannot be drawn.
+    bool getTriangle(int handle, const UITriangleData*& data, uitriangle::Shape& shape) const;
+    UIBlend getBlend(int handle) const;
     const UIFontDesc* getFontDesc(int fontIdx) const; // fontIdx = 0-based custom font index
     uint8_t getTextFontIndex(int handle) const;
 

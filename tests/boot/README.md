@@ -193,3 +193,11 @@ numbers, FixedPoints, nil and things that are not there:
 
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-arguments 'BOOT OK: arguments'
     build/cli/splashpack-cli export tests/boot/scene/arguments.scene -o tests/boot/fixture-arguments/scene_0.splashpack
+
+`fixture-uitriangle/` has a canvas of Triangle elements: flat, gouraud, textured, half-blended, one off
+the screen's left edge and one hidden. Its script checks their type (5), rect, colour and visibility,
+then plays a cutscene whose UI Position, UI Color and UI Element Visible tracks move one, recolour it
+and show the hidden one. An engine without the type fails on the position of the one off the screen:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-uitriangle 'BOOT OK: ui triangle'
+    build/cli/splashpack-cli export tests/boot/scene/uitriangle.scene -o tests/boot/fixture-uitriangle/scene_0.splashpack

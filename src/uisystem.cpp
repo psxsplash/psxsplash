@@ -11,6 +11,7 @@
 #include <psyqo/xprintf.h>
 #include "screenmode.hh"
 #include "streq.hh"
+#include "uitriangledraw.hh"
 
 namespace psxsplash {
 
@@ -48,6 +49,8 @@ void UISystem::relocate(intptr_t delta) {
     for (int ei = 0; ei < m_elementCount; ei++) {
         if (m_elements[ei].name && m_elements[ei].name[0] != '\0')
             m_elements[ei].name = reinterpret_cast<const char*>(reinterpret_cast<intptr_t>(m_elements[ei].name) + delta);
+        if (m_elements[ei].type == UIElementType::Triangle && m_elements[ei].triangle)
+            m_elements[ei].triangle = reinterpret_cast<const UITriangleData*>(reinterpret_cast<intptr_t>(m_elements[ei].triangle) + delta);
     }
     for (int fi = 0; fi < m_fontCount; fi++) {
         m_fontDescs[fi].pixelData = nullptr;
@@ -239,6 +242,11 @@ void UISystem::loadFromSplashpack(uint8_t* data, uint16_t canvasCount,
                 el.lineData.y2 = *reinterpret_cast<uint16_t*>(&typeData[6]);
 
                 break;
+            case UIElementType::Triangle: {
+                const uint32_t recordOff = *reinterpret_cast<uint32_t*>(&typeData[0]);
+                el.triangle = recordOff ? reinterpret_cast<const UITriangleData*>(data + recordOff) : nullptr;
+                break;
+            }
             default:
                 break;
             }
@@ -299,6 +307,14 @@ void UISystem::resolveLayout(const UIElement& el,
         outH = (int16_t)(by - ay + el.h);
     } else {
         outH = el.h;
+    }
+
+    // A triangle keeps its shape past the screen's edges: the drawing area
+    // cuts it there, where a clamped rect would squash it.
+    if (el.type == UIElementType::Triangle) {
+        if (outW <= 0) outW = 1;
+        if (outH <= 0) outH = 1;
+        return;
     }
 
     // Clamp to screen bounds (never draw outside the framebuffer)
@@ -546,6 +562,23 @@ void UISystem::renderElement(UIElement& el,
         }
     }
     break;
+
+    case UIElementType::Triangle: {
+        uitriangle::Shape shape;
+        if (!el.triangle || !uitriangle::resolve(*el.triangle, x, y, w, h, el.colorR, el.colorG, el.colorB, shape)) break;
+        uitriangle::sendTriangle(shape, *el.triangle, el.blend, [&]<typename Prim>(const Prim& prim) {
+            auto& frag = balloc.allocateFragment<Prim>();
+            frag.primitive = prim;
+            ot.insert(frag, 0);
+        });
+        // LIFO, as insertBlendMode: the TPage inserted last runs first.
+        if (uitriangle::needsDrawMode(shape, el.blend)) {
+            auto& tp = balloc.allocateFragment<psyqo::Prim::TPage>();
+            tp.primitive.attr = uitriangle::drawMode(shape, *el.triangle, el.blend);
+            ot.insert(tp, 0);
+        }
+        break;
+    }
 
     }
 }
@@ -925,6 +958,21 @@ const UIImageData* UISystem::getImageData(int handle) const {
     const UIElement& el = m_elements[handle];
     if (el.type != UIElementType::Image) return nullptr;
     return &el.image;
+}
+
+bool UISystem::getTriangle(int handle, const UITriangleData*& data, uitriangle::Shape& shape) const {
+    if (handle < 0 || handle >= m_elementCount) return false;
+    const UIElement& el = m_elements[handle];
+    if (el.type != UIElementType::Triangle || !el.triangle) return false;
+    int16_t x, y, w, h;
+    resolveLayout(el, x, y, w, h);
+    data = el.triangle;
+    return uitriangle::resolve(*el.triangle, x, y, w, h, el.colorR, el.colorG, el.colorB, shape);
+}
+
+UIBlend UISystem::getBlend(int handle) const {
+    if (handle < 0 || handle >= m_elementCount) return UIBlend::Opaque;
+    return m_elements[handle].blend;
 }
 
 const UIFontDesc* UISystem::getFontDesc(int fontIdx) const {

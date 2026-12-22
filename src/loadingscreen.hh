@@ -84,6 +84,10 @@ private:
     void drawImage(psyqo::GPU& gpu, int handle, int16_t x, int16_t y,
                    int16_t w, int16_t h, uint8_t r, uint8_t g, uint8_t b);
 
+    /// Draw a Triangle element via sendPrimitive, blended as in the game.
+    /// Assumes DrawingOffset is already configured for the target buffer.
+    void drawTriangle(psyqo::GPU& gpu, int handle);
+
     /// Render custom-font text via sendPrimitive (TPage + Sprite per glyph).
     /// Assumes DrawingOffset is already configured for the target buffer.
     void drawCustomText(psyqo::GPU& gpu, int handle, int16_t x, int16_t y,
