@@ -4,6 +4,9 @@
 
 #include <math.h>
 
+#include <initializer_list>
+
+#include "flatclip.hh"
 #include "shadowmath.hh"
 #include "splashpackversion.hh"
 
@@ -139,7 +142,7 @@ TEST(rim_is_a_circle) {
 // A flattened point lies on the floor plane and moved along the light.
 static void checkFlatten(int32_t sx, int32_t sz, int32_t a, int32_t b) {
     int16_t m[9] = {};
-    CHECK(flattenMatrix(sx, sz, a, b, m));
+    flattenMatrix(sx, sz, a, b, m);
     const int32_t pts[4][3] = {{0, -40960, 0}, {8192, -20480, -4096}, {-12288, -4096, 16384}, {3000, 0, -7000}};
     for (const auto& p : pts) {
         int32_t x, y, z;
@@ -157,7 +160,7 @@ static void checkFlatten(int32_t sx, int32_t sz, int32_t a, int32_t b) {
 TEST(silhouette_flatten) {
     // Straight down onto flat ground: x and z kept, y to 0.
     int16_t m[9] = {};
-    CHECK(flattenMatrix(0, 0, 0, 0, m));
+    flattenMatrix(0, 0, 0, 0, m);
     CHECK_EQ(m[0], 4096); CHECK_EQ(m[1], 0); CHECK_EQ(m[2], 0);
     CHECK_EQ(m[3], 0); CHECK_EQ(m[4], 0); CHECK_EQ(m[5], 0);
     CHECK_EQ(m[6], 0); CHECK_EQ(m[7], 0); CHECK_EQ(m[8], 4096);
@@ -166,8 +169,17 @@ TEST(silhouette_flatten) {
     checkFlatten(4096, 4096, 0, 0);
     checkFlatten(0, 0, 1024, -512);
     checkFlatten(-3000, 1500, 800, 400);
-    // A light grazing a floor that faces away from it casts nothing.
-    CHECK(!flattenMatrix(kMaxLightSlope, 0, kMaxFloorSlope, 0, m));
+    // A light grazing a floor that faces away from it is turned upright until
+    // k is a half, and every entry stays inside the GTE's 8.0 with room to
+    // rotate.
+    for (int32_t a = -4096; a <= 4096; a += 512)
+        for (int32_t b = -4096; b <= 4096; b += 512) {
+            flattenMatrix(kMaxLightSlope, kMaxLightSlope, a, b, m);
+            for (int i = 0; i < 9; i++) CHECK(m[i] > -6 * 4096 && m[i] < 6 * 4096);
+            int32_t x, y, z;
+            apply(m, 1000, -8000, -3000, x, y, z);
+            CHECK(llabs(y - (((int64_t)a * x + (int64_t)b * z) >> 12)) <= 40);
+        }
 }
 
 TEST(silhouette_sun) {
@@ -236,6 +248,74 @@ TEST(silhouette_light_mix_is_continuous) {
         px = sx; pz = sz;
     }
     CHECK_EQ(px, -800);
+    // One bobbing past the middle of the caster, over it or just beside it.
+    for (int32_t x : {0, -20, 40})
+        for (int32_t y = 1500; y >= -200; y--) {
+            int32_t sx = 6000, sz = 0;
+            mixOne(x, y, 0, 10000, 4096, sx, sz);
+            if (y < 1500) CHECK(abs(sx - px) < 128);
+            px = sx;
+        }
+}
+
+// The buckets: in front of the nearest corner, whatever the depth, but for the
+// strip by the caster's feet; the same step for the same bucket only.
+TEST(silhouette_depth_buckets) {
+    for (int32_t caster : {14, 60, 400, 3000}) {
+        int32_t bucketOf[31];
+        for (int32_t& b : bucketOf) b = -1;
+        int32_t last = 0;
+        for (int32_t z = 1; z < 9000; z++) {
+            int step = -1;
+            const int32_t b = depthBucket(caster, z, 14, step);
+            CHECK(step >= 0 && step < 31);
+            if (step < 0 || step >= 31) return;
+            CHECK(bucketOf[step] == -1 || bucketOf[step] == b);
+            bucketOf[step] = b;
+            CHECK(b >= 14 && b >= last);
+            CHECK(b <= z - 8 || b == 14 || b == caster || caster - b >= 2048);
+            CHECK(b != caster || b == 14 || z > caster + 8 - 16);
+            last = b;
+        }
+        for (int i = 0; i < 31; i++)
+            for (int j = 0; j < i; j++) CHECK(bucketOf[i] == -1 || bucketOf[i] != bucketOf[j]);
+    }
+}
+
+// Clipping: against the GPU's own arithmetic for a triangle nothing cuts, and
+// by area for one that reaches behind the camera.
+TEST(flat_clip) {
+    using namespace flatclip;
+    const Screen s = {120, 160, 120, 320, 240, 8};
+    int16_t x[kMaxCorners], y[kMaxCorners];
+    const Point whole[3] = {{-100, 50, 300}, {200, 60, 400}, {0, -80, 200}};
+    CHECK_EQ(clip(whole, s, x, y), 3);
+    CHECK_EQ(x[0], 160 - 40); CHECK_EQ(y[0], 120 + 20);
+    CHECK_EQ(x[1], 160 + 60); CHECK_EQ(y[2], 120 - 48);
+    const Point behind[3] = {{0, 0, -5}, {10, 0, 0}, {0, 10, 7}};
+    CHECK_EQ(clip(behind, s, x, y), 0);
+    const Point right[3] = {{500, 0, 100}, {600, 0, 100}, {500, 50, 100}};
+    CHECK_EQ(clip(right, s, x, y), 0);
+    // A floor strip 100 below the eye from behind the camera to far ahead:
+    // the bottom of the screen up to near the horizon.
+    const Point strip[3] = {{-100, 100, -500}, {100, 100, -500}, {0, 100, 20000}};
+    const int n = clip(strip, s, x, y);
+    CHECK(n >= 3 && n <= kMaxCorners);
+    int lowest = 0, highest = 240;
+    for (int i = 0; i < n; i++) {
+        CHECK(x[i] >= -1 && x[i] <= 320 && y[i] >= -1 && y[i] <= 240);
+        lowest = y[i] > lowest ? y[i] : lowest;
+        highest = y[i] < highest ? y[i] : highest;
+    }
+    CHECK(lowest >= 239); CHECK(highest <= 121);
+    // Every plane at once, in a big world: a full screen.
+    const Point huge[3] = {{-30000000, 30000000, -1000}, {30000000, 30000000, 1000}, {0, -60000000, 2000000}};
+    CHECK(clip(huge, s, x, y) >= 0);
+    const Point full[3] = {{-900000, -900000, 100}, {900000, -900000, 100}, {0, 1800000, 100}};
+    const int f = clip(full, s, x, y);
+    int32_t area = 0;
+    for (int i = 0; i < f; i++) { const int j = (i + 1) % f; area += x[i] * y[j] - x[j] * y[i]; }
+    CHECK(abs(area) / 2 >= 310 * 232);  // a corner may land a few pixels in from the edge
 }
 
 int main() { return psxsplash::test::runAll(); }

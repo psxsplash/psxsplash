@@ -3,6 +3,7 @@
 #include <stdint.h>
 
 #include "fade.hh"
+#include "otdepth.hh"
 
 // Shadow arithmetic, free of psyqo and the GTE so that
 // tests/host/test_shadow.cpp compiles this exact code natively. The renderer
@@ -122,13 +123,15 @@ inline uint8_t blobDarkness(uint8_t darkness, int32_t fade, int32_t edge, int32_
 // p, so it is a 3x3 matrix the renderer folds into the GTE rotation, and the
 // caster's own vertices go through RTPT unchanged.
 
-/// Light slopes are clamped to this (4.12): a light lower than about 27
-/// degrees above the horizon casts as if it were at 27 degrees.
+/// Light slopes are clamped to this along X and along Z (4.12): a lower light
+/// casts as if it stood higher.
 static constexpr int32_t kMaxLightSlope = 2 * 4096;
 /// Floor slopes are clamped to this (4.12, 45 degrees).
 static constexpr int32_t kMaxFloorSlope = 4096;
-/// Below this k (4.12) the light grazes the floor and the shadow is skipped.
-static constexpr int32_t kMinFlattenK = 1024;
+/// k (4.12) is kept to this or more by turning the light upright: where it
+/// grazes the floor the shadow would run off to infinity, and the matrix's
+/// entries past the GTE's 8.0.
+static constexpr int32_t kMinFlattenK = 2048;
 
 /// The sun's slopes, 4.12, from the shadow table's second word: two signed
 /// bytes, X then Z, in 1/64. 0 is straight down.
@@ -143,6 +146,9 @@ inline void sunSlopes(const uint8_t* table, int32_t& sx, int32_t& sz) {
 /// of its range and as it sinks level with the caster, so a shadow turns as
 /// its caster walks from one light to the next and never jumps.
 struct LightMix {
+    /// A light pulls less from below this share of its range above the caster.
+    static constexpr int kLowLightShift = 4;
+
     int32_t weight = 0;     ///< 4.12, summed
     int32_t x = 0, z = 0;  ///< weight times slope, >> 2
 
@@ -158,6 +164,9 @@ struct LightMix {
         while (r2 >= (1u << 19)) { r2 >>= 1; d2 >>= 1; }
         int32_t w = (int32_t)(((r2 - d2) << 12) / r2);
         w = (int32_t)(((uint32_t)intensity * (uint32_t)w) >> 12);
+        // Less for one hardly above the caster, whichever side it is on.
+        const int32_t low = radius >> kLowLightShift;
+        if (dy < low) w = w * dy / low;
         int32_t sx = (dx << 12) / dy, sz = (dz << 12) / dy;
         const int32_t ax = sx < 0 ? -sx : sx, az = sz < 0 ? -sz : sz;
         const int32_t steep = ax > az ? ax : az;
@@ -186,14 +195,19 @@ struct LightMix {
 inline int16_t clamp16(int32_t v) { return (int16_t)(v > 0x7FFF ? 0x7FFF : v < -0x7FFF ? -0x7FFF : v); }
 
 /// The flatten matrix (4.12, row-major) for light slopes sx, sz and floor
-/// slopes a, b. Returns false when the light grazes the floor (no shadow).
-inline bool flattenMatrix(int32_t sx, int32_t sz, int32_t a, int32_t b, int16_t out[9]) {
+/// slopes a, b.
+inline void flattenMatrix(int32_t sx, int32_t sz, int32_t a, int32_t b, int16_t out[9]) {
     if (a > kMaxFloorSlope) a = kMaxFloorSlope;
     if (a < -kMaxFloorSlope) a = -kMaxFloorSlope;
     if (b > kMaxFloorSlope) b = kMaxFloorSlope;
     if (b < -kMaxFloorSlope) b = -kMaxFloorSlope;
-    const int32_t k = 4096 - ((a * sx + b * sz) >> 12);
-    if (k < kMinFlattenK) return false;
+    int32_t k = 4096 - ((a * sx + b * sz) >> 12);
+    if (k < kMinFlattenK) {
+        const int32_t keep = ((4096 - kMinFlattenK) << 12) / (4096 - k);
+        sx = (sx * keep) >> 12;
+        sz = (sz * keep) >> 12;
+        k = 4096 - ((a * sx + b * sz) >> 12);
+    }
     out[0] = clamp16(4096 + (sx * a) / k);
     out[1] = clamp16(-(sx << 12) / k);
     out[2] = clamp16((sx * b) / k);
@@ -203,7 +217,6 @@ inline bool flattenMatrix(int32_t sx, int32_t sz, int32_t a, int32_t b, int16_t 
     out[6] = clamp16((sz * a) / k);
     out[7] = clamp16(-(sz << 12) / k);
     out[8] = clamp16(4096 + (sz * b) / k);
-    return true;
 }
 
 /// out = m * v, m 4.12, v and out in position units.
@@ -211,6 +224,37 @@ inline void apply(const int16_t m[9], int32_t vx, int32_t vy, int32_t vz, int32_
     ox = (int32_t)(((int64_t)m[0] * vx + (int64_t)m[1] * vy + (int64_t)m[2] * vz) >> 12);
     oy = (int32_t)(((int64_t)m[3] * vx + (int64_t)m[4] * vy + (int64_t)m[5] * vz) >> 12);
     oz = (int32_t)(((int64_t)m[6] * vx + (int64_t)m[7] * vy + (int64_t)m[8] * vz) >> 12);
+}
+
+// Depth order. A floor triangle goes in the bucket of its deepest corner, so
+// a shadow triangle in front of its own nearest corner's depth is drawn after
+// every floor triangle under it, however the floor is cut up. The buckets are
+// steps from the caster's: near its feet all of the shadow stays in that one,
+// which the caster draws in front of (Renderer::setCasterCap).
+
+static constexpr int kDepthSteps = 16;
+/// Step i starts this far from the caster's bucket, in SZ.
+static constexpr int16_t kDepthStep[kDepthSteps] = {0,   16,  24,  32,  48,  64,  96,   128,
+                                                    192, 256, 384, 512, 768, 1024, 1536, 2048};
+
+/// The bucket for a shadow triangle whose nearest corner is minZ, from the
+/// caster's shadow bucket (its floor point's depth less kShadowDepthBias),
+/// never under lowest. `step` is the same for two triangles exactly when the
+/// bucket is: 0..30.
+inline int32_t depthBucket(int32_t casterBucket, int32_t minZ, int32_t lowest, int& step) {
+    const int32_t rel = minZ - otdepth::kShadowDepthBias - casterBucket;
+    int i = 0;
+    if (rel < 0) {
+        // Rounded towards the camera.
+        while (i < kDepthSteps - 1 && kDepthStep[i] < -rel && casterBucket - kDepthStep[i] > lowest) i++;
+        if (-rel < kDepthStep[1]) i = 0;
+        step = kDepthSteps - 1 + i;
+        const int32_t b = casterBucket - kDepthStep[i];
+        return b < lowest ? lowest : b;
+    }
+    while (i < kDepthSteps - 1 && kDepthStep[i + 1] <= rel) i++;
+    step = kDepthSteps - 1 - i;
+    return casterBucket + kDepthStep[i];
 }
 
 }  // namespace shadowmath

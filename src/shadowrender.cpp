@@ -10,6 +10,7 @@
 #include <psyqo/primitives/rectangles.hh>
 #include <psyqo/primitives/triangles.hh>
 
+#include "flatclip.hh"
 #include "navregion.hh"
 #include "otdepth.hh"
 #include "screenfx.hh"
@@ -37,17 +38,23 @@ using psxsplash::otdepth::kShadowDepthBias;  // otdepth.hh, next to the decal bi
 static constexpr int32_t kSupportTolerance = 2;
 
 // Silhouettes: the caster's own triangles flattened onto the floor plane
-// under it along the light (shadowmath::LightMix), flat and untextured, drawn with the GPU
-// mask bit so that where its triangles overlap a pixel is darkened once.
-// Measured on an SCPH-5501: with GP0(E6h)
-// set+check two overlapping subtract triangles darken the overlap once; set
-// alone darkens it twice. A pixel that already has the bit (every pixel
-// while the trail is on, and texels with the STP bit) would block the shadow,
-// so a semi-transparent additive rectangle of colour 0 over the shadow's
-// screen box first rewrites those pixels unchanged with the bit clear.
-// Under the trail a second such rectangle with the bit forced puts it back
-// (the trail blends only pixels that carry it). The frame clear (a fill)
-// leaves every bit clear for the next frame.
+// under it along the light (shadowmath::LightMix), flat and untextured, drawn
+// with the GPU mask bit so that where triangles overlap a pixel is darkened
+// once. Measured on an SCPH-5501: with GP0(E6h) set+check two overlapping
+// subtract triangles darken the overlap once; set alone darkens it twice.
+//
+// The triangles go in several buckets (shadowmath::depthBucket), each bucket's
+// bracketed by mask and blend commands. The world drawn in between has the
+// mask off, so it covers the shadow and leaves its pixels free to be darkened
+// again, which is right: they show something else now. The frame clear (a
+// fill) leaves every bit clear. Texels with the STP bit leave it set, so a
+// shiny or semi-transparent floor takes no silhouette.
+//
+// While the trail is on every pixel has the bit, and would block the shadow.
+// Then the shadow is one bucket, and a semi-transparent additive rectangle of
+// colour 0 over its screen box first rewrites those pixels unchanged with the
+// bit clear; another with the bit forced puts it back (the trail blends only
+// pixels that carry it).
 
 void psxsplash::Renderer::prepareSilhouette(const ShadowRecord& rec, GameObject* obj, int32_t cx, int32_t middle,
                                             int32_t cz, int32_t floorY, uint16_t region, int32_t fade,
@@ -69,7 +76,7 @@ void psxsplash::Renderer::prepareSilhouette(const ShadowRecord& rec, GameObject*
     mix.finish(sx, sz);
 #endif
     ShadowDraw& d = m_shadowDraws[m_shadowDrawCount];
-    if (!shadowmath::flattenMatrix(sx, sz, a, b, d.flat)) return;
+    shadowmath::flattenMatrix(sx, sz, a, b, d.flat);
     int32_t edge = 4096;
     if (region != NAV_NO_REGION && rec.size > 0)
         edge = shadowmath::edgeFade(m_shadowNav->distanceToWalkoffEdge(cx, cz, region), rec.size);
@@ -85,12 +92,14 @@ void psxsplash::Renderer::prepareSilhouette(const ShadowRecord& rec, GameObject*
     Kernels::mvmva<Kernels::MX::RT, Kernels::MV::V0, Kernels::TV::TR>();
     psyqo::Vec3 t = readSafe<PseudoRegister::SV>();
     const int32_t centreZ = t.z.value + cameraPosition.z.value;
-    static constexpr int32_t NEAR_SZ_THRESHOLD = 4;
-    if (centreZ < NEAR_SZ_THRESHOLD) return;
+    // So far behind the camera that no shadow of its height reaches it: twice
+    // the height along each axis, and twice that again down a slope.
+    const int32_t height = obj->aabbMaxY - obj->aabbMinY;
+    if (centreZ < -6 * height - (obj->aabbMaxX - obj->aabbMinX) - (obj->aabbMaxZ - obj->aabbMinZ)) return;
     if (fogFarSZ > 0 && centreZ >= fogFarSZ) return;
     if (centreZ >= (int32_t)m_otSize) return;
     int32_t fogKeep = 4096;
-    if (m_fog.enabled) fogKeep = 4096 - shadowmath::fogAmount(centreZ, fogFarSZ);
+    if (m_fog.enabled) fogKeep = 4096 - shadowmath::fogAmount(eastl::max(centreZ, int32_t(0)), fogFarSZ);
     const uint8_t dark = shadowmath::blobDarkness(rec.darkness, fade, edge, fogKeep);
     if (dark == 0) return;
     int32_t zIndex = centreZ - kShadowDepthBias;
@@ -317,98 +326,137 @@ void psxsplash::Renderer::renderSilhouette(const ShadowDraw& d, OT& ot, Balloc& 
     int count = obj->polyCount;
 #if PSXSPLASH_FEATURE_SKIN
     const SkinAnimSet* skin = nullptr;
-    const SkinAnimState* skinState = nullptr;
+    const BakedBoneMatrix* bones = nullptr;
     for (int si = 0; si < m_skinCount && m_skinSets && m_skinStates; si++) {
         if (m_skinSets[si].gameObjectIndex != d.objectIndex) continue;
         skin = &m_skinSets[si];
-        skinState = &m_skinStates[si];
         tris = skin->polygons;
         count = skin->polyCount;
+        const SkinAnimState& state = m_skinStates[si];
+        const BakedBoneMatrix* bonesB;
+        uint16_t sf;
+        if (!SkinMesh_CurrentFrames(*skin, state, &bones, &bonesB, &sf)) return;
+        if (bonesB || SkinPose_Fading(state)) {
+            // renderSkinnedObjects's scratch: it is done with it by now.
+            SkinPose_Compute(*skin, state, s_lerpedBones);
+            bones = s_lerpedBones;
+        }
         break;
     }
 #endif
     if (tris == nullptr || count == 0) return;
     // All of it or none: a caster that does not fit what is left of the
-    // primitive buffer casts nothing this frame.
-    const size_t need = size_t(count) * sizeof(psyqo::Fragments::SimpleFragment<Triangle>) +
-                        4 * sizeof(psyqo::Fragments::SimpleFragment<TPage>) +
-                        3 * sizeof(psyqo::Fragments::SimpleFragment<MaskControl>) +
-                        2 * sizeof(psyqo::Fragments::SimpleFragment<Rectangle>);
-    if (balloc.remaining() < need) return;
+    // primitive buffer casts nothing this frame. As for the world's own
+    // triangles, an eighth stays free for what draws after them.
+    static constexpr size_t kTriangleBytes = sizeof(psyqo::Fragments::SimpleFragment<Triangle>);
+    static constexpr size_t kBracketBytes = 4 * sizeof(psyqo::Fragments::SimpleFragment<TPage>) +
+                                            3 * sizeof(psyqo::Fragments::SimpleFragment<MaskControl>) +
+                                            2 * sizeof(psyqo::Fragments::SimpleFragment<Rectangle>);
+    const size_t reserve = m_bumpSize >> 3;
+    if (balloc.remaining() < size_t(count) * kTriangleBytes + kBracketBytes + reserve) return;
 
-    const int32_t z = d.bucket;
     const bool trail = ScreenFx::get().maskForcedThisFrame();
     const int16_t screenW = currentScreen().width, screenH = currentScreen().height;
-    auto tpage = [&](TPageAttr::SemiTrans mode, bool dither) {
+    auto tpage = [&](TPageAttr::SemiTrans mode, bool dither, int32_t z) {
         auto& tp = balloc.allocateFragment<TPage>();
         tp.primitive.attr.setDithering(dither);
         tp.primitive.attr.set(mode);
         ot.insert(tp, z);
     };
-    auto maskCtl = [&](MaskControl m) {
+    auto maskCtl = [&](MaskControl m, int32_t z) {
         auto& f = balloc.allocateFragment<MaskControl>();
         f.primitive = m;
         ot.insert(f, z);
     };
-    auto clearRect = [&]() -> Rectangle& {
+    int16_t minX = 0x7FFF, maxX = -0x7FFF, minY = 0x7FFF, maxY = -0x7FFF;  // what is drawn, on screen
+    auto boxRect = [&]() {
         auto& r = balloc.allocateFragment<Rectangle>();
         r.primitive.setColor(psyqo::Color{.r = 0, .g = 0, .b = 0});
         r.primitive.setSemiTrans();
-        ot.insert(r, z);
-        return r.primitive;
+        r.primitive.position = {{.x = minX, .y = minY}};
+        r.primitive.size = {{.x = int16_t(maxX - minX + 1), .y = int16_t(maxY - minY + 1)}};
+        ot.insert(r, d.bucket);
+        return &r.primitive;
     };
 
-    // Inserted in reverse: the last one in a bucket is drawn first.
-    tpage(TPageAttr::FullBackAndFullFront, true);  // what the fog pass expects, as after a blob
+    // Inserted in reverse: the last one in a bucket is drawn first. So what
+    // ends a bucket's triangles goes in with its first one, what starts them
+    // once all are in.
+    uint32_t used = 0;
+    int32_t bucketOf[2 * shadowmath::kDepthSteps - 1];
     Rectangle* restoreRect = nullptr;
-    if (trail) {
-        restoreRect = &clearRect();
-        maskCtl(MaskControl(MaskControl::ForceSet, MaskControl::Test::No));
-        tpage(TPageAttr::FullBackAndFullFront, false);
-    } else {
-        maskCtl(MaskControl(MaskControl::FromSource, MaskControl::Test::No));
-    }
-
     const psyqo::Color colour = {.r = d.dark, .g = d.dark, .b = d.dark};
-    int16_t minX = 0x7FFF, maxX = -0x7FFF, minY = 0x7FFF, maxY = -0x7FFF;
-    static constexpr int32_t NEAR_SZ_THRESHOLD = 4;
-    auto emit = [&](psyqo::Vertex p[3], const uint32_t sz[3]) {
-        for (int k = 0; k < 3; k++)
-            if ((int32_t)sz[k] < NEAR_SZ_THRESHOLD) return;
-        // Off one edge of the screen: nothing to draw.
-        if ((p[0].x < 0 && p[1].x < 0 && p[2].x < 0) || (p[0].y < 0 && p[1].y < 0 && p[2].y < 0) ||
-            (p[0].x >= screenW && p[1].x >= screenW && p[2].x >= screenW) ||
-            (p[0].y >= screenH && p[1].y >= screenH && p[2].y >= screenH))
-            return;
-        auto& f = balloc.allocateFragment<Triangle>();
-        for (int k = 0; k < 3; k++) {
-            clampForRasterizer(p[k]);
-            if (p[k].x < minX) minX = p[k].x;
-            if (p[k].x > maxX) maxX = p[k].x;
-            if (p[k].y < minY) minY = p[k].y;
-            if (p[k].y > maxY) maxY = p[k].y;
+    auto emit = [&](const psyqo::Vertex& a, const psyqo::Vertex& b, const psyqo::Vertex& c, int32_t minZ) {
+        if (balloc.remaining() < kTriangleBytes + kBracketBytes + reserve) return;
+        int step = 0;
+        const int32_t z = trail ? d.bucket : shadowmath::depthBucket(d.bucket, minZ, WORLD_DEPTH_MIN, step);
+        if (z >= (int32_t)m_otSize) return;
+        if (!(used & (1u << step))) {
+            used |= 1u << step;
+            bucketOf[step] = z;
+            tpage(TPageAttr::FullBackAndFullFront, true, z);  // what the fog pass expects, as after a blob
+            if (trail) {
+                minX = 0, maxX = -1, minY = 0, maxY = -1;
+                restoreRect = boxRect();
+                minX = 0x7FFF, maxX = -0x7FFF, minY = 0x7FFF, maxY = -0x7FFF;
+                maskCtl(MaskControl(MaskControl::ForceSet, MaskControl::Test::No), z);
+                tpage(TPageAttr::FullBackAndFullFront, false, z);
+            } else {
+                maskCtl(MaskControl(MaskControl::FromSource, MaskControl::Test::No), z);
+            }
         }
-        f.primitive.pointA = p[0]; f.primitive.pointB = p[1]; f.primitive.pointC = p[2];
+        auto& f = balloc.allocateFragment<Triangle>();
+        f.primitive.pointA = a; f.primitive.pointB = b; f.primitive.pointC = c;
         f.primitive.setColor(colour);
         f.primitive.setSemiTrans();
         ot.insert(f, z);
+        if (trail) {
+            minX = eastl::min(minX, eastl::min(a.x, eastl::min(b.x, c.x)));
+            maxX = eastl::max(maxX, eastl::max(a.x, eastl::max(b.x, c.x)));
+            minY = eastl::min(minY, eastl::min(a.y, eastl::min(b.y, c.y)));
+            maxY = eastl::max(maxY, eastl::max(a.y, eastl::max(b.y, c.y)));
+        }
+    };
+
+    flatclip::Screen screen;
+    screen.h = m_projH;
+    screen.ofx = (int32_t)readRaw<Register::OFX, Safe>() >> 16;  // 16.16
+    screen.ofy = (int32_t)readRaw<Register::OFY, Safe>() >> 16;
+    screen.width = screenW;
+    screen.height = screenH;
+    screen.nearZ = CLIP_NEAR_Z;
+    // A projected triangle: drawn as the GTE has it when that is exact and the
+    // GPU takes it, else clipped from its view positions, which `view` gives.
+    auto draw = [&](const psyqo::Vertex p[3], const int32_t sz[3], auto&& view) {
+        const int32_t minZ = eastl::min(sz[0], eastl::min(sz[1], sz[2]));
+        if (minZ >= m_nearSZ) {
+            if ((p[0].x < 0 && p[1].x < 0 && p[2].x < 0) || (p[0].y < 0 && p[1].y < 0 && p[2].y < 0) ||
+                (p[0].x >= screenW && p[1].x >= screenW && p[2].x >= screenW) ||
+                (p[0].y >= screenH && p[1].y >= screenH && p[2].y >= screenH))
+                return;
+            if (!(outsideRasterizerRange(p[0]) | outsideRasterizerRange(p[1]) | outsideRasterizerRange(p[2]))) {
+                emit(p[0], p[1], p[2], minZ);
+                return;
+            }
+        } else if (sz[0] <= 0 && sz[1] <= 0 && sz[2] <= 0) {
+            return;
+        }
+        flatclip::Point corners[3];
+        view(corners);
+        int16_t sx[flatclip::kMaxCorners], sy[flatclip::kMaxCorners];
+        const int n = flatclip::clip(corners, screen, sx, sy);
+        for (int i = 1; i + 1 < n; i++)
+            emit({{.x = sx[0], .y = sy[0]}}, {{.x = sx[i], .y = sy[i]}}, {{.x = sx[i + 1], .y = sy[i + 1]}},
+                 eastl::max(minZ, screen.nearZ));
+    };
+    auto readView = [](flatclip::Point& v) {
+        v.x = (int32_t)readRaw<Register::MAC1, Safe>();
+        v.y = (int32_t)readRaw<Register::MAC2, Safe>();
+        v.z = (int32_t)readRaw<Register::MAC3, Safe>();
     };
 
 #if PSXSPLASH_FEATURE_SKIN
     if (skin) {
-        const BakedBoneMatrix* bonesA;
-        const BakedBoneMatrix* bonesB;
-        uint16_t sf;
-        // renderSkinnedObjects's scratch: it is done with it by now.
-        BakedBoneMatrix* posed = s_lerpedBones;
-        psyqo::Matrix33* boneRots = s_composedRots;
-        psyqo::Vec3* boneTrans = s_composedTrans;
-        if (!SkinMesh_CurrentFrames(*skin, *skinState, &bonesA, &bonesB, &sf)) return;
-        const BakedBoneMatrix* bones = bonesA;
-        if (bonesB || SkinPose_Fading(*skinState)) {
-            SkinPose_Compute(*skin, *skinState, posed);
-            bones = posed;
-        }
         const int boneCount = skin->boneCount < SKINMESH_MAX_BONES ? skin->boneCount : SKINMESH_MAX_BONES;
         for (int bi = 0; bi < boneCount; bi++) {
             const BakedBoneMatrix& bm = bones[bi];
@@ -432,25 +480,34 @@ void psxsplash::Renderer::renderSilhouette(const ShadowDraw& d, OT& ot, Balloc& 
             worldPos.x.value = obj->position.x.value + rt.x.value;
             worldPos.y.value = obj->position.y.value + rt.y.value;
             worldPos.z.value = obj->position.z.value + rt.z.value;
-            silhouetteTransform(d, worldRot, worldPos, boneRots[bi], boneTrans[bi]);
+            silhouetteTransform(d, worldRot, worldPos, s_composedRots[bi], s_composedTrans[bi]);
         }
         const uint8_t* boneIdx = skin->boneIndices;
         for (int ti = 0; ti < count; ti++) {
             const Tri& tri = tris[ti];
             const psyqo::GTE::PackedVec3* corners[3] = {&tri.v0, &tri.v1, &tri.v2};
             psyqo::Vertex p[3];
-            uint32_t sz[3];
-            for (int k = 0; k < 3; k++) {
+            int32_t sz[3];
+            auto transform = [&](int k) {
                 uint8_t b = boneIdx ? boneIdx[ti * 3 + k] : 0;
                 if (b >= boneCount) b = 0;
-                writeSafe<PseudoRegister::Rotation>(boneRots[b]);
-                writeSafe<PseudoRegister::Translation>(boneTrans[b]);
+                writeSafe<PseudoRegister::Rotation>(s_composedRots[b]);
+                writeSafe<PseudoRegister::Translation>(s_composedTrans[b]);
                 writeSafe<PseudoRegister::V0>(*corners[k]);
+            };
+            for (int k = 0; k < 3; k++) {
+                transform(k);
                 Kernels::rtps();
-                read<Register::SZ3>(&sz[k]);
+                read<Register::SZ3>(reinterpret_cast<uint32_t*>(&sz[k]));
                 read<Register::SXY2>(&p[k].packed);
             }
-            emit(p, sz);
+            draw(p, sz, [&](flatclip::Point v[3]) {
+                for (int k = 0; k < 3; k++) {
+                    transform(k);
+                    Kernels::mvmva<Kernels::MX::RT, Kernels::MV::V0, Kernels::TV::TR>();
+                    readView(v[k]);
+                }
+            });
         }
     } else
 #endif
@@ -465,32 +522,39 @@ void psxsplash::Renderer::renderSilhouette(const ShadowDraw& d, OT& ot, Balloc& 
             writeSafe<PseudoRegister::V2>(tri.v2);
             Kernels::rtpt();
             psyqo::Vertex p[3];
-            uint32_t sz[3];
-            read<Register::SZ1>(&sz[0]);
-            read<Register::SZ2>(&sz[1]);
-            read<Register::SZ3>(&sz[2]);
+            int32_t sz[3];
+            read<Register::SZ1>(reinterpret_cast<uint32_t*>(&sz[0]));
+            read<Register::SZ2>(reinterpret_cast<uint32_t*>(&sz[1]));
+            read<Register::SZ3>(reinterpret_cast<uint32_t*>(&sz[2]));
             read<Register::SXY0>(&p[0].packed);
             read<Register::SXY1>(&p[1].packed);
             read<Register::SXY2>(&p[2].packed);
-            emit(p, sz);
+            draw(p, sz, [&](flatclip::Point v[3]) {
+                Kernels::mvmva<Kernels::MX::RT, Kernels::MV::V0, Kernels::TV::TR>();
+                readView(v[0]);
+                Kernels::mvmva<Kernels::MX::RT, Kernels::MV::V1, Kernels::TV::TR>();
+                readView(v[1]);
+                Kernels::mvmva<Kernels::MX::RT, Kernels::MV::V2, Kernels::TV::TR>();
+                readView(v[2]);
+            });
         }
     }
 
-    // The screen box the triangles cover, for the mask-clear rectangles.
-    if (minX < 0) minX = 0;
-    if (minY < 0) minY = 0;
-    if (maxX > screenW - 1) maxX = screenW - 1;
-    if (maxY > screenH - 1) maxY = screenH - 1;
-    psyqo::Vertex boxPos = {{.x = minX, .y = minY}};
-    psyqo::Vertex boxSize = {{.x = 0, .y = 0}};
-    if (maxX >= minX && maxY >= minY) boxSize = {{.x = int16_t(maxX - minX + 1), .y = int16_t(maxY - minY + 1)}};
-    if (restoreRect) { restoreRect->position = boxPos; restoreRect->size = boxSize; }
-
-    maskCtl(MaskControl(MaskControl::ForceSet, MaskControl::Test::Yes));
-    tpage(TPageAttr::FullBackSubFullFront, false);
-    Rectangle& clear = clearRect();
-    clear.position = boxPos; clear.size = boxSize;
-    maskCtl(MaskControl(MaskControl::FromSource, MaskControl::Test::No));
-    tpage(TPageAttr::FullBackAndFullFront, false);
+    for (int step = 0; used != 0; step++, used >>= 1) {
+        if (!(used & 1)) continue;
+        const int32_t z = bucketOf[step];
+        maskCtl(MaskControl(MaskControl::ForceSet, MaskControl::Test::Yes), z);
+        tpage(TPageAttr::FullBackSubFullFront, false, z);
+    }
+    if (restoreRect) {
+        minX = eastl::max(minX, int16_t(0)), minY = eastl::max(minY, int16_t(0));
+        maxX = eastl::max(eastl::min(maxX, int16_t(screenW - 1)), int16_t(minX - 1));
+        maxY = eastl::max(eastl::min(maxY, int16_t(screenH - 1)), int16_t(minY - 1));
+        const Rectangle* clear = boxRect();
+        restoreRect->position = clear->position;
+        restoreRect->size = clear->size;
+        maskCtl(MaskControl(MaskControl::FromSource, MaskControl::Test::No), d.bucket);
+        tpage(TPageAttr::FullBackAndFullFront, false, d.bucket);
+    }
 }
 #endif
