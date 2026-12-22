@@ -9,7 +9,7 @@ includes("third_party/nugget/psyqo-lua")
 -- src/features.hh.
 local all_features = {"bootlogo", "net", "ui", "sprites", "skin", "cutscene", "lights", "streaming",
                       "memcard", "nav", "agents", "collision", "shadows", "backgrounds", "shine",
-                      "particles", "movie"}
+                      "particles", "movie", "music"}
 local feature_srcs = {
     bootlogo = {"src/bootlogo.cpp"},
     net = {"src/sio1.cpp", "src/pcdrvsocket.cpp", "src/netlink.cpp", "src/nettest.cpp", "src/networkmanager.cpp",
@@ -27,6 +27,7 @@ local feature_srcs = {
     movie = {"src/movieplayer.cpp", "src/movietexture.cpp", "src/srt.cpp"},
     backgrounds = {"src/backgroundsystem.cpp", "src/backgroundmath.cpp"},
     particles = {"src/particlesystem.cpp"},
+    music = {"src/songplayer.cpp", "third_party/nugget/players/xmplayer/xmplayer.c"},
 }
 
 option("features", {type = "string",

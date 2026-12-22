@@ -33,11 +33,18 @@ void AudioManager::initHardware() {
 }
 
 void AudioManager::init() {
-  initHardware();
+  // The SPU is running a song: only the other voices start over.
+  if (m_songAddr) {
+    stopAll();
+    SPU_REVERB_EN_LOW = 0;
+    SPU_REVERB_EN_HIGH = 0;
+  } else {
+    initHardware();
+  }
 
   m_nextAddr = SPU_RAM_START;
-  m_ramEnd = SPU_RAM_END;
-  m_reverbSend = 0;  // initHardware cleared EON
+  reserveTop(0);
+  m_reverbSend = 0;
 
   for (int i = 0; i < MAX_AUDIO_CLIPS; i++) {
     m_clips[i].loaded = false;
@@ -50,10 +57,31 @@ void AudioManager::reset() {
     m_clips[i].loaded = false;
   }
   m_nextAddr = SPU_RAM_START;
-  m_ramEnd = SPU_RAM_END;
+  reserveTop(0);
   m_reverbSend = 0;
   SPU_REVERB_EN_LOW = 0;
   SPU_REVERB_EN_HIGH = 0;
+}
+
+uint32_t AudioManager::reserveSong(unsigned voices, uint32_t bytes) {
+  if (voices >= MAX_VOICES || bytes > SONG_CEILING - SPU_RAM_START) return 0;
+  const uint32_t addr = (SONG_CEILING - bytes) & ~63u;
+  if (addr < m_nextAddr) return 0;
+  m_songAddr = addr;
+  m_songVoices = voices;
+  if (m_ramEnd > addr) m_ramEnd = addr;
+  // Clips on these voices are cut, and their reverb send with them.
+  m_reverbSend &= ownVoices();
+  SPU_REVERB_EN_LOW = static_cast<uint16_t>(m_reverbSend);
+  SPU_REVERB_EN_HIGH = static_cast<uint16_t>(m_reverbSend >> 16);
+  return addr;
+}
+
+void AudioManager::releaseSong() {
+  if (!m_songAddr) return;
+  psyqo::SPU::silenceChannels(0x00FFFFFFu & ~ownVoices());
+  m_songAddr = 0;
+  m_songVoices = 0;
 }
 
 bool AudioManager::loadClip(int clipIndex, const uint8_t *adpcmData,
@@ -119,8 +147,9 @@ int AudioManager::play(int clipIndex, int volume, int pan) {
     return -1;
   }
 
-  uint32_t ch = psyqo::SPU::getNextFreeChannel();
-  if (ch == psyqo::SPU::NO_FREE_CHANNEL)
+  uint32_t ch = m_songVoices;
+  while (ch < MAX_VOICES && SPU_VOICES[ch].currentVolume != 0) ch++;
+  if (ch >= MAX_VOICES)
     return -1;
 
   const AudioClip &clip = m_clips[clipIndex];
@@ -178,15 +207,15 @@ int AudioManager::play(int clipIndex, int volume, int pan) {
 }
 
 void AudioManager::stopVoice(int channel) {
-  if (channel < 0 || channel >= MAX_VOICES)
+  if (channel < static_cast<int>(m_songVoices) || channel >= MAX_VOICES)
     return;
   psyqo::SPU::silenceChannels(1u << channel);
 }
 
-void AudioManager::stopAll() { psyqo::SPU::silenceChannels(0x00FFFFFFu); }
+void AudioManager::stopAll() { psyqo::SPU::silenceChannels(ownVoices()); }
 
 void AudioManager::setVoiceVolume(int channel, int volume, int pan) {
-  if (channel < 0 || channel >= MAX_VOICES)
+  if (channel < static_cast<int>(m_songVoices) || channel >= MAX_VOICES)
     return;
   uint16_t vol = volToHw(volume);
   if (pan == 64) {

@@ -7,6 +7,7 @@
 #include "renderer.hh"
 #include "screenfx.hh"
 #include "splashpack.hh"
+#include "songplayer.hh"
 #include "streq.hh"
 #include "luaapi.hh"
 #include "luadebug.hh"
@@ -691,6 +692,10 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
     LuaAPI::IncrementFrameCount();
     // Behind a movie the game still ticks, but the drive is the movie's.
     if (!movieStreaming()) m_music.tick();
+#if PSXSPLASH_FEATURE_MUSIC
+    SongPlayer::Get().tick();
+    if (!movieStreaming()) serviceSong(gpu);
+#endif
 
     {
         uint32_t now = gpu.now();
@@ -1648,6 +1653,30 @@ void psxsplash::SceneManager::settleDrive(psyqo::GPU& gpu) {
     }
 }
 
+#if PSXSPLASH_FEATURE_MUSIC
+void psxsplash::SceneManager::serviceSong(psyqo::GPU& gpu) {
+    SongPlayer& player = SongPlayer::Get();
+    const SongPlayer::Request request = player.pending();
+    if (request == SongPlayer::Request::None) return;
+    player.clearRequest();
+    if (request == SongPlayer::Request::Stop) {
+        player.stop(m_audio);
+        return;
+    }
+    // Gameplay reads finish first, and a CD track gives the drive up: a song replaces it.
+#if PSXSPLASH_FEATURE_STREAMING
+    while (StreamReader::Get().busy()) {
+        StreamReader::Get().update();
+        gpu.pumpCallbacks();
+    }
+#endif
+    CDRomHelper::WakeDrive();
+    settleDrive(gpu);
+    player.start(player.requested(), m_audio);
+    CDRomHelper::SilenceDrive();
+}
+#endif
+
 #if PSXSPLASH_FEATURE_MOVIE
 void psxsplash::SceneManager::startMovie(psyqo::GPU& gpu) {
     const MoviePlayer::Request& request = m_movie.takeRequest();
@@ -1921,6 +1950,9 @@ void psxsplash::SceneManager::loadScene(psyqo::GPU& gpu, int sceneIndex, bool is
             m_currentSceneSize = 0;
         }
     }
+#if PSXSPLASH_FEATURE_MUSIC
+    SongPlayer::Get().compact();
+#endif
 
     if (loading.isActive()) loading.updateProgress(gpu, 10);
 
@@ -2225,7 +2257,8 @@ void psxsplash::SceneManager::uploadSpuData(uint8_t* spuData, int spuSize) {
         uint8_t  pad = *ptr++;
 
         if (sizeBytes > 0) {
-            m_audio.loadClip((int)i, ptr, sizeBytes, sampleRate, loop != 0, reverb::clipSend(pad));
+            if (!m_audio.loadClip((int)i, ptr, sizeBytes, sampleRate, loop != 0, reverb::clipSend(pad)))
+                printf("Audio: clip %d (%u bytes) does not fit in sound RAM\n", (int)i, (unsigned)sizeBytes);
             ptr += sizeBytes;
         }
 

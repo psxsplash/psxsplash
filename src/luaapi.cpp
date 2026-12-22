@@ -9,6 +9,7 @@
 #include "animation.hh"
 #include "skinmesh.hh"
 #include "sio1.hh"
+#include "songplayer.hh"
 #include "spritesystem.hh"
 #include "tilesystem.hh"
 #include "particlesystem.hh"
@@ -807,6 +808,32 @@ void LuaAPI::RegisterAll(psyqo::Lua& L, SceneManager* scene, CutscenePlayer* cut
     L.setGlobal("Cutscene");
 #else
     RegisterCompiledOut(L, "Cutscene", "cutscene");
+#endif
+
+#if PSXSPLASH_FEATURE_MUSIC
+    // ========================================================================
+    // MUSIC API
+    // ========================================================================
+    L.newTable();
+
+    L.push(Music_Play);
+    L.setField(-2, "Play");
+
+    L.push(Music_Stop);
+    L.setField(-2, "Stop");
+
+    L.push(Music_SetVolume);
+    L.setField(-2, "SetVolume");
+
+    L.push(Music_IsPlaying);
+    L.setField(-2, "IsPlaying");
+
+    L.push(Music_Position);
+    L.setField(-2, "Position");
+
+    L.setGlobal("Music");
+#else
+    RegisterCompiledOut(L, "Music", "music");
 #endif
 
 #if PSXSPLASH_FEATURE_MOVIE
@@ -4742,9 +4769,9 @@ int LuaAPI::MemCard_FreeBlocks(lua_State* L) {
 }
 
 #endif
-#if PSXSPLASH_FEATURE_MOVIE
-// The disc holds MOVIES/<NAME>.STR, so a name is what an ISO 9660 file name can be.
-static bool copyMovieName(const char* name, char* out, size_t size) {
+#if PSXSPLASH_FEATURE_MOVIE || PSXSPLASH_FEATURE_MUSIC
+// The disc holds MOVIES/<NAME>.STR and MUSIC/<NAME>.XMP, so a name is what an ISO 9660 file name can be.
+static bool copyDiscName(const char* name, char* out, size_t size) {
     size_t i = 0;
     for (; name[i]; i++) {
         char c = name[i];
@@ -4755,12 +4782,63 @@ static bool copyMovieName(const char* name, char* out, size_t size) {
     out[i] = 0;
     return i > 0;
 }
+#endif
 
+#if PSXSPLASH_FEATURE_MUSIC
+int LuaAPI::Music_Play(lua_State* L) {
+    psyqo::Lua lua(L);
+    char name[SongPlayer::c_nameSize] = {};
+    const bool ok = lua.isString(1) && copyDiscName(lua.toString(1), name, sizeof name);
+    if (ok) SongPlayer::Get().request(name);
+    lua.push(ok);
+    return 1;
+}
+
+int LuaAPI::Music_Stop(lua_State* L) {
+    SongPlayer::Get().requestStop();
+    return 0;
+}
+
+int LuaAPI::Music_SetVolume(lua_State* L) {
+    psyqo::Lua lua(L);
+    SongPlayer::Get().setVolume(static_cast<int>(lua.toNumber(1)));
+    return 0;
+}
+
+int LuaAPI::Music_IsPlaying(lua_State* L) {
+    psyqo::Lua lua(L);
+    char name[SongPlayer::c_nameSize] = {};
+    const SongPlayer& player = SongPlayer::Get();
+    if (lua.isString(1)) {
+        lua.push(copyDiscName(lua.toString(1), name, sizeof name) && player.playing(name));
+    } else {
+        lua.push(player.playing());
+    }
+    return 1;
+}
+
+int LuaAPI::Music_Position(lua_State* L) {
+    psyqo::Lua lua(L);
+    const SongPlayer& player = SongPlayer::Get();
+    if (!player.playing()) return 0;
+    // The row can turn between the two reads.
+    unsigned order, row;
+    do {
+        order = player.order();
+        row = player.row();
+    } while (order != player.order());
+    lua.pushNumber(static_cast<lua_Number>(order));
+    lua.pushNumber(static_cast<lua_Number>(row));
+    return 2;
+}
+#endif
+
+#if PSXSPLASH_FEATURE_MOVIE
 int LuaAPI::Movie_Play(lua_State* L) {
     psyqo::Lua lua(L);
 
     MoviePlayer::Request request;
-    if (!s_sceneManager || !lua.isString(1) || !copyMovieName(lua.toString(1), request.name, sizeof request.name)) {
+    if (!s_sceneManager || !lua.isString(1) || !copyDiscName(lua.toString(1), request.name, sizeof request.name)) {
         lua.push(false);
         return 1;
     }
@@ -4876,7 +4954,7 @@ int LuaAPI::Movie_PlayOn(lua_State* L) {
     psyqo::Lua lua(L);
 
     char name[9];
-    if (!s_sceneManager || !lua.isString(2) || !copyMovieName(lua.toString(2), name, sizeof name)) {
+    if (!s_sceneManager || !lua.isString(2) || !copyDiscName(lua.toString(2), name, sizeof name)) {
         lua.push(false);
         return 1;
     }
