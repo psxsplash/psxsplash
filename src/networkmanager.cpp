@@ -136,6 +136,13 @@ void NetworkManager::begin(uint32_t sceneHash, uint32_t seed, uint32_t baud, Sio
 void NetworkManager::end() {
     if (m_state == State::Connected) m_link.send(PacketType::Bye, nullptr, 0);
     m_state = State::Disconnected;
+    // The server gives the slot away on a Bye, and closes a socket's
+    // connection: the next Net.Connect() joins anew, over a new one.
+    m_isHost = false;
+    m_playerCount = 1;
+    m_localSlot = c_noSlot;
+    m_link.setLocalSlot(c_noSlot);
+    m_socket.finish();
 }
 
 void NetworkManager::resetSceneBindings() {

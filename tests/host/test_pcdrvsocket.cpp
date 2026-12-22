@@ -223,6 +223,23 @@ TEST(short_write_closes_rather_than_corrupting_the_stream) {
     CHECK(s.isOpen());
 }
 
+TEST(finish_sends_what_is_queued_and_closes) {
+    resetHost();
+    g.callCost = 400;  // a slow host: poll() would rest first
+    PcdrvSocket s(c_timedOps);
+    CHECK(s.open("127.0.0.1:6699"));
+    const uint8_t bye[3] = {1, 2, 3};
+    CHECK(s.writeAll(bye, 3));
+    s.finish();
+    CHECK(!s.isOpen());
+    CHECK_EQ(g.closes, 1);
+    CHECK_EQ(g.in[c_fdB - c_fdA].size(), 3u);
+    s.finish();  // nothing open: nothing to do
+    CHECK_EQ(g.closes, 1);
+    CHECK(s.open("127.0.0.1:6699"));  // a connection of its own
+    CHECK_EQ(g.nextStream, c_fdA + 2);
+}
+
 TEST(netlink_runs_unchanged_over_two_sockets) {
     resetHost();
     g.readLimit = 5;  // bytes dribble in, as they would over a real socket

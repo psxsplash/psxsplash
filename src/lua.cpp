@@ -32,12 +32,11 @@ extern "C" void *lua_oom_realloc(void *ptr, size_t size) {
 
 // Lua helpers
 
-static constexpr int32_t kFixedScale = 4096;
 
 // Accept FixedPoint object or plain number from Lua
 static psyqo::FixedPoint<12> readFP(psyqo::Lua& L, int idx) {
     if (psxsplash::IsFixedPointSafe(L, idx)) return L.toFixedPoint(idx);
-    return psyqo::FixedPoint<12>(static_cast<int32_t>(L.toNumber(idx) * kFixedScale), psyqo::FixedPoint<12>::RAW);
+    return psyqo::FixedPoint<12>(psxsplash::wholeToFp12(L.toNumber(idx)), psyqo::FixedPoint<12>::RAW);
 }
 
 static int gameobjectGetPosition(psyqo::Lua L) {

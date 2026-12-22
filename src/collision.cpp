@@ -212,17 +212,6 @@ void CollisionSystem::registerTriggerBox(const AABB& bounds, int16_t luaFileInde
     tb.shape = shape;
 }
 
-void CollisionSystem::updateCollider(uint16_t gameObjectIndex, const psyqo::Vec3& position,
-                                      const psyqo::Matrix33& rotation) {
-    for (int i = 0; i < m_colliderCount; i++) {
-        if (m_colliders[i].gameObjectIndex == gameObjectIndex) {
-            m_colliders[i].bounds.min = m_colliders[i].localBounds.min + position;
-            m_colliders[i].bounds.max = m_colliders[i].localBounds.max + position;
-            break;
-        }
-    }
-}
-
 int CollisionSystem::detectCollisions(const AABB& playerAABB, psyqo::Vec3& pushBack, SceneManager& scene) {
     m_resultCount = 0;
     const FP zero(0);
@@ -234,6 +223,9 @@ int CollisionSystem::detectCollisions(const AABB& playerAABB, psyqo::Vec3& pushB
     for (int i = 0; i < m_colliderCount; i++) {
         auto* go = scene.getGameObject(m_colliders[i].gameObjectIndex);
         if (go && go->isActive()) {
+            // Where the object is now.
+            m_colliders[i].bounds.min = m_colliders[i].localBounds.min + go->position;
+            m_colliders[i].bounds.max = m_colliders[i].localBounds.max + go->position;
             m_grid->insert(i, m_colliders[i].bounds);
         }
     }

@@ -39,6 +39,25 @@ moves Bone 6 m away at update 240:
 
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 300 tests/boot/fixture-agents 'BOOT OK: agents'
 
+`fixture-callbacks/` is the same scene with a cutscene and an animation of 10 frames: a callback must
+go to the play it was given to, a cutscene name that does not exist must leave the running one alone,
+and Hound must get `onTargetSeen` once when Bone, which it has heard, comes into sight, and walk once to
+where Bone was. Build it with
+`splashpack-cli build tests/boot/scene/callbacks.scene -o <dir>` and copy the three files:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 300 tests/boot/fixture-callbacks 'BOOT OK: callbacks'
+
+`fixture-colliders/` has a crate with a dynamic collider that a script puts on the player, away and
+back: its collision box must go along. Built from `tests/boot/scene/colliders.scene` as the one above:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-colliders 'BOOT OK: colliders'
+
+`inspect.lua` reads `g_inspect` (`src/inspectblock.hh`) out of the running engine's RAM, the way the
+editor's live inspector does: the block must be there once, name every object of `fixture-agents`,
+and Hound's position must change as it walks:
+
+    BOOT_DOFILE=tests/boot/inspect.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-agents 'BOOT OK: inspect'
+
 `fixture-cutscene-particles/` drives emitters from particle tracks (TrackType 24). Its three
 emitters are mesh-less and none autoplays: a cutscene bursts 7 on `Sparks` (table index 1) at frame
 10 and plays it at frame 30, an animation bursts 4 on `Spray` (index 2) at frame 5, and `Fountain`
@@ -175,3 +194,9 @@ measured from its middle:
 
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-shapes 'BOOT OK: shapes'
     build/cli/splashpack-cli export tests/boot/scene/shapes.scene -o tests/boot/fixture-shapes/scene_0.splashpack
+
+`fixture-arguments/` has a scene script that calls the Lua API with what a script can give it: whole
+numbers, FixedPoints, nil and things that are not there:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-arguments 'BOOT OK: arguments'
+    build/cli/splashpack-cli export tests/boot/scene/arguments.scene -o tests/boot/fixture-arguments/scene_0.splashpack

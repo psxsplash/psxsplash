@@ -13,6 +13,7 @@
 #include "luadebug.hh"
 #include "loadingscreen.hh"
 #include "gtemath.hh"
+#include "inspectblock.hh"
 #include "interactmath.hh"
 #include "networkmanager.hh"
 #include "memorycardmanager.hh"
@@ -74,6 +75,11 @@ static psyqo::Angle s_fastAtan2(int32_t sinVal, int32_t cosVal) {
     result.value = angle;
     return result;
 }
+
+// Found by the editor scanning RAM for its magic; layout in inspectblock.hh.
+__attribute__((used, aligned(4))) static volatile psxsplash::InspectBlock g_inspect = {
+    {'P', 'S', 'X', 'S', 'P', 'I', 'N', 'S'}, 1, 0, 0, 0, nullptr, 0, nullptr, nullptr, nullptr,
+    sizeof(psxsplash::GameObject)};
 
 void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingScreen* loading) {
     auto& gpu = Renderer::GetInstance().getGPU();
@@ -508,6 +514,11 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
 
         CollisionType type = static_cast<CollisionType>(collider->collisionType);
 
+        if (const GameObject* go = getGameObject(collider->gameObjectIndex)) {
+            bounds.min -= go->position;
+            bounds.max -= go->position;
+        }
+
         m_collisionSystem.registerCollider(
             collider->gameObjectIndex,
             bounds,
@@ -617,6 +628,15 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
     }
 
     L.OnSceneCreationEnd();
+
+    g_inspect.loads = g_inspect.loads + 1;
+    g_inspect.scene = m_currentSceneIndex;
+    g_inspect.table = m_gameObjects.data();
+    g_inspect.nameTable = m_objectNames.data();
+    g_inspect.names = m_objectNames.size();
+    g_inspect.player = &m_playerPosition;
+    g_inspect.camera = &m_currentCamera.GetPosition();
+    g_inspect.objects = m_gameObjects.size();
 
     if (loading && loading->isActive()) loading->updateProgress(gpu, 95);
 
@@ -2280,6 +2300,9 @@ void psxsplash::SceneManager::uploadSpuData(uint8_t* spuData, int spuSize) {
 }
 
 void psxsplash::SceneManager::clearScene() {
+    g_inspect.objects = 0;
+    g_inspect.names = 0;
+
 #if PSXSPLASH_FEATURE_MOVIE
     // Its target and its script go with the scene.
     m_movieTexture.stop();
@@ -2478,6 +2501,15 @@ static int findSkinAnimByObjectIndex(const psxsplash::SkinAnimSet* sets, int cou
 }
 #endif
 
+void psxsplash::SceneManager::walkToLastKnown(AgentRuntimeState& agent) {
+    if (!agent.lastKnownValid) return;
+    agent.targetPosition = agent.lastKnownPos;
+    agent.flags &= ~AGENT_FLAG_TARGET_ACTOR;
+    agent.flags |= AGENT_FLAG_MOVING;
+    agent.path.stepCount = 0;
+    agent.repathCounter  = 0;
+}
+
 void psxsplash::SceneManager::setActorAgentState(uint16_t actorId, AgentState newState) {
     auto* agentPtr = ensureAgent(actorId);
     if (!agentPtr) return;
@@ -2493,6 +2525,7 @@ void psxsplash::SceneManager::setActorAgentState(uint16_t actorId, AgentState ne
     agent.previousState = oldState;
     agent.currentState  = newState;
     agent.stateTimer    = 0;
+    if (newState == AGENT_STATE_INVESTIGATE) walkToLastKnown(agent);
 
     // Apply animation for new state
     applyAgentStateAnimation(actorId, agent, newState);
@@ -2598,31 +2631,27 @@ bool psxsplash::SceneManager::canActorHearActor(uint16_t observerActorId, uint16
 void psxsplash::SceneManager::tickAgentVisionHearing(uint16_t actorId, AgentRuntimeState& agent) {
     if ((agent.flags & (AGENT_FLAG_HAS_VISION | AGENT_FLAG_HAS_HEARING)) == 0) return;
 
-    // Throttle: check every 3 frames
+    // Throttle: check every 4th frame
     if (agent.visionCheckCounter > 0) {
         --agent.visionCheckCounter;
-        // Keep alertCountdown ticking even when not running a full vision check
-        if (agent.alertCountdown > 0) {
-            --agent.alertCountdown;
-            if (agent.alertCountdown == 0 && (agent.flags & AGENT_FLAG_TARGET_SEEN)) {
-                agent.flags &= ~AGENT_FLAG_TARGET_SEEN;
-                // Fire target-lost event
-                uint16_t lostTarget = agent.targetActorId != 0xFFFF ? agent.targetActorId : PLAYER_ACTOR_ID;
-                GameObject* go = getActorGameObject(actorId);
-                if (go) {
-                    GameObject* targetGo = (lostTarget == PLAYER_ACTOR_ID) ? nullptr : getActorGameObject(lostTarget);
-                    L.OnAgentTargetLost(go, targetGo);
-                }
-            }
-        }
         return;
     }
-    agent.visionCheckCounter = 3;
+    constexpr int kFramesPerCheck = 4;
+    agent.visionCheckCounter = kFramesPerCheck - 1;
 
     // Determine which actor to sense (designated target, or player as default)
     uint16_t senseTarget = (agent.targetActorId != 0xFFFF && isValidActor(agent.targetActorId))
                            ? agent.targetActorId
                            : PLAYER_ACTOR_ID;
+
+    // What it knew was about the target before.
+    if (agent.sensedActorId != senseTarget) {
+        agent.sensedActorId = senseTarget;
+        agent.flags &= ~AGENT_FLAG_TARGET_SEEN;
+        agent.alertCountdown = 0;
+        agent.seenFired = false;
+        agent.lastKnownValid = false;
+    }
 
     bool canSee  = (agent.flags & AGENT_FLAG_HAS_VISION)  ? canActorSeeActor(actorId, senseTarget)  : false;
     bool canHear = (agent.flags & AGENT_FLAG_HAS_HEARING) ? canActorHearActor(actorId, senseTarget) : false;
@@ -2633,31 +2662,34 @@ void psxsplash::SceneManager::tickAgentVisionHearing(uint16_t actorId, AgentRunt
     if (sensed) {
         // Record last known position
         psyqo::Vec3 targetPos;
-        if (getActorPosition(senseTarget, targetPos)) agent.lastKnownPos = targetPos;
+        if (getActorPosition(senseTarget, targetPos)) {
+            agent.lastKnownPos = targetPos;
+            agent.lastKnownValid = true;
+        }
 
         // Reset alert countdown
         agent.alertCountdown = agent.alertTimeoutFrames;
 
-        if (!wasSeen) {
-            // Newly seen/heard - fire event
-            agent.flags |= AGENT_FLAG_TARGET_SEEN;
+        agent.flags |= AGENT_FLAG_TARGET_SEEN;
+        // Also when it was heard first and comes into sight later.
+        if (canSee && !agent.seenFired) {
+            agent.seenFired = true;
             GameObject* go = getActorGameObject(actorId);
-            if (go && canSee) {
+            if (go) {
                 GameObject* targetGo = (senseTarget == PLAYER_ACTOR_ID) ? nullptr : getActorGameObject(senseTarget);
                 L.OnAgentTargetSeen(go, targetGo);
             }
         }
     } else {
-        // Not currently sensed - decrement alert countdown
-        if (agent.alertCountdown > 0) {
-            --agent.alertCountdown;
-            if (agent.alertCountdown == 0 && wasSeen) {
-                agent.flags &= ~AGENT_FLAG_TARGET_SEEN;
-                GameObject* go = getActorGameObject(actorId);
-                if (go) {
-                    GameObject* targetGo = (senseTarget == PLAYER_ACTOR_ID) ? nullptr : getActorGameObject(senseTarget);
-                    L.OnAgentTargetLost(go, targetGo);
-                }
+        // The countdown runs from the check that sensed it last.
+        agent.alertCountdown = agent.alertCountdown > kFramesPerCheck ? agent.alertCountdown - kFramesPerCheck : 0;
+        if (agent.alertCountdown == 0 && wasSeen) {
+            agent.flags &= ~AGENT_FLAG_TARGET_SEEN;
+            agent.seenFired = false;
+            GameObject* go = getActorGameObject(actorId);
+            if (go) {
+                GameObject* targetGo = (senseTarget == PLAYER_ACTOR_ID) ? nullptr : getActorGameObject(senseTarget);
+                L.OnAgentTargetLost(go, targetGo);
             }
         }
     }
@@ -2700,15 +2732,11 @@ void psxsplash::SceneManager::tickAgentStateMachine(uint16_t actorId, AgentRunti
             break;
 
         case AGENT_STATE_INVESTIGATE:
-            // Navigate to last known position
-            if ((agent.flags & AGENT_FLAG_MOVING) == 0) {
-                psyqo::Vec3 zero = {};
-                // lastKnownPos should have been set when target was last seen
-                agent.targetPosition = agent.lastKnownPos;
-                agent.flags &= ~AGENT_FLAG_TARGET_ACTOR;
-                agent.flags |= AGENT_FLAG_MOVING;
-                agent.path.stepCount = 0;
-                agent.repathCounter  = 0;
+            // It set off when it entered the state. Again only when it saw or
+            // heard its target somewhere else since.
+            if ((agent.flags & AGENT_FLAG_MOVING) == 0 &&
+                (agent.targetPosition.x != agent.lastKnownPos.x || agent.targetPosition.z != agent.lastKnownPos.z)) {
+                walkToLastKnown(agent);
             }
             break;
 

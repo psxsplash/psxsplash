@@ -74,11 +74,11 @@ void CutscenePlayer::init(Cutscene* cutscenes, int count, Camera* camera, AudioM
 
 bool CutscenePlayer::play(const char* name, bool loop) {
     if (!name || !m_cutscenes) return false;
-    m_loop = loop;
 
     for (int i = 0; i < m_count; i++) {
         if (m_cutscenes[i].name && streq(m_cutscenes[i].name, name)) {
             m_active    = &m_cutscenes[i];
+            m_loop      = loop;
             m_frame     = 0;
             m_subFrame  = 0;
             m_nextAudio = 0;
