@@ -39,6 +39,12 @@ moves Bone 6 m away at update 240:
 
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 300 tests/boot/fixture-agents 'BOOT OK: agents'
 
+`inspect.lua` reads `g_inspect` (`src/inspectblock.hh`) out of the running engine's RAM, the way the
+editor's live inspector does: the block must be there once, name every object of `fixture-agents`,
+and Hound's position must change as it walks:
+
+    BOOT_DOFILE=tests/boot/inspect.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-agents 'BOOT OK: inspect'
+
 `fixture-cutscene-particles/` drives emitters from particle tracks (TrackType 24). Its three
 emitters are mesh-less and none autoplays: a cutscene bursts 7 on `Sparks` (table index 1) at frame
 10 and plays it at frame 30, an animation bursts 4 on `Spray` (index 2) at frame 5, and `Fountain`
