@@ -42,6 +42,7 @@ PERFMAP_BIN := $(BUILD)/perfmap_tests
 FADE_BIN   := $(BUILD)/fade_tests
 SHADOW_BIN := $(BUILD)/shadow_tests
 SHINE_BIN  := $(BUILD)/shine_tests
+FACING_BIN := $(BUILD)/facing_tests
 JUMP_BIN   := $(BUILD)/jump_tests
 SKIN_BIN   := $(BUILD)/skinpose_tests
 CAMROT_BIN := $(BUILD)/camrot_tests
@@ -99,6 +100,9 @@ $(PERFMAP_BIN): test_perfmap.cpp testing.hh compat.hh $(SRC_DIR)/perfmap.hh | $(
 	$(CXX) $(CXXFLAGS) -o $@ test_perfmap.cpp
 $(FADE_BIN): test_fade.cpp testing.hh compat.hh $(SRC_DIR)/fade.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_fade.cpp
+$(FACING_BIN): test_facing.cpp testing.hh compat.hh $(SRC_DIR)/facing.hh isqrt_host.cpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ test_facing.cpp isqrt_host.cpp
+
 $(SHADOW_BIN): test_shadow.cpp testing.hh compat.hh $(SRC_DIR)/shadowmath.hh $(SRC_DIR)/splashpackversion.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_shadow.cpp
 $(DECAL_BIN): test_decal.cpp testing.hh compat.hh $(SRC_DIR)/otdepth.hh | $(BUILD)
@@ -183,7 +187,7 @@ $(ROOMHIDE_BIN): test_roomhide.cpp testing.hh compat.hh $(SRC_DIR)/roommath.hh |
 $(GEN_BIN): gen_vectors.cpp mocktransport.hh compat.hh $(NET_SRCS) | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ gen_vectors.cpp $(NET_SRCS)
 
-test: $(TEST_BIN) $(SPRITE_BIN) $(TILE_BIN) $(LIGHT_BIN) $(STREAM_BIN) $(SCREEN_BIN) $(BG_BIN) $(PERFMAP_BIN) $(FADE_BIN) $(JUMP_BIN) $(SHADOW_BIN) $(SHINE_BIN) $(REVERB_BIN) $(DECAL_BIN) $(SCREENFX_BIN) $(INPUT_BIN) $(PALCYCLE_BIN) $(PARTICLE_BIN) $(PEVENT_BIN) $(CMDKEYS_BIN) $(LUADEBUG_BIN) $(PCNET_BIN) $(SRT_BIN) $(BLEND_BIN) $(TEXTRI_BIN) $(SKIN_BIN) $(CDDA_BIN) $(MOVE_BIN) $(ACTIONS_BIN) $(NAVMATH_BIN) $(CAMROT_BIN) $(ROOMHIDE_BIN) $(INTERACT_BIN) $(AGENT_BIN)
+test: $(TEST_BIN) $(SPRITE_BIN) $(TILE_BIN) $(LIGHT_BIN) $(STREAM_BIN) $(SCREEN_BIN) $(BG_BIN) $(PERFMAP_BIN) $(FADE_BIN) $(JUMP_BIN) $(SHADOW_BIN) $(SHINE_BIN) $(REVERB_BIN) $(DECAL_BIN) $(SCREENFX_BIN) $(INPUT_BIN) $(PALCYCLE_BIN) $(PARTICLE_BIN) $(PEVENT_BIN) $(CMDKEYS_BIN) $(LUADEBUG_BIN) $(PCNET_BIN) $(SRT_BIN) $(BLEND_BIN) $(TEXTRI_BIN) $(SKIN_BIN) $(CDDA_BIN) $(MOVE_BIN) $(ACTIONS_BIN) $(NAVMATH_BIN) $(CAMROT_BIN) $(ROOMHIDE_BIN) $(INTERACT_BIN) $(AGENT_BIN) $(FACING_BIN)
 	@echo "== netlink =="
 	@$(TEST_BIN)
 	@echo "== pcdrvsocket =="
@@ -204,6 +208,8 @@ test: $(TEST_BIN) $(SPRITE_BIN) $(TILE_BIN) $(LIGHT_BIN) $(STREAM_BIN) $(SCREEN_
 	@$(PERFMAP_BIN)
 	@echo "== fade =="
 	@$(FADE_BIN)
+	@echo "== facing =="
+	@$(FACING_BIN)
 	@echo "== shadow =="
 	@$(SHADOW_BIN)
 	@echo "== shine =="

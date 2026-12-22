@@ -25,6 +25,7 @@ constexpr uint16_t NO_COMPONENT = 0xFFFF;
  *        so not drawn (still active: it collides and triggers)
  * Bit 16: dynamicLit - point lights are applied to this mesh at runtime
  * Bit 17: dynamicLitSmooth - ... per vertex rather than per triangle
+ * Bits 18-19: facing - drawn turned to the camera (facing.hh Mode)
  */
 class GameObject final {
     static constexpr uint32_t kActive = 0x01;
@@ -96,6 +97,11 @@ class GameObject final {
     static constexpr uint32_t DYNAMIC_LIT_SMOOTH_BIT = 0x20000;
     bool isDynamicLitSmooth() const { return (flagsAsInt & DYNAMIC_LIT_SMOOTH_BIT) != 0; }
     
+    // Bits 18 and 19: drawn turned to the camera, a facing::Mode. The object's
+    // rotation is left alone. Skinned meshes ignore it.
+    static constexpr uint32_t FACING_SHIFT = 18;
+    uint32_t facing() const { return (flagsAsInt >> FACING_SHIFT) & 3; }
+
     // Component checks
     bool hasInteractable() const { return interactableIndex != NO_COMPONENT; }
 };

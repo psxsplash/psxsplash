@@ -318,7 +318,7 @@ class Renderer final {
     };
     ColourLut m_colourLuts[MAX_SCENE_LIGHTS];
     const uint32_t* colourLutFor(int sceneIndex);
-    void prepareObjectLights(const GameObject* obj);
+    void prepareObjectLights(const GameObject* obj, const psyqo::Matrix33& drawn);
 #endif
 
 #if PSXSPLASH_FEATURE_SHADOWS
@@ -426,6 +426,10 @@ class Renderer final {
                                                     const Tri& tri, int32_t zIndex, unsigned kind, Balloc& balloc);
 
     psyqo::Vec3 computeCameraViewPos();
+    void prepareFacing();
+    void composeFacing(const GameObject* obj, const psyqo::Matrix33& turn, psyqo::Matrix33* out);
+    // facing.hh, by mode (UPRIGHT, FULL): world to world, and with the view on top.
+    psyqo::Matrix33 m_facingTurn[2], m_facingView[2];
     void setupObjectTransform(GameObject* obj, const psyqo::Vec3& cameraPosition);
 
     // The additive fog pass over a textured triangle.
