@@ -87,6 +87,11 @@ TEST(table_parse_keeps_blobs_and_silhouettes) {
     CHECK_EQ(out[1].gameObjectIndex, 4);
     CHECK_EQ(out[1].mode, SHADOW_SILHOUETTE);
     CHECK_EQ(out[1].darkness, 200);
+    putRecord(t + 12, 4, SHADOW_SILHOUETTE_CLOSED, 200, 20, 102);
+    CHECK_EQ(parseTable(t, 500, out, 4), 3);
+    CHECK_EQ(out[1].mode, SHADOW_SILHOUETTE_CLOSED);
+    putRecord(t + 12, 4, SHADOW_SILHOUETTE_CLOSED + 1, 200, 20, 102);
+    CHECK_EQ(parseTable(t, 500, out, 4), 2);
     // The cap.
     CHECK_EQ(parseTable(t, 500, out, 1), 1);
     // Empty table.
@@ -284,8 +289,18 @@ TEST(silhouette_depth_buckets) {
 
 // Clipping: against the GPU's own arithmetic for a triangle nothing cuts, and
 // by area for one that reaches behind the camera.
-static int clip(const flatclip::Point v[3], const flatclip::Screen& s, const flatclip::Range& r, int16_t* x, int16_t* y) {
-    return flatclip::clip(v, flatclip::boundsOf(v), s, r, true, x, y);
+// A triangle's part of a box in depth and across, projected.
+struct Range {
+    int32_t nearZ, farZ = 0x3FFFFFFF, minX = -0x3FFFFFFF, maxX = 0x3FFFFFFF;
+};
+static int clip(const flatclip::Point v[3], const flatclip::Screen& s, const Range& r, int16_t* x, int16_t* y, bool edges = true) {
+    using namespace flatclip;
+    Poly p{{v[0], v[1], v[2]}, 3}, out, part;
+    halves(p, &Point::x, r.minX, out, part);
+    halves(part, &Point::x, r.maxX, p, out);
+    halves(p, &Point::z, r.nearZ, out, part);
+    halves(part, &Point::z, r.farZ, p, out);
+    return project(p, s, 8, edges, x, y);
 }
 
 TEST(flat_clip) {
@@ -323,8 +338,8 @@ TEST(flat_clip) {
     }
     // And across.
     for (int32_t at = -90; at < 190; at += 7) {
-        const int left = ::clip(whole, s, {8, 0x7fffffff, -0x7fffffff, at}, x, y);
-        const int right = ::clip(whole, s, {8, 0x7fffffff, at, 0x7fffffff}, fx, fy);
+        const int left = ::clip(whole, s, {8, 0x3FFFFFFF, -0x3FFFFFFF, at}, x, y);
+        const int right = ::clip(whole, s, {8, 0x3FFFFFFF, at, 0x3FFFFFFF}, fx, fy);
         int shared = 0;
         for (int i = 0; i < left; i++)
             for (int j = 0; j < right; j++) shared += x[i] == fx[j] && y[i] == fy[j];
@@ -373,15 +388,14 @@ TEST(flat_clip_without_the_screen_edges) {
             p.x = pick(-150, 150) * p.z / s.h;
             p.y = pick(-110, 110) * p.z / s.h;
         }
-        const Bounds b = boundsOf(v);
         const int32_t z = pick(200, 800), at = pick(-300, 300);
-        const Range parts[4] = {{z, 0x7fffffff, -0x7fffffff, at}, {z, 0x7fffffff, at}, {8, z, -0x7fffffff, at}, {8, z, at}};
+        const ::Range parts[4] = {{z, 0x3FFFFFFF, -0x3FFFFFFF, at}, {z, 0x3FFFFFFF, at}, {8, z, -0x3FFFFFFF, at}, {8, z, at}};
         int16_t x[kMaxCorners], y[kMaxCorners], ex[kMaxCorners], ey[kMaxCorners];
-        const int whole = area(x, y, flatclip::clip(v, b, s, {8}, false, x, y));
+        const int whole = area(x, y, ::clip(v, s, {8}, x, y, false));
         int32_t sum = 0, pieces = 0;
-        for (const Range& r : parts) {
-            const int n = flatclip::clip(v, b, s, r, false, x, y);
-            CHECK_EQ(flatclip::clip(v, b, s, r, true, ex, ey), n);
+        for (const ::Range& r : parts) {
+            const int n = ::clip(v, s, r, x, y, false);
+            CHECK_EQ(::clip(v, s, r, ex, ey), n);
             for (int k = 0; k < n; k++) CHECK(x[k] == ex[k] && y[k] == ey[k]);
             pieces += n >= 3;
             sum += n >= 3 ? area(x, y, n) : 0;

@@ -105,7 +105,7 @@ void psxsplash::Renderer::prepareSilhouette(const ShadowRecord& rec, GameObject*
     if (dark == 0) return;
     int32_t zIndex = centreZ - kShadowDepthBias;
     if (zIndex < WORLD_DEPTH_MIN) zIndex = WORLD_DEPTH_MIN;
-    d.obj = obj; d.bucket = zIndex; d.dark = dark; d.mode = SHADOW_SILHOUETTE;
+    d.obj = obj; d.bucket = zIndex; d.dark = dark; d.mode = rec.mode;
     d.objectIndex = rec.gameObjectIndex;
     d.floorX = cx; d.floorY = floorY; d.floorZ = cz;
     // The caster's footprint in view space: how far it comes nearer than the
@@ -133,7 +133,7 @@ void psxsplash::Renderer::prepareShadows(eastl::vector<GameObject*>& objects, co
     const bool nav = m_shadowNav != nullptr && m_shadowNav->isLoaded();
     for (int si = 0; si < m_shadowCount; si++) {
         const ShadowRecord& rec = m_shadows[si];
-        if ((rec.mode != SHADOW_BLOB && rec.mode != SHADOW_SILHOUETTE) || rec.gameObjectIndex >= objects.size())
+        if (!isShadow(rec.mode) || rec.gameObjectIndex >= objects.size())
             continue;
         GameObject* obj = objects[rec.gameObjectIndex];
         if (obj == nullptr || !obj->isActive()) continue;
@@ -156,7 +156,7 @@ void psxsplash::Renderer::prepareShadows(eastl::vector<GameObject*>& objects, co
         }
         const int32_t fade = shadowmath::heightFade(floorY - bottom, rec.fadeHeight);
         if (fade == 0) continue;
-        if (rec.mode == SHADOW_SILHOUETTE) {
+        if (rec.mode != SHADOW_BLOB) {
             prepareSilhouette(rec, obj, cx, middle, cz, floorY, region, fade, cameraPosition, fogFarSZ);
             continue;
         }
@@ -267,7 +267,7 @@ void psxsplash::Renderer::renderShadows(OT& ot, Balloc& balloc) {
     m_casterCap = kNoCasterCap;
     for (int di = 0; di < m_shadowDrawCount; di++) {
         const ShadowDraw& d = m_shadowDraws[di];
-        if (d.mode == SHADOW_SILHOUETTE) {
+        if (d.mode != SHADOW_BLOB) {
             renderSilhouette(d, ot, balloc);
             continue;
         }
@@ -442,49 +442,61 @@ void psxsplash::Renderer::renderSilhouette(const ShadowDraw& d, OT& ot, Balloc& 
     // A triangle nearer than besideCut anywhere may be both under the caster and
     // in front of it or beside it.
     const int32_t besideCut = shadowmath::depthCut(d.bucket, 0);
+    const bool closed = d.mode == SHADOW_SILHOUETTE_CLOSED;
     // A projected triangle: drawn as the GTE has it when that is exact and the
     // GPU takes it, else clipped from its view positions, which `view` gives.
     auto draw = [&](const psyqo::Vertex p[3], const int32_t sz[3], auto&& view) {
         const int32_t minZ = eastl::min(sz[0], eastl::min(sz[1], sz[2]));
         const int32_t maxZ = eastl::max(sz[0], eastl::max(sz[1], sz[2]));
         const bool cutUp = !trail && minZ < besideCut && maxZ > d.cut;
-        bool edges = true;  // clipped to the screen as well
+        bool clip = true;  // to the screen
         if (minZ >= m_nearSZ) {
             if ((p[0].x < 0 && p[1].x < 0 && p[2].x < 0) || (p[0].y < 0 && p[1].y < 0 && p[2].y < 0) ||
                 (p[0].x >= screenW && p[1].x >= screenW && p[2].x >= screenW) ||
                 (p[0].y >= screenH && p[1].y >= screenH && p[2].y >= screenH))
                 return;
-            edges = outsideRasterizerRange(p[0]) | outsideRasterizerRange(p[1]) | outsideRasterizerRange(p[2]);
-            if (!cutUp && !edges) {
+            clip = outsideRasterizerRange(p[0]) | outsideRasterizerRange(p[1]) | outsideRasterizerRange(p[2]);
+            if (!clip) {
+                // Seen edge on, or the back of a closed mesh.
+                Kernels::nclip();
+                const int32_t area = (int32_t)readRaw<Register::MAC0, Safe>();
+                if (area == 0 || (area < 0 && closed)) return;
+            }
+            if (!cutUp && !clip) {
                 emit(p[0], p[1], p[2], minZ, besideCut);
                 return;
             }
         } else if (maxZ <= 0) {
             return;
         }
-        flatclip::Point corners[3];
-        view(corners);
-        const flatclip::Bounds bounds = flatclip::boundsOf(corners);
-        int16_t sx[flatclip::kMaxCorners], sy[flatclip::kMaxCorners];
-        auto piece = [&](const flatclip::Range& range, int32_t cut) {
-            const int n = flatclip::clip(corners, bounds, screen, range, edges, sx, sy);
+        flatclip::Poly whole;
+        whole.n = 3;
+        view(whole.v);
+        const int32_t nearest = eastl::max(minZ, CLIP_NEAR_Z);
+        auto piece = [&](const flatclip::Poly& poly, int32_t from, int32_t cut) {
+            int16_t sx[flatclip::kMaxCorners], sy[flatclip::kMaxCorners];
+            const int n = poly.n < 3 ? 0 : flatclip::project(poly, screen, CLIP_NEAR_Z, clip, sx, sy);
             for (int i = 1; i + 1 < n; i++)
-                emit({{.x = sx[0], .y = sy[0]}}, {{.x = sx[i], .y = sy[i]}}, {{.x = sx[i + 1], .y = sy[i + 1]}},
-                     eastl::max(minZ, range.nearZ), cut);
+                emit({{.x = sx[0], .y = sy[0]}}, {{.x = sx[i], .y = sy[i]}}, {{.x = sx[i + 1], .y = sy[i + 1]}}, from, cut);
         };
-        auto twoPieces = [&](int32_t cut, int32_t minX, int32_t maxX) {
-            if (cut > CLIP_NEAR_Z) piece({cut, 0x7FFFFFFF, minX, maxX}, cut);
-            piece({CLIP_NEAR_Z, cut > CLIP_NEAR_Z ? cut : 0x7FFFFFFF, minX, maxX}, cut);
+        auto byDepth = [&](const flatclip::Poly& poly, int32_t cut) {
+            if (cut <= nearest) return piece(poly, nearest, cut);
+            flatclip::Poly nearer, further;
+            flatclip::halves(poly, &flatclip::Point::z, cut, nearer, further);
+            piece(further, cut, cut);
+            piece(nearer, nearest, cut);
         };
-        static constexpr int32_t kAny = 0x7FFFFFFF;
         if (!cutUp) {
-            piece({CLIP_NEAR_Z}, besideCut);
+            piece(whole, nearest, besideCut);
         } else if (d.cut == besideCut) {
-            twoPieces(besideCut, -kAny, kAny);
+            byDepth(whole, besideCut);
         } else {
-            twoPieces(d.cut, d.minX, d.maxX);
-            twoPieces(besideCut, -kAny, d.minX);
-            twoPieces(besideCut, d.maxX, kAny);
+            flatclip::Poly left, rest, middle, right;
+            flatclip::halves(whole, &flatclip::Point::x, d.minX, left, rest);
+            flatclip::halves(rest, &flatclip::Point::x, d.maxX, middle, right);
+            byDepth(middle, d.cut);
+            byDepth(left, besideCut);
+            byDepth(right, besideCut);
         }
     };
     auto readView = [](flatclip::Point& v) {
