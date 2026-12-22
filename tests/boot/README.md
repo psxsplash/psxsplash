@@ -174,3 +174,9 @@ measured from its middle:
 
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-shapes 'BOOT OK: shapes'
     build/cli/splashpack-cli export tests/boot/scene/shapes.scene -o tests/boot/fixture-shapes/scene_0.splashpack
+
+`fixture-arguments/` has a scene script that calls the Lua API with what a script can give it: whole
+numbers, FixedPoints, nil and things that are not there:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-arguments 'BOOT OK: arguments'
+    build/cli/splashpack-cli export tests/boot/scene/arguments.scene -o tests/boot/fixture-arguments/scene_0.splashpack

@@ -6,19 +6,18 @@
 
 namespace psxsplash {
 
+// A whole number in 4.12. From 524288 up it stays at the largest: the product
+// would wrap in 32 bits.
+constexpr int32_t wholeToFp12(lua_Number n) {
+    return n > 0x7FFFF ? 0x7FFFFFFF : n < -0x80000 ? -0x7FFFFFFF - 1 : static_cast<int32_t>(n) * 4096;
+}
+
 /**
- * Stack-safe replacement for psyqo::Lua::isFixedPoint().
+ * Whether the value at idx is a FixedPoint, for any kind of value.
  *
- * psyqo-lua's isFixedPoint() probes the value's metatable with
- * lua_getmetatable, which pushes nothing when the value has no metatable, yet
- * it unconditionally pop(2)s afterwards. Called on a table that has no
- * metatable (e.g. an ordinary nested save table) it therefore underflows the
- * Lua stack and discards the value being examined -- the following lua_type()
- * then reads past the top and reports the value as unsupported userdata.
- *
- * A FixedPoint is always a table carrying the psyqo.FixedPoint metatable, so we
- * only delegate to isFixedPoint() once a metatable is known to be present,
- * which is the case where it is stack-balanced.
+ * psyqo::Lua::isFixedPoint() used to pop two values it had not pushed when a
+ * table had no metatable. The metatable is checked here first, so it does not
+ * matter which psyqo-lua this is built with.
  */
 inline bool IsFixedPointSafe(psyqo::Lua& lua, int idx) {
     if (!lua.isTable(idx)) return false;
@@ -304,7 +303,7 @@ private:
     // Entity.SetPosition(object, {x, y, z})
     static int Entity_SetPosition(lua_State* L);
     
-    // Entity.GetRotationY(object) -> number (radians)
+    // Entity.GetRotationY(object) -> number in pi units (1 = 180 degrees)
     static int Entity_GetRotationY(lua_State* L);
     
     // Entity.SetRotationY(object, angle) -> nil
@@ -485,13 +484,14 @@ private:
     // Camera.GetPosition() -> {x, y, z}
     static int Camera_GetPosition(lua_State* L);
     
-    // Camera.SetPosition(x, y, z)
+    // Camera.SetPosition({x, y, z})
     static int Camera_SetPosition(lua_State* L);
     
     // Camera.GetRotation() -> {x, y, z}
     static int Camera_GetRotation(lua_State* L);
     
-    // Camera.SetRotation(x, y, z)
+    // Camera.SetRotation({x, y, z})
+    // In pi units (1 = 180 degrees).
     static int Camera_SetRotation(lua_State* L);
     
     // Camera.GetForward() 
@@ -509,7 +509,7 @@ private:
     // Camera.MoveRight(step) 
     static int Camera_MoveRight(lua_State* L);
 
-    // Camera.FollowPsxPlayer 
+    // Camera.FollowPsxPlayer(follow)
     static int Camera_FollowPsxPlayer(lua_State* L);
 
     // Camera.SetFollowTarget(actor)
@@ -581,7 +581,7 @@ private:
     // Audio.Stop(channelId)
     static int Audio_Stop(lua_State* L);
     
-    // Audio.SetVolume(channelId, volume)
+    // Audio.SetVolume(channelId, volume [, pan])
     static int Audio_SetVolume(lua_State* L);
     
     // Audio.StopAll()
@@ -603,10 +603,11 @@ private:
     // Audio.StopCDDA()
     static int Audio_StopCDDA(lua_State* L);
 
-    // Audio.TellCDDA()
+    // Audio.TellCDDA(callback)
+    // Calls callback(seconds), a FixedPoint, once the drive has answered; not when no track plays.
     static int Audio_TellCDDA(lua_State* L);
 
-    // Audio.SetCDDAVolume()
+    // Audio.SetCDDAVolume(left, right)
     static int Audio_SetCDDAVolume(lua_State* L);
     
     // ========================================================================
@@ -614,6 +615,7 @@ private:
     // ========================================================================
     
     // Debug.Log(message)
+    // Takes any value, as print does.
     static int Debug_Log(lua_State* L);
     
     // Debug.DrawLine(start, end, color) - draws debug line next frame
@@ -636,6 +638,9 @@ private:
     // MATH API - Additional math functions
     // ========================================================================
     
+    // Clamp, Lerp, Abs, Min and Max take whole numbers and give a whole number;
+    // with a FixedPoint among the arguments they give a FixedPoint.
+
     // Math.Clamp(value, min, max)
     static int Math_Clamp(lua_State* L);
     
@@ -654,13 +659,13 @@ private:
     // Math.Max(a, b)  
     static int Math_Max(lua_State* L);
     
-    // Math.Cos(value)
+    // Math.Cos(degrees)
     static int Math_Cos(lua_State* L);
 
-    // Math.Sin(value)
+    // Math.Sin(degrees)
     static int Math_Sin(lua_State* L);
 
-    // Math.Convert3DTo2D(x, y, z) -> screenX, screenY, visible
+    // Math.Convert3DTo2D({x, y, z}) -> screenX, screenY, visible
     static int Math_Convert3DTo2D(lua_State* L);
 
     // ========================================================================
@@ -730,6 +735,7 @@ private:
     static int Persist_Get(lua_State* L);
     
     // Persist.Set(key, value)
+    // A whole number, or true (read back as 1), under a key of up to 31 characters, 16 keys at most. nil and false take the key out.
     static int Persist_Set(lua_State* L);
     
     // Reset all persistent data
@@ -946,6 +952,8 @@ private:
     // PLAYER API - Controlling the PsxPlayer
     // ========================================================================
     
+    // Player.SetPosition({x, y, z}) or Player.SetPosition(x, y, z)
+    // Of the three, a FixedPoint is in world units as the table's are, a whole number in 1/4096ths of one.
     static int Player_SetPosition(lua_State* L);
     static int Player_GetPosition(lua_State* L);
     static int Player_SetRotation(lua_State* L);
