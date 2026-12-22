@@ -1,96 +1,69 @@
 #pragma once
 
-#include <psyqo/primitives/common.hh>
-#include <psyqo/primitives/misc.hh>
-#include <psyqo/primitives/triangles.hh>
+#include <stdint.h>
 
 #include "uiblend.hh"
 #include "uitriangle.hh"
 
-// The GPU primitives of a Triangle canvas element, shared by the ordering
-// table path (uisystem.cpp) and the loading screen (loadingscreen.cpp).
+// The GPU packets of a Triangle canvas element, shared by the ordering table
+// path (uisystem.cpp) and the loading screen (loadingscreen.cpp), and free of
+// psyqo so tests/host/test_uitriangle.cpp reads the words they send.
 
 namespace psxsplash {
 namespace uitriangle {
 
+/// The GP0 words of one command; psyqo takes it as a primitive.
+template <int N>
+struct Packet {
+    uint32_t words[N];
+};
+
 /// The draw mode a Triangle needs set before it (GP0 E1). Only that command
 /// changes the dither bit, which a shaded or textured triangle follows, and an
 /// untextured one also takes its blend mode from it. An opaque flat one needs none.
-inline bool needsDrawMode(const Shape& s, UIBlend blend) {
+constexpr bool needsDrawMode(const Shape& s, UIBlend blend) {
     return s.gouraud || s.textured || blend != UIBlend::Opaque;
 }
 
 /// The texture page, colour mode and blend of a Triangle, dithering off.
-inline psyqo::PrimPieces::TPageAttr drawMode(const Shape& s, const UITriangleData& t, UIBlend blend) {
-    psyqo::PrimPieces::TPageAttr tpage;
-    if (s.textured) {
-        tpage.setPageX(t.texpageX);
-        tpage.setPageY(t.texpageY);
-        switch (t.bitDepth) {
-        case 0: tpage.set(psyqo::Prim::TPageAttr::Tex4Bits); break;
-        case 1: tpage.set(psyqo::Prim::TPageAttr::Tex8Bits); break;
-        default: tpage.set(psyqo::Prim::TPageAttr::Tex16Bits); break;
-        }
+constexpr uint16_t texturePage(const Shape& s, const UITriangleData& t, UIBlend blend) {
+    uint32_t page = 0;
+    if (s.textured) page = (t.texpageX & 15) | (t.texpageY & 1) << 4 | (t.bitDepth < 2 ? t.bitDepth : 2) << 7;
+    if (blend != UIBlend::Opaque) page |= uiblend::gpuMode(blend) << 5;
+    return (uint16_t)page;
+}
+
+constexpr Packet<1> drawMode(const Shape& s, const UITriangleData& t, UIBlend blend) {
+    return {{0xe1000000u | texturePage(s, t, blend)}};
+}
+
+/// The triangle's own command: per point its colour (one for all three when
+/// flat), its position and its texel, the CLUT beside the first texel and the
+/// texture page beside the second.
+template <bool Gouraud, bool Textured>
+constexpr auto trianglePacket(const Shape& s, const UITriangleData& t, UIBlend blend) {
+    Packet<4 + (Gouraud ? 2 : 0) + (Textured ? 3 : 0)> p{};
+    const uint32_t beside[3] = {(uint32_t)(t.clutY << 6 | t.clutX) & 0xffff, texturePage(s, t, blend), 0};
+    int n = 0;
+    for (int i = 0; i < 3; i++) {
+        if (i == 0 || Gouraud) p.words[n++] = s.rgb[i][0] | s.rgb[i][1] << 8 | s.rgb[i][2] << 16;
+        p.words[n++] = (uint16_t)s.x[i] | (uint32_t)(uint16_t)s.y[i] << 16;
+        if (Textured) p.words[n++] = s.uv[i][0] | s.uv[i][1] << 8 | beside[i] << 16;
     }
-    if (blend != UIBlend::Opaque)
-        tpage.set(static_cast<psyqo::Prim::TPageAttr::SemiTrans>(uiblend::gpuMode(blend)));
-    tpage.setDithering(false);
-    return tpage;
+    p.words[0] |= 0x20000000u | (Gouraud ? 0x10000000u : 0) | (Textured ? 0x04000000u : 0) |
+                  (blend != UIBlend::Opaque ? 0x02000000u : 0);
+    return p;
 }
 
-inline psyqo::Color pointColor(const Shape& s, int i) {
-    return psyqo::Color{.r = s.rgb[i][0], .g = s.rgb[i][1], .b = s.rgb[i][2]};
-}
-
-template <typename Prim>
-void setShape(Prim& p, const Shape& s, UIBlend blend) {
-    p.pointA.x = s.x[0]; p.pointA.y = s.y[0];
-    p.pointB.x = s.x[1]; p.pointB.y = s.y[1];
-    p.pointC.x = s.x[2]; p.pointC.y = s.y[2];
-    if constexpr (requires { p.colorB; }) {
-        p.setColorA(pointColor(s, 0));
-        p.setColorB(pointColor(s, 1));
-        p.setColorC(pointColor(s, 2));
-    } else {
-        p.setColor(pointColor(s, 0));
-    }
-    if (blend == UIBlend::Opaque) p.setOpaque();
-    else p.setSemiTrans();
-}
-
-template <typename Prim>
-void setTexture(Prim& p, const UITriangleData& t, const psyqo::PrimPieces::TPageAttr& tpage) {
-    p.uvA.u = t.uv[0][0]; p.uvA.v = t.uv[0][1];
-    p.uvB.u = t.uv[1][0]; p.uvB.v = t.uv[1][1];
-    p.uvC.u = t.uv[2][0]; p.uvC.v = t.uv[2][1];
-    p.tpage = tpage;
-    p.clutIndex = psyqo::PrimPieces::ClutIndex(t.clutX, t.clutY);
-}
-
-/// Hands the triangle's one primitive to `send`: flat or gouraud, textured or not.
+/// Hands the triangle's one packet to `send`: flat or gouraud, textured or not.
 template <typename Send>
-void sendTriangle(const Shape& s, const UITriangleData& t, UIBlend blend, Send&& send) {
+constexpr void sendTriangle(const Shape& s, const UITriangleData& t, UIBlend blend, Send&& send) {
     if (s.textured) {
-        const psyqo::PrimPieces::TPageAttr tpage = drawMode(s, t, blend);
-        if (s.gouraud) {
-            psyqo::Prim::GouraudTexturedTriangle p;
-            setShape(p, s, blend);
-            setTexture(p, t, tpage);
-            send(p);
-        } else {
-            psyqo::Prim::TexturedTriangle p;
-            setShape(p, s, blend);
-            setTexture(p, t, tpage);
-            send(p);
-        }
-    } else if (s.gouraud) {
-        psyqo::Prim::GouraudTriangle p;
-        setShape(p, s, blend);
-        send(p);
+        if (s.gouraud) send(trianglePacket<true, true>(s, t, blend));
+        else send(trianglePacket<false, true>(s, t, blend));
     } else {
-        psyqo::Prim::Triangle p;
-        setShape(p, s, blend);
-        send(p);
+        if (s.gouraud) send(trianglePacket<true, false>(s, t, blend));
+        else send(trianglePacket<false, false>(s, t, blend));
     }
 }
 

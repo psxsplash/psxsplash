@@ -702,6 +702,30 @@
     },
     {
      "type": "box",
+     "name": "wide",
+     "visible": true,
+     "rect": [
+      0,
+      226,
+      0,
+      8
+     ],
+     "anchorMin": [
+      0.25,
+      0
+     ],
+     "anchorMax": [
+      0.75,
+      0
+     ],
+     "color": [
+      0.094118,
+      0.12549,
+      0.219608
+     ]
+    },
+    {
+     "type": "box",
      "name": "stripe",
      "visible": true,
      "rect": [

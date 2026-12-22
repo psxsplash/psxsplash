@@ -24,6 +24,13 @@ function onUpdate(self, dt)
         local r, g, b = UI.GetColor(el("flat"))
         check(r == 240 and g == 160 and b == 40, "colour of flat")
         check(UI.IsVisible(el("flat")) and not UI.IsVisible(el("late")), "visibility at the start")
+        -- Moving a stretched element keeps the size it had (it has the colour of what is behind it).
+        w, h = UI.GetSize(el("wide"))
+        check(w == 160 and h == 8, "size of wide is " .. tostring(w) .. ", " .. tostring(h))
+        UI.SetPosition(el("wide"), 10, 226)
+        x, y = UI.GetPosition(el("wide"))
+        w, h = UI.GetSize(el("wide"))
+        check(x == 10 and y == 226 and w == 160 and h == 8, "moved, wide is " .. tostring(w) .. " wide at " .. tostring(x))
         -- What only a drawn box or image has leaves a triangle alone.
         UI.SetFrame(el("textured"), 1)
         UI.SetProgress(el("flat"), 50)

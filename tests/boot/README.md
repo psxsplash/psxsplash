@@ -196,6 +196,7 @@ numbers, FixedPoints, nil and things that are not there:
 
 `fixture-uitriangle/` has a canvas of Triangle elements: flat, gouraud, textured, half-blended, one off
 the screen's left edge and one hidden. Its script checks their type (5), rect, colour and visibility,
+that a stretched box keeps its size when UI.SetPosition moves it,
 then plays a cutscene whose UI Position, UI Color and UI Element Visible tracks move one, recolour it
 and show the hidden one. An engine without the type fails on the position of the one off the screen:
 

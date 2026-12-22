@@ -237,9 +237,7 @@ void LoadingScreen::drawTriangle(psyqo::GPU& gpu, int handle) {
     if (!m_ui.getTriangle(handle, data, shape)) return;
     const UIBlend blend = m_ui.getBlend(handle);
     if (uitriangle::needsDrawMode(shape, blend)) {
-        psyqo::Prim::TPage tp;
-        tp.attr = uitriangle::drawMode(shape, *data, blend);
-        gpu.sendPrimitive(tp);
+        gpu.sendPrimitive(uitriangle::drawMode(shape, *data, blend));
     }
     uitriangle::sendTriangle(shape, *data, blend, [&](const auto& prim) { gpu.sendPrimitive(prim); });
 }
