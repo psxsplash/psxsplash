@@ -12,7 +12,8 @@
 //
 // Both modes turn with the direction the camera looks, not towards the point
 // it stands at. One view matrix then serves every object of a mode, and a flat
-// mesh has one depth all over, so the GPU's affine mapping does not warp it.
+// mesh has one depth all over (FULL, or UPRIGHT under a level camera), so the
+// GPU's affine mapping does not warp it.
 namespace psxsplash::facing {
 
 enum Mode : uint32_t {
