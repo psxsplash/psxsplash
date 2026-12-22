@@ -41,7 +41,7 @@ struct SPLASHPACKTriggerBox {
     int32_t maxX, maxY, maxZ;
     int16_t luaFileIndex;
     uint8_t reverbPreset;  // reverb.hh preset id while the player is inside, 0 = not a reverb zone (was padding)
-    uint8_t padding;
+    uint8_t shape;  // triggershape.hh, 0 = the box itself (was padding)
     // GameObject index + 1 of the entity the box moves with, 0 = fixed in the
     // world (was padding, so older packs read 0). The bounds are still written
     // in world space; the engine keeps them as an offset from where the entity

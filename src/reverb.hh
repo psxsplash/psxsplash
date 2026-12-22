@@ -184,7 +184,7 @@ class ReverbSystem {
     // would overlap them is treated as off).
     void begin(uint8_t sceneDefault, bool cdReverb, uint32_t clipsEnd);
     void addZone(int32_t minX, int32_t minY, int32_t minZ,
-                 int32_t maxX, int32_t maxY, int32_t maxZ, uint8_t preset, uint8_t box);
+                 int32_t maxX, int32_t maxY, int32_t maxZ, uint8_t preset, uint8_t box, uint8_t shape);
     // The preset of the innermost zone the box touches, 0 when none. Bit n of
     // disabledBoxes set = trigger box n is off, and its zone with it.
     uint8_t zoneAt(int32_t minX, int32_t minY, int32_t minZ,
@@ -204,7 +204,8 @@ class ReverbSystem {
         int32_t minX, minY, minZ, maxX, maxY, maxZ;
         uint32_t size;
         uint8_t preset;
-        uint8_t box;  // trigger box index
+        uint8_t box;    // trigger box index
+        uint8_t shape;  // triggershape.hh
     };
     Zone m_zones[kMaxZones];
     int m_zoneCount = 0;
