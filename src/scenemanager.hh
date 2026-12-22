@@ -409,8 +409,7 @@ namespace psxsplash {
         bool getActorLastKnownPos(uint16_t actorId, psyqo::Vec3& outPos) const {
             auto* ag = findAgent(actorId);
             if (!ag) return false;
-            // Only valid if target was ever seen
-            if ((ag->flags & AGENT_FLAG_HAS_VISION) == 0) return false;
+            if (!ag->lastKnownValid) return false;
             outPos = ag->lastKnownPos;
             return true;
         }
@@ -860,6 +859,7 @@ namespace psxsplash {
             uint8_t  visionCheckCounter = 0;
             // ---- IDs ----
             uint16_t targetActorId    = 0xFFFF;
+            uint16_t sensedActorId    = 0xFFFF;  // whom the alert state below is about
             // ---- Timers ----
             uint16_t stateTimer       = 0;   // frames in current state
             uint16_t alertCountdown   = 0;   // frames until onTargetLost fires
@@ -870,9 +870,11 @@ namespace psxsplash {
             psyqo::FixedPoint<12, uint16_t> visionRange  = 0;  // 0 = disabled
             int16_t  visionCosAngle   = 0;   // fp12 dot threshold (4096=0 deg, 0=90 deg, -4096=180 deg)
             psyqo::FixedPoint<12, uint16_t> hearingRange = 0;  // 0 = disabled
-            uint16_t alertTimeoutFrames = 0;
+            uint16_t alertTimeoutFrames = 90;  // the editor's default, for an agent made by a script
             uint8_t  visionRegionDepth = 0;  // max nav region BFS hops for LOS
             bool     targetArrived    = false;  // onTargetReached fired for the followed actor (agentmath)
+            bool     seenFired        = false;  // onTargetSeen fired since the target was last lost
+            bool     lastKnownValid   = false;  // lastKnownPos was set
             // ---- Per-state animation clips ----
             uint8_t  stateAnimClip[AGENT_STATE_COUNT] = {};  // 0xFF = none
             // ---- Positions ----
@@ -901,6 +903,8 @@ namespace psxsplash {
         void tickAgents();
         void tickAgentStateMachine(uint16_t actorId, AgentRuntimeState& agent);
         void tickAgentVisionHearing(uint16_t actorId, AgentRuntimeState& agent);
+        // Sets the agent going to its last known position, if it has one.
+        static void walkToLastKnown(AgentRuntimeState& agent);
         void fireAgentEvent(uint16_t actorId, const char* eventName);
         void fireAgentEventWithArg(uint16_t actorId, const char* eventName, uint16_t argActorId);
         void fireAgentEventWithIndex(uint16_t actorId, const char* eventName, int argInt);

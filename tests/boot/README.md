@@ -39,6 +39,14 @@ moves Bone 6 m away at update 240:
 
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 300 tests/boot/fixture-agents 'BOOT OK: agents'
 
+`fixture-callbacks/` is the same scene with a cutscene and an animation of 10 frames: a callback must
+go to the play it was given to, a cutscene name that does not exist must leave the running one alone,
+and Hound must get `onTargetSeen` once when Bone, which it has heard, comes into sight, and walk once to
+where Bone was. Build it with
+`splashpack-cli build tests/boot/scene/callbacks.scene -o <dir>` and copy the three files:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 300 tests/boot/fixture-callbacks 'BOOT OK: callbacks'
+
 `inspect.lua` reads `g_inspect` (`src/inspectblock.hh`) out of the running engine's RAM, the way the
 editor's live inspector does: the block must be there once, name every object of `fixture-agents`,
 and Hound's position must change as it walks:

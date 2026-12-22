@@ -66,6 +66,14 @@ static lua_Number toWhole(psyqo::Lua& L, int idx) {
     return IsFixedPointSafe(L, idx) ? (L.toFixedPoint(idx).value + 2048) >> 12 : L.toNumber(idx);
 }
 
+// The state a callback runs in later: L may be a coroutine, gone by then.
+static lua_State* mainState(lua_State* L) {
+    lua_rawgeti(L, LUA_REGISTRYINDEX, LUA_RIDX_MAINTHREAD);
+    lua_State* main = lua_tothread(L, -1);
+    lua_pop(L, 1);
+    return main;
+}
+
 // A colour channel or another byte: clamped, where a cast would wrap 256 to 0.
 static uint8_t toByte(lua_Number v) { return v < 0 ? 0 : v > 255 ? 255 : static_cast<uint8_t>(v); }
 
@@ -4215,13 +4223,16 @@ int LuaAPI::Math_Cos(lua_State* L)
 {
     psyqo::Lua lua(L);
 
-    if (!lua.isNumber(1))
-    {
+    psyqo::Angle angle;
+    if (IsFixedPointSafe(lua, 1)) {
+        // 4.12 degrees to 1024ths of pi: * 1024 / 180 / 4096.
+        angle.value = lua.toFixedPoint(1).value / 720;
+    } else if (lua.isNumber(1)) {
+        const int32_t degrees = static_cast<int32_t>(lua.toNumber(1)) % 360;
+        angle.value = degrees * 1024 / 180;
+    } else {
         return 0;
     }
-
-    int value = (int)lua.toNumber(1);
-    psyqo::Angle angle = ((uint32_t)value * (2.0_pi)) / 360;
 
     auto result = s_trig.cos(angle);
 
@@ -4234,13 +4245,16 @@ int LuaAPI::Math_Sin(lua_State* L)
 {
     psyqo::Lua lua(L);
 
-    if (!lua.isNumber(1))
-    {
+    psyqo::Angle angle;
+    if (IsFixedPointSafe(lua, 1)) {
+        // 4.12 degrees to 1024ths of pi: * 1024 / 180 / 4096.
+        angle.value = lua.toFixedPoint(1).value / 720;
+    } else if (lua.isNumber(1)) {
+        const int32_t degrees = static_cast<int32_t>(lua.toNumber(1)) % 360;
+        angle.value = degrees * 1024 / 180;
+    } else {
         return 0;
     }
-
-    int value = (int)lua.toNumber(1);
-    psyqo::Angle angle = ((uint32_t)value * (2.0_pi)) / 360;
 
     auto result = s_trig.sin(angle);
 
@@ -4983,15 +4997,16 @@ int LuaAPI::Cutscene_Play(lua_State* L) {
         }
     }
 
-    // Clear any previous callback before starting a new cutscene
-    int oldRef = s_cutscenePlayer->getOnCompleteRef();
-    if (oldRef != LUA_NOREF) {
-        luaL_unref(L, LUA_REGISTRYINDEX, oldRef);
+    s_cutscenePlayer->setLuaState(mainState(L));
+    if (!s_cutscenePlayer->play(name, loop)) {
+        // The one that is playing goes on, with its callback.
+        printf("Cutscene.Play: no cutscene '%s'\n", name);
+        if (onCompleteRef != LUA_NOREF) luaL_unref(L, LUA_REGISTRYINDEX, onCompleteRef);
+        return 0;
     }
-
-    s_cutscenePlayer->setLuaState(L);
+    int oldRef = s_cutscenePlayer->getOnCompleteRef();
+    if (oldRef != LUA_NOREF) luaL_unref(L, LUA_REGISTRYINDEX, oldRef);
     s_cutscenePlayer->setOnCompleteRef(onCompleteRef);
-    s_cutscenePlayer->play(name, loop);
     return 0;
 }
 
@@ -5043,11 +5058,13 @@ int LuaAPI::Animation_Play(lua_State* L) {
         }
     }
 
-    s_animationPlayer->setLuaState(L);
-    s_animationPlayer->play(name, loop);
-
-    if (onCompleteRef != LUA_NOREF) {
-        s_animationPlayer->setOnCompleteRef(name, onCompleteRef);
+    s_animationPlayer->setLuaState(mainState(L));
+    const int slot = s_animationPlayer->play(name, loop);
+    if (slot < 0) {
+        printf("Animation.Play: no animation '%s', or too many are playing\n", name);
+        if (onCompleteRef != LUA_NOREF) luaL_unref(L, LUA_REGISTRYINDEX, onCompleteRef);
+    } else {
+        s_animationPlayer->setOnCompleteRef(slot, onCompleteRef);
     }
 
     return 0;

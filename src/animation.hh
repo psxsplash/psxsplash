@@ -31,8 +31,9 @@ public:
     void init(Animation* animations, int count, UISystem* uiSystem = nullptr,
               SceneManager* sceneMgr = nullptr, Controls* controls = nullptr);
 
-    /// Play animation by name. Returns false if not found or no free slots.
-    bool play(const char* name, bool loop = false);
+    /// Play animation by name. Returns the slot it plays in, for setOnCompleteRef,
+    /// or -1 if not found or no free slots.
+    int play(const char* name, bool loop = false);
 
     /// Stop all instances of animation by name.
     void stop(const char* name);
@@ -44,7 +45,7 @@ public:
     bool isPlaying(const char* name) const;
 
     /// Set a Lua callback for the next play() call.
-    void setOnCompleteRef(const char* name, int ref);
+    void setOnCompleteRef(int slot, int ref) { m_slots[slot].onCompleteRef = ref; }
 
     /// Set the lua_State for callbacks.
     void setLuaState(lua_State* L) { m_luaState = L; }
