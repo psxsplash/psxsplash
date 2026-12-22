@@ -81,7 +81,6 @@ private:
     void applySlotFrame(ActiveSlot& slot);
     void captureInitialValues(Animation* anim);
     void fireSlotComplete(ActiveSlot& slot);
-    void callSlotComplete(int ref);
 };
 
 }  // namespace psxsplash

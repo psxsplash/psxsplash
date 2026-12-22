@@ -2426,20 +2426,22 @@ static void PushStickAxis(psyqo::Lua& lua, int16_t v) {
     lua.push(psyqo::FixedPoint<12>(static_cast<int32_t>(v) * 4096 / 127, psyqo::FixedPoint<12>::RAW));
 }
 
-int LuaAPI::Input_GetAnalog(lua_State* L) {
-    psyqo::Lua lua(L);
-    Controls* c = InputPlayer(lua, 1, s_sceneManager);
+// Both axes of the stick named by argument idx (1 is the right one), 0 and 0 without a pad.
+static int PushStick(psyqo::Lua& lua, Controls* c, int idx) {
     if (!c) {
         lua.pushNumber(0);
         lua.pushNumber(0);
         return 2;
     }
-    int stick = lua.isNumber(2) ? static_cast<int>(lua.toNumber(2)) : 0;
-    int16_t x = stick == 1 ? c->getRightStickX() : c->getLeftStickX();
-    int16_t y = stick == 1 ? c->getRightStickY() : c->getLeftStickY();
-    PushStickAxis(lua, x);
-    PushStickAxis(lua, y);
+    const bool right = lua.isNumber(idx) && static_cast<int>(lua.toNumber(idx)) == 1;
+    PushStickAxis(lua, right ? c->getRightStickX() : c->getLeftStickX());
+    PushStickAxis(lua, right ? c->getRightStickY() : c->getLeftStickY());
     return 2;
+}
+
+int LuaAPI::Input_GetAnalog(lua_State* L) {
+    psyqo::Lua lua(L);
+    return PushStick(lua, InputPlayer(lua, 1, s_sceneManager), 2);
 }
 
 // The stick threshold as a fraction of full deflection: 1 (or a FixedPoint
@@ -2559,55 +2561,12 @@ int LuaAPI::Input_IsHeldPlayer2(lua_State* L) {
 
 int LuaAPI::Input_GetAnalogPlayer1(lua_State* L) {
     psyqo::Lua lua(L);
-    
-    if (!s_sceneManager) {
-        lua.pushNumber(0);
-        lua.pushNumber(0);
-        return 2;
-    }
-    
-    int stick = lua.isNumber(1) ? static_cast<int>(lua.toNumber(1)) : 0;
-    auto& controls = s_sceneManager->getControlsPlayer1();
-    
-    int16_t x, y;
-    if (stick == 1) {
-        x = controls.getRightStickX();
-        y = controls.getRightStickY();
-    } else {
-        x = controls.getLeftStickX();
-        y = controls.getLeftStickY();
-    }
-    
-    PushStickAxis(lua, x);
-    PushStickAxis(lua, y);
-    return 2;
+    return PushStick(lua, s_sceneManager ? &s_sceneManager->getControlsPlayer1() : nullptr, 1);
 }
 
 int LuaAPI::Input_GetAnalogPlayer2(lua_State* L) {
     psyqo::Lua lua(L);
-
-    if (!s_sceneManager) {
-        lua.pushNumber(0);
-        lua.pushNumber(0);
-        return 2;
-    }
-
-    int stick = lua.isNumber(1) ? static_cast<int>(lua.toNumber(1)) : 0;
-    auto& controls = s_sceneManager->getControlsPlayer2();
-
-    int16_t x, y;
-    if (stick == 1) {
-        x = controls.getRightStickX();
-        y = controls.getRightStickY();
-    }
-    else {
-        x = controls.getLeftStickX();
-        y = controls.getLeftStickY();
-    }
-
-    PushStickAxis(lua, x);
-    PushStickAxis(lua, y);
-    return 2;
+    return PushStick(lua, s_sceneManager ? &s_sceneManager->getControlsPlayer2() : nullptr, 1);
 }
 
 int LuaAPI::Input_BindToActor(lua_State* L) {
@@ -3700,111 +3659,26 @@ int LuaAPI::Camera_GetForward(lua_State* L) {
     return 1;
 }
 
-int LuaAPI::Camera_MoveForward(lua_State* L) {
+// Moves the camera by argument 1 along one of its own axes: row 0 is right, row 2 forward.
+static int moveCamera(lua_State* L, SceneManager* sceneManager, int row, int sign) {
     psyqo::Lua lua(L);
+    if (!sceneManager || lua.isNoneOrNil(1)) return 0;
 
-    if (!s_sceneManager || lua.isNoneOrNil(1)) return 0;
-
-    psyqo::FixedPoint<12> stepAmount = readFP(lua, 1);
-
-    auto& cam = s_sceneManager->getCamera();
-
-    psyqo::Matrix33 camRotationMatrix = cam.GetRotation();
-
-    psyqo::FixedPoint<12> fwdX = camRotationMatrix.vs[2].x * stepAmount;
-    psyqo::FixedPoint<12> fwdY = camRotationMatrix.vs[2].y * stepAmount;
-    psyqo::FixedPoint<12> fwdZ = camRotationMatrix.vs[2].z * stepAmount;
-    
-    psyqo::Vec3 pos = cam.GetPosition();
-
-    pos.x = pos.x + fwdX;
-    pos.y = pos.y + fwdY;
-    pos.z = pos.z + fwdZ;
-
-    cam.SetPosition(pos.x,pos.y,pos.z);
-
+    const psyqo::FixedPoint<12> step = readFP(lua, 1);
+    auto& cam = sceneManager->getCamera();
+    const psyqo::Vec3 axis = cam.GetRotation().vs[row];
+    const psyqo::Vec3 pos = cam.GetPosition();
+    cam.SetPosition(pos.x + axis.x * step * sign, pos.y + axis.y * step * sign, pos.z + axis.z * step * sign);
     return 0;
 }
 
-int LuaAPI::Camera_MoveBackward(lua_State* L) {
-    psyqo::Lua lua(L);
+int LuaAPI::Camera_MoveForward(lua_State* L) { return moveCamera(L, s_sceneManager, 2, 1); }
 
-    if (!s_sceneManager || lua.isNoneOrNil(1)) return 0;
+int LuaAPI::Camera_MoveBackward(lua_State* L) { return moveCamera(L, s_sceneManager, 2, -1); }
 
-    psyqo::FixedPoint<12> stepAmount = readFP(lua, 1);
+int LuaAPI::Camera_MoveLeft(lua_State* L) { return moveCamera(L, s_sceneManager, 0, -1); }
 
-    auto& cam = s_sceneManager->getCamera();
-
-    psyqo::Matrix33 camRotationMatrix = cam.GetRotation();
-
-    psyqo::FixedPoint<12> fwdX = camRotationMatrix.vs[2].x * stepAmount;
-    psyqo::FixedPoint<12> fwdY = camRotationMatrix.vs[2].y * stepAmount;
-    psyqo::FixedPoint<12> fwdZ = camRotationMatrix.vs[2].z * stepAmount;
-    
-    psyqo::Vec3 pos = cam.GetPosition();
-
-    pos.x = pos.x - fwdX;
-    pos.y = pos.y - fwdY;
-    pos.z = pos.z - fwdZ;
-
-    cam.SetPosition(pos.x,pos.y,pos.z);
-
-    return 0;
-}
-
-int LuaAPI::Camera_MoveLeft(lua_State* L) {
-    psyqo::Lua lua(L);
-
-    if (!s_sceneManager || lua.isNoneOrNil(1)) return 0;
-
-    psyqo::FixedPoint<12> stepAmount = readFP(lua, 1);
-
-    auto& cam = s_sceneManager->getCamera();
-
-    psyqo::Matrix33 camRotationMatrix = cam.GetRotation();
-
-    // Use the camera's right vector for strafing; negate it to move left.
-    psyqo::FixedPoint<12> rightX = camRotationMatrix.vs[0].x * stepAmount;
-    psyqo::FixedPoint<12> rightY = camRotationMatrix.vs[0].y * stepAmount;
-    psyqo::FixedPoint<12> rightZ = camRotationMatrix.vs[0].z * stepAmount;
-
-    psyqo::Vec3 pos = cam.GetPosition();
-
-    pos.x = pos.x - rightX;
-    pos.y = pos.y - rightY;
-    pos.z = pos.z - rightZ;
-
-    cam.SetPosition(pos.x,pos.y,pos.z);
-
-    return 0;
-}
-
-int LuaAPI::Camera_MoveRight(lua_State* L) {
-    psyqo::Lua lua(L);
-
-    if (!s_sceneManager || lua.isNoneOrNil(1)) return 0;
-
-    psyqo::FixedPoint<12> stepAmount = readFP(lua, 1);
-
-    auto& cam = s_sceneManager->getCamera();
-
-    psyqo::Matrix33 camRotationMatrix = cam.GetRotation();
-
-    // Use the camera's right vector for strafing; negate it to move left.
-    psyqo::FixedPoint<12> rightX = camRotationMatrix.vs[0].x * stepAmount;
-    psyqo::FixedPoint<12> rightY = camRotationMatrix.vs[0].y * stepAmount;
-    psyqo::FixedPoint<12> rightZ = camRotationMatrix.vs[0].z * stepAmount;
-
-    psyqo::Vec3 pos = cam.GetPosition();
-
-    pos.x = pos.x + rightX;
-    pos.y = pos.y + rightY;
-    pos.z = pos.z + rightZ;
-
-    cam.SetPosition(pos.x,pos.y,pos.z);
-
-    return 0;
-}
+int LuaAPI::Camera_MoveRight(lua_State* L) { return moveCamera(L, s_sceneManager, 0, 1); }
 
 int LuaAPI::Camera_FollowPsxPlayer(lua_State* L) {
     psyqo::Lua lua(L);
@@ -4246,47 +4120,33 @@ int LuaAPI::Math_Max(lua_State* L) {
     return pushMath(lua, a > b ? a : b, fixed);
 }
 
-int LuaAPI::Math_Cos(lua_State* L)
-{
-    psyqo::Lua lua(L);
-
-    psyqo::Angle angle;
-    if (IsFixedPointSafe(lua, 1)) {
+// An angle in degrees, whole or FixedPoint. False if the argument is neither.
+static bool readDegrees(psyqo::Lua& lua, int idx, psyqo::Angle& angle) {
+    if (IsFixedPointSafe(lua, idx)) {
         // 4.12 degrees to 1024ths of pi: * 1024 / 180 / 4096.
-        angle.value = lua.toFixedPoint(1).value / 720;
-    } else if (lua.isNumber(1)) {
-        const int32_t degrees = static_cast<int32_t>(lua.toNumber(1)) % 360;
+        angle.value = lua.toFixedPoint(idx).value / 720;
+    } else if (lua.isNumber(idx)) {
+        const int32_t degrees = static_cast<int32_t>(lua.toNumber(idx)) % 360;
         angle.value = degrees * 1024 / 180;
     } else {
-        return 0;
+        return false;
     }
+    return true;
+}
 
-    auto result = s_trig.cos(angle);
-
-    lua.push(result);
-
+int LuaAPI::Math_Cos(lua_State* L) {
+    psyqo::Lua lua(L);
+    psyqo::Angle angle;
+    if (!readDegrees(lua, 1, angle)) return 0;
+    lua.push(s_trig.cos(angle));
     return 1;
 }
 
-int LuaAPI::Math_Sin(lua_State* L)
-{
+int LuaAPI::Math_Sin(lua_State* L) {
     psyqo::Lua lua(L);
-
     psyqo::Angle angle;
-    if (IsFixedPointSafe(lua, 1)) {
-        // 4.12 degrees to 1024ths of pi: * 1024 / 180 / 4096.
-        angle.value = lua.toFixedPoint(1).value / 720;
-    } else if (lua.isNumber(1)) {
-        const int32_t degrees = static_cast<int32_t>(lua.toNumber(1)) % 360;
-        angle.value = degrees * 1024 / 180;
-    } else {
-        return 0;
-    }
-
-    auto result = s_trig.sin(angle);
-
-    lua.push(result);
-
+    if (!readDegrees(lua, 1, angle)) return 0;
+    lua.push(s_trig.sin(angle));
     return 1;
 }
 
