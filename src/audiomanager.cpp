@@ -66,7 +66,7 @@ void AudioManager::reset() {
 uint32_t AudioManager::reserveSong(unsigned voices, uint32_t bytes) {
   if (voices >= MAX_VOICES || bytes > SONG_CEILING - SPU_RAM_START) return 0;
   const uint32_t addr = (SONG_CEILING - bytes) & ~63u;
-  if (addr < m_nextAddr) return 0;
+  if (addr < getClipsEnd()) return 0;
   m_songAddr = addr;
   m_songVoices = voices;
   if (m_ramEnd > addr) m_ramEnd = addr;

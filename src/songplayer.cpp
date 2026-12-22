@@ -111,7 +111,7 @@ bool SongPlayer::start(const char* name, AudioManager& audio) {
     if (ok) {
         address = audio.reserveSong(channels, (header(song)->sampleBytes + 63) & ~63u);
         ok = address != 0;
-        if (!ok) printf("Music: %s does not fit in sound RAM above the scene's clips\n", name);
+        if (!ok) printf("Music: %s does not fit in sound RAM above the clips and banks\n", name);
     }
     if (ok) {
         XM_LoadShared(song, samples, address);
