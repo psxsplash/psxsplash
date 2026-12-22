@@ -12,6 +12,7 @@
 #include "luadebug.hh"
 #include "loadingscreen.hh"
 #include "gtemath.hh"
+#include "inspectblock.hh"
 #include "interactmath.hh"
 #include "networkmanager.hh"
 #include "memorycardmanager.hh"
@@ -73,6 +74,11 @@ static psyqo::Angle s_fastAtan2(int32_t sinVal, int32_t cosVal) {
     result.value = angle;
     return result;
 }
+
+// Found by the editor scanning RAM for its magic; layout in inspectblock.hh.
+__attribute__((used, aligned(4))) static volatile psxsplash::InspectBlock g_inspect = {
+    {'P', 'S', 'X', 'S', 'P', 'I', 'N', 'S'}, 1, 0, 0, 0, nullptr, 0, nullptr, nullptr, nullptr,
+    sizeof(psxsplash::GameObject)};
 
 void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingScreen* loading) {
     auto& gpu = Renderer::GetInstance().getGPU();
@@ -616,6 +622,15 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
     }
 
     L.OnSceneCreationEnd();
+
+    g_inspect.loads = g_inspect.loads + 1;
+    g_inspect.scene = m_currentSceneIndex;
+    g_inspect.table = m_gameObjects.data();
+    g_inspect.nameTable = m_objectNames.data();
+    g_inspect.names = m_objectNames.size();
+    g_inspect.player = &m_playerPosition;
+    g_inspect.camera = &m_currentCamera.GetPosition();
+    g_inspect.objects = m_gameObjects.size();
 
     if (loading && loading->isActive()) loading->updateProgress(gpu, 95);
 
@@ -2247,6 +2262,9 @@ void psxsplash::SceneManager::uploadSpuData(uint8_t* spuData, int spuSize) {
 }
 
 void psxsplash::SceneManager::clearScene() {
+    g_inspect.objects = 0;
+    g_inspect.names = 0;
+
 #if PSXSPLASH_FEATURE_MOVIE
     // Its target and its script go with the scene.
     m_movieTexture.stop();
