@@ -297,6 +297,14 @@ private:
     // Entity.IsActive(object) -> boolean
     static int Entity_IsActive(lua_State* L);
     
+    // Entity.SetVisible(object, visible)
+    // Hidden, an active object still collides, triggers and runs its script
+    static int Entity_SetVisible(lua_State* L);
+    
+    // Entity.IsVisible(object) -> boolean
+    // The switch alone: an inactive object can be visible
+    static int Entity_IsVisible(lua_State* L);
+    
     // Entity.GetPosition(object) -> {x, y, z}
     static int Entity_GetPosition(lua_State* L);
     

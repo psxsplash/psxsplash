@@ -48,7 +48,7 @@ where Bone was. Build it with
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 300 tests/boot/fixture-callbacks 'BOOT OK: callbacks'
 
 `fixture-colliders/` has a crate with a dynamic collider that a script puts on the player, away and
-back: its collision box must go along. Built from `tests/boot/scene/colliders.scene` as the one above:
+back: its collision box must go along, and stay while `Entity.SetVisible` hides the crate. Built from `tests/boot/scene/colliders.scene` as the one above:
 
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-colliders 'BOOT OK: colliders'
 

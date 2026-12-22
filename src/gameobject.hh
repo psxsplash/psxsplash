@@ -23,6 +23,8 @@ constexpr uint16_t NO_COMPONENT = 0xFFFF;
  * Bit 4: skinned - drawn by the skinned-mesh pass
  * Bit 5: backgroundHidden - runtime only: baked into the background showing,
  *        so not drawn (still active: it collides and triggers)
+ * Bit 6: hidden - not drawn, no shadow (still active: it collides, triggers and
+ *        runs its script). Set by the exporter and by Entity.SetVisible
  * Bit 16: dynamicLit - point lights are applied to this mesh at runtime
  * Bit 17: dynamicLitSmooth - ... per vertex rather than per triangle
  */
@@ -33,6 +35,7 @@ class GameObject final {
     static constexpr uint32_t kDynamicMoved = 0x08;
     static constexpr uint32_t kSkinned = 0x10;
     static constexpr uint32_t kBackgroundHidden = 0x20;
+    static constexpr uint32_t kHidden = 0x40;
 
     bool hasFlag(uint32_t f) const { return (flagsAsInt & f) != 0; }
     void setFlag(uint32_t f, bool on) { flagsAsInt = on ? (flagsAsInt | f) : (flagsAsInt & ~f); }
@@ -82,9 +85,13 @@ class GameObject final {
     // Skinned mesh flag (bit 4)
     bool isSkinned() const { return hasFlag(kSkinned); }
 
-    // Drawn this frame: active and not baked into the background showing.
-    // One mask test, so the render loops pay nothing for it.
-    bool isDrawn() const { return (flagsAsInt & (kActive | kBackgroundHidden)) == kActive; }
+    // Drawn this frame: active, not hidden and not baked into the background
+    // showing. One mask test, so the render loops pay nothing for it.
+    bool isDrawn() const { return (flagsAsInt & (kActive | kBackgroundHidden | kHidden)) == kActive; }
+    // Casts a shadow this frame: the baked background holds no shadow of it.
+    bool castsShadow() const { return (flagsAsInt & (kActive | kHidden)) == kActive; }
+    bool isVisible() const { return !hasFlag(kHidden); }
+    void setVisible(bool visible) { setFlag(kHidden, !visible); }
     void setBackgroundHidden(bool hidden) { setFlag(kBackgroundHidden, hidden); }
 
     // Point lights affect this mesh. Skinned meshes ignore it. Bits 16 and 17
