@@ -331,9 +331,9 @@ void psxsplash::Renderer::renderSilhouette(const ShadowDraw& d, OT& ot, Balloc& 
     // All of it or none: a caster that does not fit what is left of the
     // primitive buffer casts nothing this frame.
     const size_t need = size_t(count) * sizeof(psyqo::Fragments::SimpleFragment<Triangle>) +
-                        3 * sizeof(psyqo::Fragments::SimpleFragment<TPage>) +
+                        4 * sizeof(psyqo::Fragments::SimpleFragment<TPage>) +
                         3 * sizeof(psyqo::Fragments::SimpleFragment<MaskControl>) +
-                        2 * sizeof(psyqo::Fragments::SimpleFragment<Rectangle>) + 64;
+                        2 * sizeof(psyqo::Fragments::SimpleFragment<Rectangle>);
     if (balloc.remaining() < need) return;
 
     const int32_t z = d.bucket;
