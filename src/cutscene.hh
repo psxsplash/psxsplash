@@ -177,6 +177,11 @@ void applySharedTrack(CutsceneTrack& track, uint16_t frame, uint16_t subFrame, U
 /// be null.
 void fireCommandTrack(const CutsceneTrack& track, uint16_t from, uint16_t to, SceneManager* sceneMgr);
 
+/// Starts the clips of the skin events due by `frame`, shared by cutscenes and
+/// animations; `next` is the first event that has not fired.
+void fireSkinEvents(const CutsceneSkinAnimEvent* events, uint8_t count, uint8_t& next, uint16_t frame,
+                    SceneManager* sceneMgr);
+
 /// Calls the scene script's onTimelineEvent(id, arg) for the keys with a frame
 /// in [from, to] of every Lua event track in tracks[0..count), track by track.
 /// The players call it once per tick after their own state for the tick is
@@ -208,7 +213,12 @@ public:
     /// Stop the current cutscene immediately.
     void stop();
 
-    /// True if a cutscene is currently active.
+    /// Hold the running cutscene where it is, and let it go on. It keeps its
+    /// callback and loop, and the camera stays with it.
+    void setPaused(bool paused);
+    bool isPaused() const { return m_active != nullptr && m_paused; }
+
+    /// True if a cutscene is currently active, held or not.
     bool isPlaying() const { return m_active != nullptr; }
 
     /// True if the active cutscene has camera tracks (position or rotation).
@@ -238,6 +248,7 @@ private:
     uint8_t        m_nextSkinAnim = 0;
     uint16_t       m_commandFrom = 0;      // First frame whose command keys have not fired
     bool           m_loop       = false;
+    bool           m_paused     = false;
     Camera*        m_camera     = nullptr;
     AudioManager*  m_audio      = nullptr;
     UISystem*      m_uiSystem   = nullptr;

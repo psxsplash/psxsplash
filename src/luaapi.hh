@@ -798,8 +798,18 @@ private:
     // Cutscene.Stop() -> nil
     static int Cutscene_Stop(lua_State* L);
 
-    // Cutscene.IsPlaying() -> boolean
+    // Cutscene.IsPlaying() -> boolean, true while paused too
     static int Cutscene_IsPlaying(lua_State* L);
+
+    // Cutscene.Pause() -> nil
+    // Holds it where it is, with its onComplete and loop.
+    static int Cutscene_Pause(lua_State* L);
+
+    // Cutscene.Resume() -> nil
+    static int Cutscene_Resume(lua_State* L);
+
+    // Cutscene.IsPaused() -> boolean
+    static int Cutscene_IsPaused(lua_State* L);
 
     // ========================================================================
     // ANIMATION API - Multi-instance animation playback
@@ -811,8 +821,19 @@ private:
     // Animation.Stop(name) -> nil
     static int Animation_Stop(lua_State* L);
 
-    // Animation.IsPlaying(name) -> boolean
+    // Animation.IsPlaying(name) -> boolean, true while paused too
     static int Animation_IsPlaying(lua_State* L);
+
+    // Animation.Pause([name]) -> nil
+    // Holds every running instance of it, or all animations, with their
+    // onComplete and loop.
+    static int Animation_Pause(lua_State* L);
+
+    // Animation.Resume([name]) -> nil
+    static int Animation_Resume(lua_State* L);
+
+    // Animation.IsPaused(name) -> boolean
+    static int Animation_IsPaused(lua_State* L);
 
     // ========================================================================
     // SKINNED ANIMATION API - Bone-based mesh animation
@@ -826,6 +847,16 @@ private:
 
     // SkinnedAnim.IsPlaying(objectName) -> boolean
     static int SkinnedAnim_IsPlaying(lua_State* L);
+
+    // SkinnedAnim.Pause([objectName]) -> nil
+    // Holds the object's clip, or every object's, with its onComplete.
+    static int SkinnedAnim_Pause(lua_State* L);
+
+    // SkinnedAnim.Resume([objectName]) -> nil
+    static int SkinnedAnim_Resume(lua_State* L);
+
+    // SkinnedAnim.IsPaused(objectName) -> boolean
+    static int SkinnedAnim_IsPaused(lua_State* L);
 
     // SkinnedAnim.GetClip(objectName) -> string or nil
     static int SkinnedAnim_GetClip(lua_State* L);
