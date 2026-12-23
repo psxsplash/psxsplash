@@ -7,6 +7,7 @@
 #include <psyqo/gpu.hh>
 #include <psyqo/soft-math.hh>
 
+#include "lodmath.hh"
 #include "features.hh"
 #include "random.hh"
 #include "gtemath.hh"
@@ -792,6 +793,8 @@ namespace psxsplash {
         const char* m_pointLightNames[MAX_SCENE_LIGHTS];
         int m_pointLightCount = 0;
 #endif
+        LodRecord* m_lods = nullptr;  // in the splashpack
+        uint16_t m_lodCount = 0;
 #if PSXSPLASH_FEATURE_SHADOWS
         ShadowRecord m_shadows[MAX_SCENE_SHADOWS];
         int m_shadowCount = 0;
@@ -924,6 +927,8 @@ namespace psxsplash {
 
         // System update methods (called from GameTick)
         void updateInteractionSystem();
+        // Picks the version of each object with levels of detail for this frame.
+        void updateLods();
         void processEnableDisableEvents();
         void checkLeaveWalkable();
         // Drive a non-player actor's transform from a controller (actor-parented input).

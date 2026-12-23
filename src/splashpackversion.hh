@@ -21,6 +21,8 @@ static constexpr uint32_t kSplashpackHeaderSizeV30 = 168;  // + shineTableOffset
 static constexpr uint32_t kSplashpackHeaderSizeV32 = 172;  // + particleTableOffset
 static constexpr uint32_t kSplashpackHeaderSizeV33 = 176;  // + turnSpeed, sprintMode, stickThreshold, from v33
 
+static constexpr uint32_t kSplashpackHeaderSizeV36 = 180;  // + lodTableOffset
+
 // The oldest and newest formats this engine reads. A newer pack has fields
 // this engine does not know where to find, so it is refused rather than
 // parsed as if it were the newest one. Bump the newest with the format.
@@ -29,7 +31,7 @@ static constexpr uint32_t kSplashpackHeaderSizeV33 = 176;  // + turnSpeed, sprin
 // blend mode (mesh.hh), which an older engine would draw opaque. Nor does v35:
 // a mesh may be a CompactMesh (compactmesh.hh).
 static constexpr uint16_t kSplashpackOldestVersion = 20;
-#define PSXSPLASH_SPLASHPACK_NEWEST 35
+#define PSXSPLASH_SPLASHPACK_NEWEST 36
 static constexpr uint16_t kSplashpackNewestVersion = PSXSPLASH_SPLASHPACK_NEWEST;
 
 constexpr bool splashpackVersionSupported(uint16_t version) {
@@ -37,6 +39,7 @@ constexpr bool splashpackVersionSupported(uint16_t version) {
 }
 
 constexpr uint32_t splashpackHeaderSize(uint16_t version) {
+    if (version >= 36) return kSplashpackHeaderSizeV36;
     if (version >= 33) return kSplashpackHeaderSizeV33;
     if (version >= 32) return kSplashpackHeaderSizeV32;
     if (version >= 30) return kSplashpackHeaderSizeV30;

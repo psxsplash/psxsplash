@@ -241,6 +241,11 @@ struct SplashpackSceneSetup {
     /// or nullptr when the scene has no shadows.
     const uint8_t* shadowTable = nullptr;
 
+    // --- v36 ---
+    /// The levels of detail (lodmath.hh: u16 count, u16 pad, LodRecords), or
+    /// nullptr. Its records keep the version drawn, so it is written to.
+    uint8_t* lodTable = nullptr;
+
     // --- v29 ---
     /// Offset to the baked background table (backgroundmath.hh), or 0.
     uint32_t backgroundTableOffset = 0;

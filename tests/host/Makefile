@@ -46,6 +46,7 @@ JUMP_BIN   := $(BUILD)/jump_tests
 SKIN_BIN   := $(BUILD)/skinpose_tests
 CAMROT_BIN := $(BUILD)/camrot_tests
 ROOMHIDE_BIN := $(BUILD)/roomhide_tests
+LOD_BIN    := $(BUILD)/lod_tests
 BLEND_BIN  := $(BUILD)/uiblend_tests
 TEXTRI_BIN := $(BUILD)/uitextri_tests
 SRT_BIN    := $(BUILD)/srt_tests
@@ -184,6 +185,9 @@ $(CAMROT_BIN): test_camrot.cpp testing.hh compat.hh $(INTERP_SRCS) $(SRC_DIR)/in
 	$(CXX) $(CXXFLAGS) -o $@ test_camrot.cpp $(INTERP_SRCS)
 
 # roommath.hh is header-only and psyqo-free.
+$(LOD_BIN): test_lod.cpp testing.hh compat.hh $(SRC_DIR)/lodmath.hh | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ test_lod.cpp
+
 $(ROOMHIDE_BIN): test_roomhide.cpp testing.hh compat.hh $(SRC_DIR)/roommath.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_roomhide.cpp
 
@@ -191,7 +195,7 @@ $(GEN_BIN): gen_vectors.cpp mocktransport.hh compat.hh $(NET_SRCS) | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ gen_vectors.cpp $(NET_SRCS)
 
 test: $(TEST_BIN) $(SPRITE_BIN) $(TILE_BIN) $(LIGHT_BIN) $(STREAM_BIN) $(SCREEN_BIN) $(BG_BIN) $(PERFMAP_BIN) $(FADE_BIN) $(JUMP_BIN) $(SHADOW_BIN) $(SHINE_BIN) $(REVERB_BIN) $(DECAL_BIN) $(SCREENFX_BIN) $(INPUT_BIN) $(PALCYCLE_BIN) $(PARTICLE_BIN) $(PEVENT_BIN) $(CMDKEYS_BIN) $(LUADEBUG_BIN) $(PCNET_BIN) $(SRT_BIN) $(BLEND_BIN) $(TEXTRI_BIN) $(SKIN_BIN) $(CDDA_BIN) $(MOVE_BIN) $(ACTIONS_BIN) $(NAVMATH_BIN) $(CAMROT_BIN) $(ROOMHIDE_BIN) $(INTERACT_BIN) $(PLATFORM_BIN) $(AGENT_BIN)
-test: $(TEST_BIN) $(SPRITE_BIN) $(TILE_BIN) $(LIGHT_BIN) $(STREAM_BIN) $(SCREEN_BIN) $(BG_BIN) $(PERFMAP_BIN) $(FADE_BIN) $(JUMP_BIN) $(SHADOW_BIN) $(SHINE_BIN) $(REVERB_BIN) $(DECAL_BIN) $(SCREENFX_BIN) $(INPUT_BIN) $(PALCYCLE_BIN) $(PARTICLE_BIN) $(PEVENT_BIN) $(CMDKEYS_BIN) $(LUADEBUG_BIN) $(PCNET_BIN) $(SRT_BIN) $(BLEND_BIN) $(TEXTRI_BIN) $(SKIN_BIN) $(CDDA_BIN) $(MOVE_BIN) $(ACTIONS_BIN) $(NAVMATH_BIN) $(CAMROT_BIN) $(ROOMHIDE_BIN) $(INTERACT_BIN) $(HITBOX_BIN) $(AGENT_BIN)
+test: $(TEST_BIN) $(SPRITE_BIN) $(TILE_BIN) $(LIGHT_BIN) $(STREAM_BIN) $(SCREEN_BIN) $(BG_BIN) $(PERFMAP_BIN) $(FADE_BIN) $(JUMP_BIN) $(SHADOW_BIN) $(SHINE_BIN) $(REVERB_BIN) $(DECAL_BIN) $(SCREENFX_BIN) $(INPUT_BIN) $(PALCYCLE_BIN) $(PARTICLE_BIN) $(PEVENT_BIN) $(CMDKEYS_BIN) $(LUADEBUG_BIN) $(PCNET_BIN) $(SRT_BIN) $(BLEND_BIN) $(TEXTRI_BIN) $(SKIN_BIN) $(CDDA_BIN) $(MOVE_BIN) $(ACTIONS_BIN) $(NAVMATH_BIN) $(CAMROT_BIN) $(ROOMHIDE_BIN) $(INTERACT_BIN) $(HITBOX_BIN) $(AGENT_BIN) $(LOD_BIN)
 	@echo "== netlink =="
 	@$(TEST_BIN)
 	@echo "== pcdrvsocket =="
@@ -252,6 +256,8 @@ test: $(TEST_BIN) $(SPRITE_BIN) $(TILE_BIN) $(LIGHT_BIN) $(STREAM_BIN) $(SCREEN_
 	@$(NAVMATH_BIN)
 	@echo "== camrot =="
 	@$(CAMROT_BIN)
+	@echo "== lod =="
+	@$(LOD_BIN)
 	@echo "== roomhide =="
 	@$(ROOMHIDE_BIN)
 	@echo "== interact =="

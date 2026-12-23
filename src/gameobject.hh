@@ -28,6 +28,8 @@ constexpr uint16_t NO_COMPONENT = 0xFFFF;
  *        last check (kept for objects with onLeaveWalkable)
  * Bit 8: turnedOff - runtime only: switched off since the last hit box check, and
  *        maybe on again
+ * Bit 9: otherLod - runtime only: another version of it is drawn at this distance
+ *        (lodmath.hh)
  * Bit 16: dynamicLit - point lights are applied to this mesh at runtime
  * Bit 17: dynamicLitSmooth - ... per vertex rather than per triangle
  * Bit 20: compact - its triangles are a CompactMesh, not an array of Tri
@@ -41,6 +43,7 @@ class GameObject final {
     static constexpr uint32_t kBackgroundHidden = 0x20;
     static constexpr uint32_t kOverWalkable = 0x80;
     static constexpr uint32_t kTurnedOff = 0x100;
+    static constexpr uint32_t kOtherLod = 0x200;
 
     bool hasFlag(uint32_t f) const { return (flagsAsInt & f) != 0; }
     void setFlag(uint32_t f, bool on) { flagsAsInt = on ? (flagsAsInt | f) : (flagsAsInt & ~f); }
@@ -95,9 +98,11 @@ class GameObject final {
     // Skinned mesh flag (bit 4)
     bool isSkinned() const { return hasFlag(kSkinned); }
 
-    // Drawn this frame: active and not baked into the background showing.
+    // Drawn this frame: active, not baked into the background showing, and the
+    // version for this distance.
     // One mask test, so the render loops pay nothing for it.
-    bool isDrawn() const { return (flagsAsInt & (kActive | kBackgroundHidden)) == kActive; }
+    bool isDrawn() const { return (flagsAsInt & (kActive | kBackgroundHidden | kOtherLod)) == kActive; }
+    void setOtherLod(bool other) { setFlag(kOtherLod, other); }
     void setBackgroundHidden(bool hidden) { setFlag(kBackgroundHidden, hidden); }
     bool isOverWalkable() const { return hasFlag(kOverWalkable); }
     void setOverWalkable(bool over) { setFlag(kOverWalkable, over); }

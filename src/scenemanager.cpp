@@ -300,6 +300,19 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
                                            m_pointLightCount);
 #endif
 
+    // Levels of detail (v36+), kept in the splashpack.
+    m_lods = nullptr;
+    m_lodCount = 0;
+    if (sceneSetup.lodTable) {
+        __builtin_memcpy(&m_lodCount, sceneSetup.lodTable, sizeof(m_lodCount));
+        m_lods = reinterpret_cast<LodRecord*>(sceneSetup.lodTable + 4);
+        for (int i = 0; i < m_lodCount; i++) {
+            LodRecord& r = m_lods[i];
+            if (!lodmath::valid(r, uint16_t(m_gameObjects.size()))) r.count = 0;
+            r.current = 0;
+        }
+    }
+
 #if PSXSPLASH_FEATURE_SHADOWS
     // Blob shadows (v28+), copied out of splashpack data. They land on the nav
     // floor when the scene has one.
@@ -788,6 +801,7 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
 
 
     uint32_t renderingStart = gpu.now();
+    updateLods();
     auto& renderer = psxsplash::Renderer::GetInstance();
 
     if (m_roomCount > 0 && m_rooms != nullptr) {
@@ -1227,6 +1241,32 @@ void psxsplash::SceneManager::checkLeaveWalkable() {
 // ============================================================================
 // INTERACTION SYSTEM
 // ============================================================================
+
+void psxsplash::SceneManager::updateLods() {
+    const psyqo::Vec3& camera = m_currentCamera.GetPosition();
+    for (int i = 0; i < m_lodCount; i++) {
+        LodRecord& r = m_lods[i];
+        if (r.count == 0) continue;
+        GameObject* base = m_gameObjects[r.objects[0]];
+        // The other versions are where the first is, and off with it.
+        for (int v = 1; v < r.count; v++) {
+            GameObject* other = m_gameObjects[r.objects[v]];
+            if (other->isActive() != base->isActive()) other->setActive(base->isActive());
+            if (!base->isDynamicMoved()) continue;
+            other->position = base->position;
+            other->rotation = base->rotation;
+            other->aabbMinX = base->aabbMinX; other->aabbMinY = base->aabbMinY; other->aabbMinZ = base->aabbMinZ;
+            other->aabbMaxX = base->aabbMaxX; other->aabbMaxY = base->aabbMaxY; other->aabbMaxZ = base->aabbMaxZ;
+            other->setDynamicMoved(true);
+        }
+        if (!base->isActive()) continue;
+        const uint32_t dx = lodmath::gap(camera.x.value, base->aabbMinX, base->aabbMaxX);
+        const uint32_t dy = lodmath::gap(camera.y.value, base->aabbMinY, base->aabbMaxY);
+        const uint32_t dz = lodmath::gap(camera.z.value, base->aabbMinZ, base->aabbMaxZ);
+        r.current = lodmath::pick(r, dx * dx + dy * dy + dz * dz, r.current);
+        for (int v = 0; v < r.count; v++) m_gameObjects[r.objects[v]]->setOtherLod(v != r.current);
+    }
+}
 
 void psxsplash::SceneManager::updateInteractionSystem() {
     // Tick cooldowns for all interactables
@@ -2473,6 +2513,8 @@ void psxsplash::SceneManager::clearScene() {
     m_pointLightCount = 0;
     Renderer::GetInstance().SetPointLights(nullptr, 0);
 #endif
+    m_lods = nullptr;
+    m_lodCount = 0;
 #if PSXSPLASH_FEATURE_SHADOWS
     m_shadowCount = 0;
     Renderer::GetInstance().SetShadows(nullptr, 0);

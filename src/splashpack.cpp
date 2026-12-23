@@ -137,6 +137,9 @@ struct SPLASHPACKFileHeader {
     uint16_t turnSpeed;       // fp12 pi-units per 30fps frame at full stick
     uint8_t sprintMode;       // playeractions::SprintMode
     uint8_t stickThreshold;   // stick deflection (1..127) that presses a direction
+    // --- v36 (appended; the header grows from 176 to 180) ---
+    // Offset to the table of levels of detail (lodmath.hh), or 0 if none.
+    uint32_t lodTableOffset;
 };
 static_assert(sizeof(SPLASHPACKFileHeader) == splashpackHeaderSize(kSplashpackNewestVersion),
               "SPLASHPACKFileHeader must be the newest version's header size");
@@ -780,6 +783,8 @@ void SplashPackLoader::LoadSplashpack(uint8_t *data, SplashpackSceneSetup &setup
         skipCompiledOut(table[0] | (table[1] << 8), "particle emitters", "particles");
 #endif
     }
+
+    if (header->version >= 36 && header->lodTableOffset != 0) setup.lodTable = data + header->lodTableOffset;
 
     // Streamed world geometry. This word was reserved and written as 0 since v21.
     if (header->version >= 21) {
