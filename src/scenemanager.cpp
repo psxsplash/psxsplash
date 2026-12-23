@@ -981,6 +981,7 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
     uint32_t navmeshStart = gpu.now();
 
     if (!freecam && m_navRegions.isLoaded()) {
+        const int32_t oldFeet = m_playerPosition.y.value + m_playerHeight.raw();
         // Gravity, terminal velocity and the Y move over dt12, in per-second units.
         m_playerPosition.y.value += jumpmath::step(m_vertical, m_gravityPerSec2, m_terminalVelocity, m_dt12);
 
@@ -994,64 +995,88 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
         uint8_t walkoffMask = m_navRegions.getWalkoffEdgeMask(m_playerNavRegion);
         bool canWalkOff = isPlatform || (walkoffMask != 0);
 
-        // Not in original region
-        if (m_playerNavRegion != newNavRegion) {
-
-            // Valid Region to No Region
-            if (m_playerNavRegion != NAV_NO_REGION && newNavRegion == NAV_NO_REGION) {
-                if (canWalkOff) {
-                    m_isGrounded = false;
+        // Between a platform and the floor beside it (platformmath.hh).
+        platformmath::Gap gap = platformmath::Gap::None;
+        if (newNavRegion == NAV_NO_REGION && m_playerNavRegion != NAV_NO_REGION) {
+            platformmath::Step step = {px, pz, oldPlayerPosition.x.value, oldPlayerPosition.z.value, oldFeet,
+                                       py + m_playerHeight.raw(), m_playerRadius, m_dt12, m_isGrounded,
+                                       m_playerNavRegion, 0};
+            gap = m_navRegions.crossGap(step);
+            m_playerPosition.x.value = step.x;
+            m_playerPosition.z.value = step.z;
+            if (gap == platformmath::Gap::Air || gap == platformmath::Gap::Fall) {
+                m_isGrounded = false;
+            } else if (gap != platformmath::Gap::None) {
+                m_playerNavRegion = step.region;
+                m_isGrounded = gap == platformmath::Gap::Stand;
+                if (step.feet >= step.floorY) {
+                    m_playerPosition.y.value = step.floorY - m_playerHeight.raw();
+                    jumpmath::stop(m_vertical);
+                    m_isGrounded = true;
                 }
-            }
-            else {
-                m_playerNavRegion = newNavRegion;
-                isPlatform = m_navRegions.isRegionPlatform(m_playerNavRegion);
-                walkoffMask = m_navRegions.getWalkoffEdgeMask(m_playerNavRegion);
-                canWalkOff = isPlatform || (walkoffMask != 0);
             }
         }
 
-        // Is there a valid region?
-        if (m_playerNavRegion != NAV_NO_REGION) {
-            int32_t floorY = m_navRegions.getFloorY(px, pz, m_playerNavRegion);
-            int32_t cameraAtFloor = floorY - m_playerHeight.raw();
+        if (gap == platformmath::Gap::None) {
+            // Not in original region
+            if (m_playerNavRegion != newNavRegion) {
 
-            // Lock down the Y if grounded
-            if (m_isGrounded) {
-                if (m_playerPosition.y.value > cameraAtFloor) {
+                // Valid Region to No Region
+                if (m_playerNavRegion != NAV_NO_REGION && newNavRegion == NAV_NO_REGION) {
+                    if (canWalkOff) {
+                        m_isGrounded = false;
+                    }
+                }
+                else {
+                    m_playerNavRegion = newNavRegion;
+                    isPlatform = m_navRegions.isRegionPlatform(m_playerNavRegion);
+                    walkoffMask = m_navRegions.getWalkoffEdgeMask(m_playerNavRegion);
+                    canWalkOff = isPlatform || (walkoffMask != 0);
+                }
+            }
+
+            // Is there a valid region?
+            if (m_playerNavRegion != NAV_NO_REGION) {
+                int32_t floorY = m_navRegions.getFloorY(px, pz, m_playerNavRegion);
+                int32_t cameraAtFloor = floorY - m_playerHeight.raw();
+
+                // Lock down the Y if grounded
+                if (m_isGrounded) {
+                    if (m_playerPosition.y.value > cameraAtFloor) {
+                        m_playerPosition.y.value = cameraAtFloor;
+                        jumpmath::stop(m_vertical);
+                    }
+                }
+                // Handles falling / jumping on to a region
+                else if (m_playerPosition.y.value > cameraAtFloor) {
+                    // Onto it at once: a jump from a frame below it would end there.
                     m_playerPosition.y.value = cameraAtFloor;
                     jumpmath::stop(m_vertical);
+                    m_isGrounded = true;
+                }
+
+                // Let the player fall for a bit before disabling jump 
+                if (m_playerPosition.y.value > floorY + m_playerHeight.raw() + m_coyoteTimeDistance)
+                {
+                    m_isGrounded = false;
+                    m_playerNavRegion = NAV_NO_REGION;
                 }
             }
-            // Handles falling / jumping on to a region
-            else if (m_playerPosition.y.value > cameraAtFloor) {
-                // Onto it at once: a jump from a frame below it would end there.
-                m_playerPosition.y.value = cameraAtFloor;
-                jumpmath::stop(m_vertical);
-                m_isGrounded = true;
-            }
-
-            // Let the player fall for a bit before disabling jump 
-            if (m_playerPosition.y.value > floorY + m_playerHeight.raw() + m_coyoteTimeDistance)
+            else // No Nav Region
             {
                 m_isGrounded = false;
-                m_playerNavRegion = NAV_NO_REGION;
             }
-        }
-        else // No Nav Region
-        {
-            m_isGrounded = false;
-        }
 
-        // Clamp movement to region boundaries where walls exist
-        if (isPlatform) {
-            // Platform regions have no boundary clamping
-        }
-        else if (walkoffMask != 0) {
-            m_navRegions.clampToRegionSelective(m_playerPosition.x.value, m_playerPosition.z.value, m_playerNavRegion);
-        }
-        else {
-            m_navRegions.clampToRegion(m_playerPosition.x.value, m_playerPosition.z.value, m_playerNavRegion);
+            // Clamp movement to region boundaries where walls exist
+            if (isPlatform) {
+                // Platform regions have no boundary clamping
+            }
+            else if (walkoffMask != 0) {
+                m_navRegions.clampToRegionSelective(m_playerPosition.x.value, m_playerPosition.z.value, m_playerNavRegion);
+            }
+            else {
+                m_navRegions.clampToRegion(m_playerPosition.x.value, m_playerPosition.z.value, m_playerNavRegion);
+            }
         }
     }
 

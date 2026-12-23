@@ -211,6 +211,12 @@ script checks where the player is, `GetMoveDirection`, `IsGrounded` and how high
     BOOT_DOFILE=tests/boot/pad/moveyaw_walk.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 180 tests/boot/fixture-moveyaw 'BOOT OK: moveyaw'
     build/cli/splashpack-cli export tests/boot/scene/moveyaw.scene -o tests/boot/fixture-moveyaw/scene_0.splashpack
 
+`fixture-platform/` has a box with a platform collider on the floor. `pad/platform_jump.lua` walks the
+player against it, jumps onto it, walks off its side, walks back against that side and jumps too short:
+
+    BOOT_DOFILE=tests/boot/pad/platform_jump.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 180 tests/boot/fixture-platform 'BOOT OK: platform'
+    build/cli/splashpack-cli export tests/boot/scene/platform.scene -o tests/boot/fixture-platform/scene_0.splashpack
+
 `fixture-arguments/` has a scene script that calls the Lua API with what a script can give it: whole
 numbers, FixedPoints, nil and things that are not there:
 

@@ -38,6 +38,8 @@ const uint8_t* NavRegionSystem::initializeFromData(const uint8_t* data) {
 
     m_regions = reinterpret_cast<const NavRegion*>(data);
     data += m_header.regionCount * sizeof(NavRegion);
+    m_hasPlatforms = false;
+    for (uint16_t i = 0; i < m_header.regionCount; i++) m_hasPlatforms |= isRegionPlatform(i);
 
     m_portals = reinterpret_cast<const NavPortal*>(data);
     data += m_header.portalCount * sizeof(NavPortal);
@@ -109,6 +111,12 @@ uint16_t NavRegionSystem::findRegion(int32_t x, int32_t z) const {
         }
     }
     return best;
+}
+
+platformmath::Gap NavRegionSystem::crossGap(platformmath::Step& step) const {
+    if (!m_hasPlatforms) return platformmath::Gap::None;
+    return platformmath::cross(step, m_regions, m_header.regionCount, NAV_FLAG_PLATFORM,
+                               [this](uint16_t i, int32_t x, int32_t z) { return getFloorY(x, z, i); });
 }
 
 uint16_t NavRegionSystem::findRegionClosest(int32_t x, int32_t y, int32_t z) const {
