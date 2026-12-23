@@ -798,8 +798,18 @@ private:
     // Cutscene.Stop() -> nil
     static int Cutscene_Stop(lua_State* L);
 
-    // Cutscene.IsPlaying() -> boolean
+    // Cutscene.IsPlaying() -> boolean, true while paused too
     static int Cutscene_IsPlaying(lua_State* L);
+
+    // Cutscene.Pause() -> nil
+    // Holds it where it is, with its onComplete and loop.
+    static int Cutscene_Pause(lua_State* L);
+
+    // Cutscene.Resume() -> nil
+    static int Cutscene_Resume(lua_State* L);
+
+    // Cutscene.IsPaused() -> boolean
+    static int Cutscene_IsPaused(lua_State* L);
 
     // ========================================================================
     // ANIMATION API - Multi-instance animation playback
@@ -811,8 +821,19 @@ private:
     // Animation.Stop(name) -> nil
     static int Animation_Stop(lua_State* L);
 
-    // Animation.IsPlaying(name) -> boolean
+    // Animation.IsPlaying(name) -> boolean, true while paused too
     static int Animation_IsPlaying(lua_State* L);
+
+    // Animation.Pause([name]) -> nil
+    // Holds every running instance of it, or all animations, with their
+    // onComplete and loop.
+    static int Animation_Pause(lua_State* L);
+
+    // Animation.Resume([name]) -> nil
+    static int Animation_Resume(lua_State* L);
+
+    // Animation.IsPaused(name) -> boolean
+    static int Animation_IsPaused(lua_State* L);
 
     // ========================================================================
     // SKINNED ANIMATION API - Bone-based mesh animation
@@ -826,6 +847,16 @@ private:
 
     // SkinnedAnim.IsPlaying(objectName) -> boolean
     static int SkinnedAnim_IsPlaying(lua_State* L);
+
+    // SkinnedAnim.Pause([objectName]) -> nil
+    // Holds the object's clip, or every object's, with its onComplete.
+    static int SkinnedAnim_Pause(lua_State* L);
+
+    // SkinnedAnim.Resume([objectName]) -> nil
+    static int SkinnedAnim_Resume(lua_State* L);
+
+    // SkinnedAnim.IsPaused(objectName) -> boolean
+    static int SkinnedAnim_IsPaused(lua_State* L);
 
     // SkinnedAnim.GetClip(objectName) -> string or nil
     static int SkinnedAnim_GetClip(lua_State* L);
@@ -990,6 +1021,33 @@ private:
     static int Player_GetPosition(lua_State* L);
     static int Player_SetRotation(lua_State* L);
     static int Player_GetRotation(lua_State* L);
+
+    // Player.SetMoveYaw(yaw)
+    // Walk by this yaw instead of the way the player faces: Forward goes that
+    // way, StrafeRight to the right of it. In the units of Player.SetRotation (1
+    // is 180 degrees). nil goes back to the way the player faces, and so does the
+    // next scene.
+    static int Player_SetMoveYaw(lua_State* L);
+
+    // Player.GetMoveDirection() -> yaw or nil
+    // The yaw, from -1 to 1, the controls walked the player toward in the last
+    // frame, for a body to turn to; nil when nothing was held. Walls do not change it.
+    static int Player_GetMoveDirection(lua_State* L);
+
+    // Player.IsGrounded() -> boolean
+    // False in a jump or a fall. Always true in a scene without navigation.
+    static int Player_IsGrounded(lua_State* L);
+
+    // Player.GetVerticalSpeed() -> speed
+    // In units per second, up positive. 0 on the ground.
+    static int Player_GetVerticalSpeed(lua_State* L);
+
+    // Player.SetVerticalSpeed(speed)
+    // A positive speed takes the player off the ground, in the air too: a double
+    // jump is Player.SetVerticalSpeed(Player.GetProperty(PlayerProperty.JumpVelocity)).
+    // Does nothing in a scene without navigation, where the player cannot fall.
+    static int Player_SetVerticalSpeed(lua_State* L);
+
     static int Player_SetAction(lua_State* L);
     static int Player_GetAction(lua_State* L);
     static int Player_ResetActions(lua_State* L);

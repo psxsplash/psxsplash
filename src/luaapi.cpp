@@ -819,6 +819,15 @@ void LuaAPI::RegisterAll(psyqo::Lua& L, SceneManager* scene, CutscenePlayer* cut
     
     L.push(Cutscene_IsPlaying);
     L.setField(-2, "IsPlaying");
+
+    L.push(Cutscene_Pause);
+    L.setField(-2, "Pause");
+
+    L.push(Cutscene_Resume);
+    L.setField(-2, "Resume");
+
+    L.push(Cutscene_IsPaused);
+    L.setField(-2, "IsPaused");
     
     L.setGlobal("Cutscene");
 #else
@@ -872,6 +881,15 @@ void LuaAPI::RegisterAll(psyqo::Lua& L, SceneManager* scene, CutscenePlayer* cut
     L.push(Animation_IsPlaying);
     L.setField(-2, "IsPlaying");
 
+    L.push(Animation_Pause);
+    L.setField(-2, "Pause");
+
+    L.push(Animation_Resume);
+    L.setField(-2, "Resume");
+
+    L.push(Animation_IsPaused);
+    L.setField(-2, "IsPaused");
+
     L.setGlobal("Animation");
 #else
     RegisterCompiledOut(L, "Animation", "cutscene");
@@ -891,6 +909,15 @@ void LuaAPI::RegisterAll(psyqo::Lua& L, SceneManager* scene, CutscenePlayer* cut
 
     L.push(SkinnedAnim_IsPlaying);
     L.setField(-2, "IsPlaying");
+
+    L.push(SkinnedAnim_Pause);
+    L.setField(-2, "Pause");
+
+    L.push(SkinnedAnim_Resume);
+    L.setField(-2, "Resume");
+
+    L.push(SkinnedAnim_IsPaused);
+    L.setField(-2, "IsPaused");
 
     L.push(SkinnedAnim_GetClip);
     L.setField(-2, "GetClip");
@@ -1269,6 +1296,17 @@ void LuaAPI::RegisterAll(psyqo::Lua& L, SceneManager* scene, CutscenePlayer* cut
 
     L.push(Player_GetRotation);
     L.setField(-2, "GetRotation");
+
+    L.push(Player_SetMoveYaw);
+    L.setField(-2, "SetMoveYaw");
+    L.push(Player_GetMoveDirection);
+    L.setField(-2, "GetMoveDirection");
+    L.push(Player_IsGrounded);
+    L.setField(-2, "IsGrounded");
+    L.push(Player_GetVerticalSpeed);
+    L.setField(-2, "GetVerticalSpeed");
+    L.push(Player_SetVerticalSpeed);
+    L.setField(-2, "SetVerticalSpeed");
 
     L.push(Player_SetAction);
     L.setField(-2, "SetAction");
@@ -4931,6 +4969,21 @@ int LuaAPI::Cutscene_IsPlaying(lua_State* L) {
     return 1;
 }
 
+int LuaAPI::Cutscene_Pause(lua_State* L) {
+    if (s_cutscenePlayer) s_cutscenePlayer->setPaused(true);
+    return 0;
+}
+
+int LuaAPI::Cutscene_Resume(lua_State* L) {
+    if (s_cutscenePlayer) s_cutscenePlayer->setPaused(false);
+    return 0;
+}
+
+int LuaAPI::Cutscene_IsPaused(lua_State* L) {
+    psyqo::Lua(L).push(s_cutscenePlayer && s_cutscenePlayer->isPaused());
+    return 1;
+}
+
 // ============================================================================
 // ANIMATION API IMPLEMENTATION
 // ============================================================================
@@ -4994,11 +5047,67 @@ int LuaAPI::Animation_IsPlaying(lua_State* L) {
     return 1;
 }
 
+// Animation.Pause and Resume: no name is every animation, a name that is not
+// a string is a mistake in the script and does nothing.
+static void pauseAnimations(lua_State* L, AnimationPlayer* player, bool paused) {
+    psyqo::Lua lua(L);
+    if (player && (lua.isNoneOrNil(1) || lua.isString(1))) player->setPaused(lua.toString(1), paused);
+}
+
+int LuaAPI::Animation_Pause(lua_State* L) {
+    pauseAnimations(L, s_animationPlayer, true);
+    return 0;
+}
+
+int LuaAPI::Animation_Resume(lua_State* L) {
+    pauseAnimations(L, s_animationPlayer, false);
+    return 0;
+}
+
+int LuaAPI::Animation_IsPaused(lua_State* L) {
+    psyqo::Lua lua(L);
+    lua.push(s_animationPlayer && lua.isString(1) && s_animationPlayer->isPaused(lua.toString(1)));
+    return 1;
+}
+
 #endif
 #if PSXSPLASH_FEATURE_SKIN
 // ============================================================================
 // SKINNED ANIMATION API IMPLEMENTATION
 // ============================================================================
+
+static void pauseSkins(lua_State* L, SceneManager* scene, bool paused) {
+    psyqo::Lua lua(L);
+    if (!scene) return;
+    auto set = [scene, paused](int si) {
+        SkinAnimState& state = scene->getSkinAnimState(si);
+        // Nothing to hold when its clip has ended, and any crossfade with it.
+        state.paused = paused && (state.playing || state.fadeLength > 0);
+    };
+    if (lua.isString(1)) {
+        const int si = scene->findSkinAnimByObjectName(lua.toString(1));
+        if (si >= 0) set(si);
+    } else if (lua.isNoneOrNil(1)) {
+        for (int si = 0; si < scene->getSkinnedMeshCount(); si++) set(si);
+    }
+}
+
+int LuaAPI::SkinnedAnim_Pause(lua_State* L) {
+    pauseSkins(L, s_sceneManager, true);
+    return 0;
+}
+
+int LuaAPI::SkinnedAnim_Resume(lua_State* L) {
+    pauseSkins(L, s_sceneManager, false);
+    return 0;
+}
+
+int LuaAPI::SkinnedAnim_IsPaused(lua_State* L) {
+    psyqo::Lua lua(L);
+    const int si = s_sceneManager && lua.isString(1) ? s_sceneManager->findSkinAnimByObjectName(lua.toString(1)) : -1;
+    lua.push(si >= 0 && s_sceneManager->getSkinAnimState(si).paused);
+    return 1;
+}
 
 int LuaAPI::SkinnedAnim_Play(lua_State* L) {
     psyqo::Lua lua(L);
@@ -5054,6 +5163,7 @@ int LuaAPI::SkinnedAnim_Play(lua_State* L) {
     animState.currentFrame = 0;
     animState.subFrame = 0;
     animState.playing = true;
+    animState.paused = false;
     animState.loop = loop;
 
     // Release old callback if any
@@ -5074,6 +5184,7 @@ int LuaAPI::SkinnedAnim_Stop(lua_State* L) {
 
     SkinAnimState& animState = s_sceneManager->getSkinAnimState(si);
     animState.playing = false;
+    animState.paused = false;
     SkinPose_BeginFade(s_sceneManager->getSkinAnimSet(si), &animState, 0);  // freeze on the current clip
 
     // Release callback
@@ -6163,6 +6274,49 @@ int LuaAPI::Player_GetRotation(lua_State* L) {
         PushVec3(lua, psyqo::FixedPoint<12>(0), psyqo::FixedPoint<12>(0), psyqo::FixedPoint<12>(0));
     }
     return 1;
+}
+
+int LuaAPI::Player_SetMoveYaw(lua_State* L) {
+    psyqo::Lua lua(L);
+    if (!s_sceneManager) return 0;
+    if (lua.isNumber(1) || IsFixedPointSafe(lua, 1)) {
+        s_sceneManager->setPlayerMoveYaw(psyqo::FixedPoint<10>(readFP(lua, 1)));
+    } else {
+        s_sceneManager->clearPlayerMoveYaw();
+    }
+    return 0;
+}
+
+int LuaAPI::Player_GetMoveDirection(lua_State* L) {
+    psyqo::Lua lua(L);
+    psyqo::Angle yaw;
+    if (s_sceneManager && s_sceneManager->getPlayerMoveDirection(yaw)) {
+        lua.push(LuaUtility::ToFp12(yaw));
+    } else {
+        lua.push();
+    }
+    return 1;
+}
+
+int LuaAPI::Player_IsGrounded(lua_State* L) {
+    psyqo::Lua lua(L);
+    lua.push(s_sceneManager && s_sceneManager->isPlayerGrounded());
+    return 1;
+}
+
+int LuaAPI::Player_GetVerticalSpeed(lua_State* L) {
+    psyqo::Lua lua(L);
+    lua.push(psyqo::FixedPoint<12>(s_sceneManager ? s_sceneManager->getPlayerVerticalSpeed() : 0,
+                                   psyqo::FixedPoint<12>::RAW));
+    return 1;
+}
+
+int LuaAPI::Player_SetVerticalSpeed(lua_State* L) {
+    psyqo::Lua lua(L);
+    if (s_sceneManager && (lua.isNumber(1) || IsFixedPointSafe(lua, 1))) {
+        s_sceneManager->setPlayerVerticalSpeed(readFP(lua, 1).value);
+    }
+    return 0;
 }
 
 // Player.SetAction(action, inputs): inputs is a list of Input constants, one

@@ -543,6 +543,24 @@ namespace psxsplash {
             m_terminalVelocity = jumpmath::terminalVelocity(m_gravityPerSec2, m_jumpVelocityPerSec);
         }
 
+        // Player.SetMoveYaw: the way Forward walks, instead of the way the player
+        // faces, until cleared or the next scene.
+        void setPlayerMoveYaw(psyqo::Angle yaw) {
+            m_moveYaw = yaw;
+            m_hasMoveYaw = true;
+        }
+        void clearPlayerMoveYaw() { m_hasMoveYaw = false; }
+
+        // The way the player walked in the last frame. False when standing.
+        bool getPlayerMoveDirection(psyqo::Angle& yaw) const;
+
+        // m_isGrounded is what a jump needs, and stays true for a moment past a
+        // ledge. This is false there.
+        bool isPlayerGrounded() const;
+        // Units (raw 20.12) per second, up positive. 0 on the ground.
+        int32_t getPlayerVerticalSpeed() const { return isPlayerGrounded() ? 0 : -m_vertical.velocity; }
+        void setPlayerVerticalSpeed(int32_t upPerSec);
+
         // Controls enable/disable (Lua-driven)
         void setControlsEnabledPlayer1(bool enabled) { m_controlsEnabled[0] = enabled; }
         bool isControlsEnabledPlayer1() const { return m_controlsEnabled[0]; }
@@ -799,6 +817,10 @@ namespace psxsplash {
         int32_t m_playerRadius;
         // Splashpack units: velocities per second, gravity per second^2 (see jumpmath.hh).
         jumpmath::VerticalMotion m_vertical;
+        psyqo::Angle m_moveYaw;
+        bool m_hasMoveYaw = false;
+        int32_t m_playerWalkX = 0, m_playerWalkY = 0;  // Controls::walkX, walkY of the last frame
+        psyqo::Angle m_playerWalkYaw;                  // and the yaw they went by
         int32_t m_gravityPerSec2;
         int32_t m_jumpVelocityPerSec;
         int32_t m_terminalVelocity;

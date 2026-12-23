@@ -47,6 +47,12 @@ where Bone was. Build it with
 
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 300 tests/boot/fixture-callbacks 'BOOT OK: callbacks'
 
+`fixture-pause/` pauses a cutscene, a looping animation and a skinned clip for 78 updates: nothing may
+move, no event may fire, and each must go on from there with its `onComplete` and loop. Build it with
+`splashpack-cli build tests/boot/scene/pause.scene -o <dir>` and copy the three files:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-pause 'BOOT OK: pause'
+
 `fixture-colliders/` has a crate with a dynamic collider that a script puts on the player, away and
 back: its collision box must go along. Built from `tests/boot/scene/colliders.scene` as the one above:
 
@@ -196,6 +202,14 @@ of the ball:
 
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-collisions 'BOOT OK: collisions'
     build/cli/splashpack-cli export tests/boot/scene/collisions.scene -o tests/boot/fixture-collisions/scene_0.splashpack
+
+`fixture-moveyaw/` turns the player to one side and walks it with `Player.SetMoveYaw`, as a third-person
+camera script does. `pad/moveyaw_walk.lua` holds the buttons: against a wall, in a jump and a second
+jump in the air, along the wall, and by the player's own facing after `Player.SetMoveYaw(nil)`. The
+script checks where the player is, `GetMoveDirection`, `IsGrounded` and how high the jumps went:
+
+    BOOT_DOFILE=tests/boot/pad/moveyaw_walk.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 180 tests/boot/fixture-moveyaw 'BOOT OK: moveyaw'
+    build/cli/splashpack-cli export tests/boot/scene/moveyaw.scene -o tests/boot/fixture-moveyaw/scene_0.splashpack
 
 `fixture-arguments/` has a scene script that calls the Lua API with what a script can give it: whole
 numbers, FixedPoints, nil and things that are not there:
