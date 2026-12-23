@@ -506,7 +506,7 @@
     {
      "type": "collider",
      "kind": "static",
-     "platform": true
+     "platform": false
     }
    ],
    "children": []
