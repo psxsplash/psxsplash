@@ -41,7 +41,14 @@ public:
     /// Stop all running animations.
     void stopAll();
 
-    /// True if any instance of the named animation is playing.
+    /// Hold the running instances of an animation where they are, or all of
+    /// them for a null name, and let them go on. They keep their callback and loop.
+    void setPaused(const char* name, bool paused);
+
+    /// True if an instance of the named animation is held.
+    bool isPaused(const char* name) const;
+
+    /// True if any instance of the named animation is playing, or held.
     bool isPlaying(const char* name) const;
 
     /// Set a Lua callback for the next play() call.
@@ -60,6 +67,7 @@ private:
         uint16_t   frame    = 0;
         uint16_t   subFrame = 0;       // 0..4095 (0.12 fp fraction)
         bool       loop     = false;
+        bool       paused   = false;
         uint8_t    nextSkinAnim = 0;
         uint16_t   commandFrom = 0;    // First frame whose command keys have not fired
         int        onCompleteRef = LUA_NOREF;

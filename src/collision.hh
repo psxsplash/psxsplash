@@ -5,6 +5,7 @@
 #include <EASTL/vector.h>
 
 #include "gameobject.hh"
+#include "hitbox.hh"
 
 namespace psxsplash {
 
@@ -109,10 +110,11 @@ public:
     CollisionSystem(const CollisionSystem&) = delete;
     CollisionSystem& operator=(const CollisionSystem&) = delete;
 
-    /// Allocates room for a scene's colliders and trigger boxes (capped at
-    /// MAX_COLLIDERS / MAX_TRIGGER_BOXES) in one heap block. A scene with
-    /// neither allocates nothing, and every query below is then a no-op.
-    void init(int colliderCount, int triggerBoxCount);
+    /// Allocates room for a scene's colliders, trigger boxes and hit boxes
+    /// (capped at MAX_COLLIDERS / MAX_TRIGGER_BOXES / HitBoxes::MAX) in one heap
+    /// block. A scene with none allocates nothing, and every query below is then
+    /// a no-op.
+    void init(int colliderCount, int triggerBoxCount, int hitBoxCount);
     /// Frees the block. Runs with the scene teardown.
     void release();
     void reset();
@@ -127,6 +129,13 @@ public:
     // followObject: GameObject index + 1 the box moves with (bounds relative
     // to its position), 0 for a box fixed in the world.
     void registerTriggerBox(const AABB& bounds, int16_t luaFileIndex, uint16_t followObject = 0, uint8_t shape = 0);
+
+    // localBounds: as registerCollider.
+    void registerHitBox(uint16_t gameObjectIndex, const AABB& localBounds, uint8_t shape, uint8_t groups, uint8_t hits);
+
+    /// Which objects touch which, and the onCollision events of it.
+    void detectHits(const AABB& playerAABB, class SceneManager& scene);
+    HitBoxes& hitBoxes() { return m_hitBoxes; }
 
     int detectCollisions(const AABB& playerAABB, psyqo::Vec3& pushBack, class SceneManager& scene);
 
@@ -148,7 +157,8 @@ public:
     int getColliderCount() const { return m_colliderCount; }
 
 private:
-    // All of these point into m_storage (null when the scene has none). The grid
+    // All of these point into m_storage (null when the scene has none), and
+    // so does m_hitBoxes. The grid
     // and results exist only with colliders; the pairs only with trigger boxes
     // (each box makes at most one pair with the player).
     void* m_storage = nullptr;
@@ -169,6 +179,8 @@ private:
 
     TriggerPair* m_triggerPairs = nullptr;
     int m_triggerPairCount = 0;
+
+    HitBoxes m_hitBoxes;
 
     bool testAABB(const AABB& a, const AABB& b,
                   psyqo::Vec3& normal, psyqo::FixedPoint<12>& penetration) const;
