@@ -167,7 +167,7 @@ reserve the strings overwrite the stack and the engine crashes:
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 300 tests/boot/fixture-memfull 'BOOT OK: memory full'
     build/cli/splashpack-cli export tests/boot/scene/memfull.scene -o tests/boot/fixture-memfull/scene_0.splashpack
 
-`fixture-compact/` (splashpack v37) is a wall of 15 compact meshes (`src/compactmesh.hh`), red until its
+`fixture-compact/` (splashpack v35) is a wall of 15 compact meshes (`src/compactmesh.hh`), red until its
 script moves their UVs to the blue half of the texture. `compact_colours.lua` looks at the screen: the
 blue wall must cover the pixels the red one did, without a hole. The scene is over the 128 KB of
 triangles from which splashedit-ng writes compact meshes:

@@ -26,10 +26,10 @@ static constexpr uint32_t kSplashpackHeaderSizeV33 = 176;  // + turnSpeed, sprin
 // parsed as if it were the newest one. Bump the newest with the format.
 // v31 changes no layout: a skin may carry more than 16 clips (up to
 // SKINMESH_MAX_CLIPS). Nor does v34: a triangle may carry BLEND_FLAG and a
-// blend mode (mesh.hh), which an older engine would draw opaque. Nor does v37:
-// a mesh may be a CompactMesh (compactmesh.hh). v35 and v36 were never written.
+// blend mode (mesh.hh), which an older engine would draw opaque. Nor does v35:
+// a mesh may be a CompactMesh (compactmesh.hh).
 static constexpr uint16_t kSplashpackOldestVersion = 20;
-#define PSXSPLASH_SPLASHPACK_NEWEST 37
+#define PSXSPLASH_SPLASHPACK_NEWEST 35
 static constexpr uint16_t kSplashpackNewestVersion = PSXSPLASH_SPLASHPACK_NEWEST;
 
 constexpr bool splashpackVersionSupported(uint16_t version) {
