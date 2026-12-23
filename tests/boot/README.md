@@ -188,6 +188,15 @@ measured from its middle:
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-shapes 'BOOT OK: shapes'
     build/cli/splashpack-cli export tests/boot/scene/shapes.scene -o tests/boot/fixture-shapes/scene_0.splashpack
 
+`fixture-collisions/` has a shot, an enemy, a decoy, a crate and a ball. Its script moves them into each
+other and checks which get `onCollision`, `onCollisionEnd` and `onCollideWithPlayer` and in which order:
+by groups, by shape, when one is switched off and on again before the next check, when groups change
+from Lua and when a shot switches itself off on two targets. Then `Collision.*`, and `onLeaveWalkable`
+of the ball:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-collisions 'BOOT OK: collisions'
+    build/cli/splashpack-cli export tests/boot/scene/collisions.scene -o tests/boot/fixture-collisions/scene_0.splashpack
+
 `fixture-arguments/` has a scene script that calls the Lua API with what a script can give it: whole
 numbers, FixedPoints, nil and things that are not there:
 
