@@ -409,6 +409,10 @@ class Renderer final {
     // The palette cycler's CLUT uploads, first in the frame's chain.
     void emitPaletteUploads(OT& ot, Balloc& balloc);
     // One predictable branch per object while off.
+    void tagObject(size_t index, const GameObject* obj) {
+        const bool compact = obj->isCompact();
+        tagObject(index, compact ? nullptr : obj->polygons, compact ? 0 : obj->polyCount);
+    }
     void tagObject(size_t index, const Tri* polys, uint16_t polyCount) {
         if (__builtin_expect(m_tagOn, 0)) {
             m_tagObj = index > 0xffff ? 0xffff : (uint16_t)index;
@@ -435,6 +439,9 @@ class Renderer final {
     // A texture page that sets the blend mode, at zIndex.
     void insertBlend(psyqo::Prim::TPageAttr::SemiTrans mode, OT& ot, Balloc& balloc, int32_t zIndex);
 
+    void drawTriangle(GameObject* obj, CompactReader& reader, uint32_t i, int32_t fogFarSZ, OT& ot, Balloc& balloc);
+    // Every triangle of obj, whose transform is loaded.
+    void drawObject(GameObject* obj, int32_t fogFarSZ, OT& ot, Balloc& balloc);
     void processTriangle(Tri& tri, int32_t fogFarSZ,
                          OT& ot,
                          Balloc& balloc,
