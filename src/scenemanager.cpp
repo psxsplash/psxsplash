@@ -2578,6 +2578,7 @@ void psxsplash::SceneManager::applyAgentStateAnimation(uint16_t actorId, AgentRu
     state.currentFrame  = 0;
     state.subFrame      = 0;
     state.playing       = true;
+    state.paused        = false;
     state.loop          = (set.clips[clipIndex].flags & 0x01) != 0;
 #endif
 }
