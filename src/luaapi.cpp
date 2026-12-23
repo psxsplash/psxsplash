@@ -3199,9 +3199,8 @@ int LuaAPI::Actor_GetName(lua_State* L) {
 /// R3000 with no tuning.
 ///
 /// Every 2D caller then immediately did the same dance on the way out, reading
-/// `._raw` and shifting down 12 by hand because FixedPoint's :toNumber() is
-/// unreachable (the metatable sets no __index). This returns what they actually
-/// wanted in the first place: two numbers, no garbage.
+/// `._raw` and shifting down 12 by hand. This returns what they actually wanted
+/// in the first place: two numbers, no garbage.
 int LuaAPI::Actor_GetPositionXZ(lua_State* L) {
     psyqo::Lua lua(L);
     if (!s_sceneManager) {

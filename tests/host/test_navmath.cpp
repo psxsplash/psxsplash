@@ -104,4 +104,22 @@ TEST(selective_lets_a_walkoff_edge_go) {
     CHECK(x != 272 || z != 171);
 }
 
+TEST(a_corner_with_one_walkoff_edge_lets_go) {
+    // Past the corner (400, 0): as near to the closed edge as to the open one.
+    Region r[1] = {};
+    const int32_t xs[] = {0, 400, 400, 0}, zs[] = {0, 0, 300, 300};
+    for (int i = 0; i < 4; i++) {
+        r[0].vertsX[i] = xs[i];
+        r[0].vertsZ[i] = zs[i];
+    }
+    r[0].vertCount = 4;
+    for (int open = 0; open < 2; open++) {
+        r[0].walkoffEdgeMask = uint8_t(1 << open);
+        int32_t x = 406, z = -1;
+        clampNearby(x, z, 0, true, r, 1, kFanPortals, 0);
+        CHECK_EQ(x, 406);
+        CHECK_EQ(z, -1);
+    }
+}
+
 int main() { return psxsplash::test::runAll(); }

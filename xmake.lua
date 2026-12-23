@@ -95,7 +95,7 @@ for _, variant in ipairs(variants) do
                   "src/worldcollision.cpp", "src/navregion.cpp", "src/random.cpp", "src/luautility.cpp",
                   "src/lua.cpp", "src/luaapi.cpp", "src/isqrt.cpp", "src/luadebug.cpp", "src/scenemanager.cpp", "src/fileloader.cpp",
                   "src/audiomanager.cpp", "src/reverb.cpp", "src/controls.cpp", "src/profiler.cpp", "src/bvh.cpp",
-                  "src/memoverlay.cpp", "src/musicmanager.cpp", "src/loadbuffer_patch.cpp", "src/psexetag.cpp")
+                  "src/memoverlay.cpp", "src/musicmanager.cpp", "src/psexetag.cpp")
 
         local features = selected_features()
         local added = {}
@@ -139,12 +139,7 @@ for _, variant in ipairs(variants) do
         if has_config("streamlog") then add_defines("PSXSPLASH_STREAM_LOG") end
         if has_config("ot_size") then add_defines("OT_SIZE=" .. get_config("ot_size")) end
         if has_config("bump_size") then add_defines("BUMP_SIZE=" .. get_config("bump_size")) end
-        if has_config("noparser") then
-            -- Wrap luaL_loadbufferx so psyqo-lua's FixedPoint metatable source
-            -- is replaced by precompiled bytecode.
-            add_values("psyqo-lua.noparser", true)
-            add_ldflags("-Wl,--wrap=luaL_loadbufferx", {force = true})
-        end
+        if has_config("noparser") then add_values("psyqo-lua.noparser", true) end
 
         on_config(function(target)
             if #config_errors > 0 then

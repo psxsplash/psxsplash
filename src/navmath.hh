@@ -67,7 +67,8 @@ int64_t nearestBoundaryPoint(int32_t x, int32_t z, const Region& reg, int32_t& o
         closestPointOnSegment(x, z, reg.vertsX[i], reg.vertsZ[i], reg.vertsX[next], reg.vertsZ[next], cx, cz);
         int64_t dx = (int64_t)x - cx, dz = (int64_t)z - cz;
         int64_t distSq = dx * dx + dz * dz;
-        if (distSq < bestDistSq) {
+        // At a corner the walk-off of its two edges, if one is.
+        if (distSq < bestDistSq || (distSq == bestDistSq && (reg.walkoffEdgeMask & (1 << i)))) {
             bestDistSq = distSq;
             outX = cx;
             outZ = cz;
@@ -75,6 +76,22 @@ int64_t nearestBoundaryPoint(int32_t x, int32_t z, const Region& reg, int32_t& o
         }
     }
     return bestDistSq;
+}
+
+/// Squared distance from (x, z) to a region's bounding box, never more than to
+/// the region: the cheap test before nearestBoundaryPoint.
+template <class Region>
+int64_t boxDistanceSq(int32_t x, int32_t z, const Region& reg) {
+    int32_t minX = reg.vertsX[0], maxX = minX, minZ = reg.vertsZ[0], maxZ = minZ;
+    for (int v = 1; v < reg.vertCount; v++) {
+        minX = reg.vertsX[v] < minX ? reg.vertsX[v] : minX;
+        maxX = reg.vertsX[v] > maxX ? reg.vertsX[v] : maxX;
+        minZ = reg.vertsZ[v] < minZ ? reg.vertsZ[v] : minZ;
+        maxZ = reg.vertsZ[v] > maxZ ? reg.vertsZ[v] : maxZ;
+    }
+    const int64_t ox = x < minX ? (int64_t)minX - x : x > maxX ? (int64_t)x - maxX : 0;
+    const int64_t oz = z < minZ ? (int64_t)minZ - z : z > maxZ ? (int64_t)z - maxZ : 0;
+    return ox * ox + oz * oz;
 }
 
 /// Clamps a position that is off the region to the nearest boundary point of
@@ -113,18 +130,8 @@ void clampNearby(int32_t& x, int32_t& z, uint16_t regionIndex, bool selective, c
                 if (known || seenCount == CLAMP_REGIONS) continue;
                 seen[seenCount++] = neighbor;
 
-                // Skip a region whose bounding box is already farther than the best point.
                 const Region& nr = regions[neighbor];
-                int32_t minX = nr.vertsX[0], maxX = minX, minZ = nr.vertsZ[0], maxZ = minZ;
-                for (int v = 1; v < nr.vertCount; v++) {
-                    minX = nr.vertsX[v] < minX ? nr.vertsX[v] : minX;
-                    maxX = nr.vertsX[v] > maxX ? nr.vertsX[v] : maxX;
-                    minZ = nr.vertsZ[v] < minZ ? nr.vertsZ[v] : minZ;
-                    maxZ = nr.vertsZ[v] > maxZ ? nr.vertsZ[v] : maxZ;
-                }
-                int64_t ox = x < minX ? (int64_t)minX - x : x > maxX ? (int64_t)x - maxX : 0;
-                int64_t oz = z < minZ ? (int64_t)minZ - z : z > maxZ ? (int64_t)z - maxZ : 0;
-                if (ox * ox + oz * oz >= bestDistSq) continue;
+                if (boxDistanceSq(x, z, nr) >= bestDistSq) continue;
 
                 int32_t cx, cz;
                 int edge;

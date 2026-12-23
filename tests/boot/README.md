@@ -218,6 +218,19 @@ script checks where the player is, `GetMoveDirection`, `IsGrounded` and how high
     BOOT_DOFILE=tests/boot/pad/moveyaw_walk.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 180 tests/boot/fixture-moveyaw 'BOOT OK: moveyaw'
     build/cli/splashpack-cli export tests/boot/scene/moveyaw.scene -o tests/boot/fixture-moveyaw/scene_0.splashpack
 
+`fixture-platform/` has a box with a platform collider on the floor. `pad/platform_jump.lua` walks the
+player against it, jumps onto it, walks off its side, walks back against that side and jumps too short:
+
+    BOOT_DOFILE=tests/boot/pad/platform_jump.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 180 tests/boot/fixture-platform 'BOOT OK: platform'
+    build/cli/splashpack-cli export tests/boot/scene/platform.scene -o tests/boot/fixture-platform/scene_0.splashpack
+
+`fixture-storeys/` has a loft over a floor, with a platform on it and a walk-off zone at its right edge.
+`pad/storeys_walk.lua` walks and jumps against the platform and the left edge, which must keep the player
+on the loft though the floor below runs on past them, and then walks off the right edge:
+
+    BOOT_DOFILE=tests/boot/pad/storeys_walk.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 180 tests/boot/fixture-storeys 'BOOT OK: storeys'
+    build/cli/splashpack-cli export tests/boot/scene/storeys.scene -o tests/boot/fixture-storeys/scene_0.splashpack
+
 `fixture-arguments/` has a scene script that calls the Lua API with what a script can give it: whole
 numbers, FixedPoints, nil and things that are not there:
 
