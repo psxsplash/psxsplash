@@ -56,6 +56,10 @@ TEST(records_of_a_broken_pack) {
     CHECK(!valid(r, 7));
     r.count = 1;
     CHECK(!valid(r, 8));
+    r.hideLast = 1;  // only disappears
+    CHECK(valid(r, 8));
+    CHECK_EQ(at(r, 999, 0), 0);
+    CHECK_EQ(at(r, 1000, 0), 1);
     r.count = 5;
     CHECK(!valid(r, 8));
 }

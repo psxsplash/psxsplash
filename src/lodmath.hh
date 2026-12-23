@@ -17,7 +17,7 @@ static constexpr int LOD_MAX_VERSIONS = 4;
 /// One object's versions, as the splashpack has them (24 bytes).
 struct LodRecord {
     uint16_t objects[LOD_MAX_VERSIONS];  ///< game object indices, the nearest version first
-    uint8_t count;                       ///< versions in use, 2 to LOD_MAX_VERSIONS
+    uint8_t count;                       ///< versions in use, to LOD_MAX_VERSIONS; 1 only with hideLast
     uint8_t hideLast;                    ///< 1: past the last distance nothing is drawn
     uint8_t current;                     ///< runtime: the version drawn, count when none is
     uint8_t pad;
@@ -54,7 +54,7 @@ inline uint8_t pick(const LodRecord& r, uint32_t distSq, uint8_t current) {
 
 /// Whether r names objects of a scene that has objectCount.
 inline bool valid(const LodRecord& r, uint16_t objectCount) {
-    if (r.count < 2 || r.count > LOD_MAX_VERSIONS) return false;
+    if (r.count + (r.hideLast != 0) < 2 || r.count > LOD_MAX_VERSIONS) return false;
     for (int i = 0; i < r.count; i++)
         if (r.objects[i] >= objectCount) return false;
     return true;
