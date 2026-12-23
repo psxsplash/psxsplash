@@ -27,6 +27,7 @@ struct Step {
     int32_t oldX, oldZ;    // where it was
     int32_t oldFeet, feet; // before and after this frame's fall
     int32_t radius;        // the player's, as the regions were baked
+    int32_t height;        // the player's: a floor farther down is another storey
     int32_t dt12;          // 4096 = one 30 fps frame
     bool grounded;
     uint16_t region;       // the one the player was over; set for Stand and Beside
@@ -124,7 +125,8 @@ Gap cross(Step& s, const Region* regions, uint16_t count, uint8_t platformFlag, 
     // in the air, one it is on its way to.
     int64_t best = reachSq + 1;
     uint16_t beside = count;
-    bool bestAhead = false;
+    bool bestAhead = false, bestDeep = true;
+    const int32_t homeY = floorAt(s.region, s.x, s.z);
     int32_t bx = 0, bz = 0;
     for (uint16_t i = 0; i < count; i++) {
         const Region& r = regions[i];
@@ -138,11 +140,14 @@ Gap cross(Step& s, const Region* regions, uint16_t count, uint8_t platformFlag, 
             d = navmath::nearestBoundaryPoint(s.x, s.z, r, x, z, edge);
         }
         if (d > reachSq) continue;
-        const int32_t drop = floorAt(i, x, z) - s.oldFeet;
+        const int32_t floorY = floorAt(i, x, z), drop = floorY - s.oldFeet;
+        const bool deep = floorY - homeY > s.height;  // only off a platform, and only if this storey has no floor near
+        if (deep && (!fromPlatform || !bestDeep)) continue;
         if (drop < -give || (onFoot && drop > s.radius)) continue;
         int32_t ox, oz;
         const bool ahead = above && !under && d < navmath::nearestBoundaryPoint(s.oldX, s.oldZ, r, ox, oz, edge);
-        if (ahead == bestAhead ? d >= best : bestAhead) continue;
+        if (deep == bestDeep && (ahead == bestAhead ? d >= best : bestAhead)) continue;
+        bestDeep = deep;
         best = d;
         beside = i;
         bestAhead = ahead;
