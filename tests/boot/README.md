@@ -175,6 +175,13 @@ triangles from which splashedit-ng writes compact meshes:
     BOOT_DOFILE=tests/boot/compact_colours.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 180 tests/boot/fixture-compact 'BOOT OK: compact'
     build/cli/splashpack-cli build tests/boot/scene/compact.scene -o <dir>
 
+`fixture-lod/` is one object with two versions (`src/lodmath.hh`), red near and blue from 10 m, gone from
+20 m. Its script moves the camera, then the object, then switches it off; `lod_colours.lua` looks at the
+screen for the colours in that order:
+
+    BOOT_DOFILE=tests/boot/lod_colours.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 180 tests/boot/fixture-lod 'BOOT OK: levels of detail'
+    build/cli/splashpack-cli build tests/boot/scene/lod.scene -o <dir>
+
 `fixture-interact/` has one Interactable, exported with Circle, in range of the player.
 `pad/interact_press.lua`, run by pcsx-redux beside the engine (`BOOT_DOFILE`), presses Circle and
 Triangle in turn. The script checks, four presses each, that Circle uses it while

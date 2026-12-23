@@ -111,6 +111,9 @@ jobs:
       - name: Compact meshes
         run: |
           BOOT_DOFILE=tests/boot/compact_colours.lua tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 180 tests/boot/fixture-compact 'BOOT OK: compact'
+      - name: Levels of detail
+        run: |
+          BOOT_DOFILE=tests/boot/lod_colours.lua tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 180 tests/boot/fixture-lod 'BOOT OK: levels of detail'
       # Movies get an engine-CI fixture once Redux's authoring tool encodes movies itself.
 
   boot-archive:
