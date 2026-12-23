@@ -30,6 +30,9 @@ constexpr uint16_t NO_COMPONENT = 0xFFFF;
  *        maybe on again
  * Bit 9: otherLod - runtime only: another version of it is drawn at this distance
  *        (lodmath.hh)
+ * Bit 10: lodVersion - runtime only: it is a farther version of another object;
+ *        scripts do not see it
+ * Bit 11: lodGone - runtime only: past its last distance, nothing of it is drawn
  * Bit 16: dynamicLit - point lights are applied to this mesh at runtime
  * Bit 17: dynamicLitSmooth - ... per vertex rather than per triangle
  * Bit 20: compact - its triangles are a CompactMesh, not an array of Tri
@@ -44,6 +47,8 @@ class GameObject final {
     static constexpr uint32_t kOverWalkable = 0x80;
     static constexpr uint32_t kTurnedOff = 0x100;
     static constexpr uint32_t kOtherLod = 0x200;
+    static constexpr uint32_t kLodVersion = 0x400;
+    static constexpr uint32_t kLodGone = 0x800;
 
     bool hasFlag(uint32_t f) const { return (flagsAsInt & f) != 0; }
     void setFlag(uint32_t f, bool on) { flagsAsInt = on ? (flagsAsInt | f) : (flagsAsInt & ~f); }
@@ -103,6 +108,10 @@ class GameObject final {
     // One mask test, so the render loops pay nothing for it.
     bool isDrawn() const { return (flagsAsInt & (kActive | kBackgroundHidden | kOtherLod)) == kActive; }
     void setOtherLod(bool other) { setFlag(kOtherLod, other); }
+    bool isLodVersion() const { return hasFlag(kLodVersion); }
+    void setLodVersion() { setFlag(kLodVersion, true); }
+    bool isLodGone() const { return hasFlag(kLodGone); }
+    void setLodGone(bool gone) { setFlag(kLodGone, gone); }
     void setBackgroundHidden(bool hidden) { setFlag(kBackgroundHidden, hidden); }
     bool isOverWalkable() const { return hasFlag(kOverWalkable); }
     void setOverWalkable(bool over) { setFlag(kOverWalkable, over); }

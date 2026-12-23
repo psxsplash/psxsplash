@@ -303,13 +303,22 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
     // Levels of detail (v36+), kept in the splashpack.
     m_lods = nullptr;
     m_lodCount = 0;
+    m_lodVersions = 0;
     if (sceneSetup.lodTable) {
         __builtin_memcpy(&m_lodCount, sceneSetup.lodTable, sizeof(m_lodCount));
+        if (m_lodCount > m_gameObjects.size()) m_lodCount = 0;  // a broken pack
         m_lods = reinterpret_cast<LodRecord*>(sceneSetup.lodTable + 4);
         for (int i = 0; i < m_lodCount; i++) {
             LodRecord& r = m_lods[i];
             if (!lodmath::valid(r, uint16_t(m_gameObjects.size()))) r.count = 0;
             r.current = 0;
+            for (int v = 1; v < r.count; v++) {
+                GameObject* other = m_gameObjects[r.objects[v]];
+                other->setLodVersion();
+                other->setActive(true);  // whether it is drawn is up to updateLods
+                other->setOtherLod(true);
+                m_lodVersions++;
+            }
         }
     }
 
@@ -605,6 +614,7 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
     L.OnSceneCreationStart();
 
     for (size_t i = 0; i < m_gameObjects.size(); ++i) {
+        if (m_gameObjects[i]->isLodVersion()) continue;
         L.RegisterGameObject(m_gameObjects[i], static_cast<uint16_t>(i + 1));
         if (m_gameObjects[i]->eventMask & EVENT_ON_LEAVE_WALKABLE) m_anyLeaveWalkable = true;
     }
@@ -1248,23 +1258,29 @@ void psxsplash::SceneManager::updateLods() {
         LodRecord& r = m_lods[i];
         if (r.count == 0) continue;
         GameObject* base = m_gameObjects[r.objects[0]];
-        // The other versions are where the first is, and off with it.
+        if (base->isActive()) {
+            const uint32_t dx = lodmath::gap(camera.x.value, base->aabbMinX, base->aabbMaxX);
+            const uint32_t dy = lodmath::gap(camera.y.value, base->aabbMinY, base->aabbMaxY);
+            const uint32_t dz = lodmath::gap(camera.z.value, base->aabbMinZ, base->aabbMaxZ);
+            r.current = lodmath::pick(r, dx * dx + dy * dy + dz * dz, r.current);
+        }
+        base->setOtherLod(r.current != 0);
+        base->setLodGone(r.current >= r.count);
         for (int v = 1; v < r.count; v++) {
             GameObject* other = m_gameObjects[r.objects[v]];
-            if (other->isActive() != base->isActive()) other->setActive(base->isActive());
+            const bool drawn = v == r.current && base->isActive();
+            other->setOtherLod(!drawn);
+            if (!drawn) continue;
+            // It is where the first version is. Turning an object or scrolling
+            // its texture does not mark it as moved.
+            other->rotation = base->rotation;
+            other->uvOffset = base->uvOffset;
             if (!base->isDynamicMoved()) continue;
             other->position = base->position;
-            other->rotation = base->rotation;
             other->aabbMinX = base->aabbMinX; other->aabbMinY = base->aabbMinY; other->aabbMinZ = base->aabbMinZ;
             other->aabbMaxX = base->aabbMaxX; other->aabbMaxY = base->aabbMaxY; other->aabbMaxZ = base->aabbMaxZ;
             other->setDynamicMoved(true);
         }
-        if (!base->isActive()) continue;
-        const uint32_t dx = lodmath::gap(camera.x.value, base->aabbMinX, base->aabbMaxX);
-        const uint32_t dy = lodmath::gap(camera.y.value, base->aabbMinY, base->aabbMaxY);
-        const uint32_t dz = lodmath::gap(camera.z.value, base->aabbMinZ, base->aabbMaxZ);
-        r.current = lodmath::pick(r, dx * dx + dy * dy + dz * dz, r.current);
-        for (int v = 0; v < r.count; v++) m_gameObjects[r.objects[v]]->setOtherLod(v != r.current);
     }
 }
 

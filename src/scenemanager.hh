@@ -100,6 +100,8 @@ namespace psxsplash {
 
         // Get total object count
         size_t getGameObjectCount() const { return m_gameObjects.size(); }
+        // The ones a script sees: without the farther versions of others.
+        size_t getScriptObjectCount() const { return m_gameObjects.size() - m_lodVersions; }
 
         // Actor access (player + object-backed actors).
         // Actor id space: 0 = player (PLAYER_ACTOR_ID); objectIndex + 1 = object-backed actors.
@@ -795,6 +797,7 @@ namespace psxsplash {
 #endif
         LodRecord* m_lods = nullptr;  // in the splashpack
         uint16_t m_lodCount = 0;
+        uint16_t m_lodVersions = 0;  // game objects that are versions of others
 #if PSXSPLASH_FEATURE_SHADOWS
         ShadowRecord m_shadows[MAX_SCENE_SHADOWS];
         int m_shadowCount = 0;

@@ -2,7 +2,7 @@
 -- -dofile: the colours have to come in the order scene/scripts/lod_check.lua
 -- shows them.
 local ffi = require 'ffi'
-local want = 'red blue none red blue none'
+local want = 'red blue none blue none red blue none'
 local vsync, seen, last, done = 0, {}, nil, false
 
 local function look()

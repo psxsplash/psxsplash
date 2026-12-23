@@ -39,7 +39,7 @@ void psxsplash::Renderer::prepareShadows(eastl::vector<GameObject*>& objects, co
         const ShadowRecord& rec = m_shadows[si];
         if (rec.mode != SHADOW_BLOB || rec.gameObjectIndex >= objects.size()) continue;
         GameObject* obj = objects[rec.gameObjectIndex];
-        if (obj == nullptr || !obj->isActive()) continue;
+        if (obj == nullptr || !obj->isActive() || obj->isLodGone()) continue;
         // Its room is hidden (Room.SetVisible): no shadow, moving or static.
         if (inHiddenRoom(obj)) continue;
 

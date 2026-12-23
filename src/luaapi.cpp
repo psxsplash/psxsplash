@@ -1458,7 +1458,7 @@ int LuaAPI::Entity_GetCount(lua_State* L) {
     psyqo::Lua lua(L);
     
     if (s_sceneManager) {
-        lua.pushNumber(static_cast<lua_Number>(s_sceneManager->getGameObjectCount()));
+        lua.pushNumber(static_cast<lua_Number>(s_sceneManager->getScriptObjectCount()));
     } else {
         lua.pushNumber(0);
     }

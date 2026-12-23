@@ -784,7 +784,7 @@ void SplashPackLoader::LoadSplashpack(uint8_t *data, SplashpackSceneSetup &setup
 #endif
     }
 
-    if (header->version >= 36 && header->lodTableOffset != 0) setup.lodTable = data + header->lodTableOffset;
+    if (header->version >= 36 && header->lodTableOffset != 0 && header->lodTableOffset % 4 == 0) setup.lodTable = data + header->lodTableOffset;
 
     // Streamed world geometry. This word was reserved and written as 0 since v21.
     if (header->version >= 21) {
