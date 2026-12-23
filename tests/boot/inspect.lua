@@ -3,7 +3,7 @@
 -- Passes once the names are there and Hound, which walks to Bone, has been
 -- seen in two places.
 local ffi = require 'ffi'
-local vsync, base, first = 0, nil, nil
+local vsync, base, low, high = 0, nil, nil, nil
 
 local function find(ram)
     local at, n = nil, 0
@@ -41,8 +41,9 @@ listener = PCSX.Events.createEventListener('GPU::Vsync', function()
     end
     if not at.Hound or not at.Bone then return fail('Hound or Bone is not in the table') end
     local x = signed(at.Hound + 4)
-    first = first or x
-    if math.abs(x - first) > 64 then
+    -- It starts half way between its two points.
+    low, high = math.min(low or x, x), math.max(high or x, x)
+    if high - low > 64 then
         print(string.format('BOOT OK: inspect, %d objects', tonumber(objects)))
         base = false
     elseif vsync > 1500 then
