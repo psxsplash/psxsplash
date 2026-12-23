@@ -113,6 +113,16 @@ uint16_t NavRegionSystem::findRegion(int32_t x, int32_t z) const {
     return best;
 }
 
+bool NavRegionSystem::keepsStorey(int32_t x, int32_t z, uint16_t regionIndex, uint16_t below,
+                                  int32_t playerHeight) const {
+    if (regionIndex == below || regionIndex >= m_header.regionCount || below >= m_header.regionCount) return false;
+    if (getFloorY(x, z, below) - getFloorY(x, z, regionIndex) <= playerHeight) return false;
+    if (isRegionPlatform(regionIndex)) return true;
+    int32_t cx = x, cz = z;
+    clampToRegionSelective(cx, cz, regionIndex);
+    return cx != x || cz != z;
+}
+
 platformmath::Gap NavRegionSystem::crossGap(platformmath::Step& step) const {
     if (!m_hasPlatforms) return platformmath::Gap::None;
     return platformmath::cross(step, m_regions, m_header.regionCount, NAV_FLAG_PLATFORM,

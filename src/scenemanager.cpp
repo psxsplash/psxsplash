@@ -976,6 +976,12 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
         int32_t pz = m_playerPosition.z.value;
 
         uint16_t newNavRegion = m_navRegions.findRegionClosest(px, py, pz);
+        // The storey below shows past the edges of this one.
+        uint16_t below = NAV_NO_REGION;
+        if (m_navRegions.keepsStorey(px, pz, m_playerNavRegion, newNavRegion, m_playerHeight.raw())) {
+            below = newNavRegion;
+            newNavRegion = NAV_NO_REGION;
+        }
 
         bool isPlatform = m_navRegions.isRegionPlatform(m_playerNavRegion);
         uint8_t walkoffMask = m_navRegions.getWalkoffEdgeMask(m_playerNavRegion);
@@ -988,6 +994,14 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
                                        py + m_playerHeight.raw(), m_playerRadius, m_dt12, m_isGrounded,
                                        m_playerNavRegion, 0};
             gap = m_navRegions.crossGap(step);
+            // Off a platform, nothing of its storey beside it: down.
+            if (below != NAV_NO_REGION && isPlatform &&
+                (gap == platformmath::Gap::None || gap == platformmath::Gap::Fall ||
+                 (gap == platformmath::Gap::Beside &&
+                  m_navRegions.getFloorY(px, pz, below) - step.floorY <= m_playerHeight.raw()))) {
+                gap = platformmath::Gap::None;
+                newNavRegion = below;
+            }
             if (gap == platformmath::Gap::Air || gap == platformmath::Gap::Fall) {
                 m_isGrounded = false;
             } else if (gap != platformmath::Gap::None) {
