@@ -111,6 +111,9 @@ using psxsplash::ScreenMode;
 // function, so that what every triangle runs stays together: the instruction
 // cache is 4 KB, and the paths of one triangle add up to more than twice that.
 #define UNLIKELY(x) __builtin_expect(!!(x), 0)
+// Functions a triangle goes through one after the other, next to each other in
+// RAM so that they do not evict each other either.
+#define TRIANGLE_PATH __attribute__((section(".text.psxsplash_triangle")))
 
 psxsplash::Renderer* psxsplash::Renderer::instance = nullptr;
 
@@ -627,7 +630,53 @@ inline int32_t clampTo(int32_t v, int32_t m) { return v < -m ? -m : v > m ? m : 
 
 }  // namespace
 
-void psxsplash::Renderer::processProjected(
+TRIANGLE_PATH void psxsplash::Renderer::drawRefs(eastl::vector<GameObject*>& objects, const TriangleRef* refs, int count,
+                                   RefObject& last, const Frustum& frustum, const psyqo::Vec3& cameraPosition,
+                                   int32_t fogFarSZ, OT& ot, Balloc& balloc) {
+    // What the loop needs of the object it is in, read from RAM once.
+    CompactReader reader;
+    Tri* polygons = nullptr;
+    uint32_t polyCount = 0;
+    psyqo::PrimPieces::UVCoords uvOffset = {0, 0};
+    bool compact = false;
+    const bool tagOn = m_tagOn;
+    auto enter = [&](const GameObject* obj) {
+        polyCount = obj->polyCount;
+        uvOffset = obj->uvOffset;
+        compact = obj->isCompact();
+        if (compact) reader.open(obj->compactMesh);
+        else polygons = obj->polygons;
+    };
+    if (last.drawn) enter(objects[last.index]);
+
+    RENDER_LOST(uint32_t submitted = 0);
+    for (const TriangleRef* end = refs + count; refs != end; refs++) {
+        const TriangleRef ref = *refs;
+        if (ref.objectIndex != last.index) {
+            last = {ref.objectIndex, false};
+            if (ref.objectIndex >= objects.size()) continue;
+            GameObject* obj = objects[ref.objectIndex];
+            // Moved objects are drawn by renderMovedObjects, skinned ones in their
+            // own pass. polyCount is 0 while a streamed object is not resident.
+            if (!obj->isDrawn() || obj->isDynamicMoved() || obj->isSkinned() || obj->polyCount == 0) continue;
+            BVHNode objBox;
+            objBox.minX = obj->aabbMinX; objBox.minY = obj->aabbMinY; objBox.minZ = obj->aabbMinZ;
+            objBox.maxX = obj->aabbMaxX; objBox.maxY = obj->aabbMaxY; objBox.maxZ = obj->aabbMaxZ;
+            if (!frustum.testAABB(objBox)) continue;
+            setupObjectTransform(obj, cameraPosition);
+            tagObject(ref.objectIndex, obj);
+            enter(obj);
+            last.drawn = true;
+        }
+        if (!last.drawn || ref.triangleIndex >= polyCount) continue;
+        RENDER_LOST(submitted++);
+        if (compact) drawCompact(reader, ref.triangleIndex, fogFarSZ, ot, balloc, uvOffset, tagOn);
+        else processTriangle(polygons[ref.triangleIndex], fogFarSZ, ot, balloc, uvOffset);
+    }
+    RENDER_LOST(m_lost.tris += submitted);
+}
+
+TRIANGLE_PATH void psxsplash::Renderer::processProjected(
     Tri& tri, int32_t fogFarSZ,
     OT& ot,
     Balloc& balloc,
@@ -861,7 +910,7 @@ constexpr uint8_t SPLIT_KIDS[8][4][3] = {
 constexpr uint8_t SPLIT_COUNT[8] = {1, 2, 2, 3, 2, 3, 3, 4};
 }  // namespace
 
-bool psxsplash::Renderer::splitTriangle(const Tri& tri, unsigned edges, int32_t fogFarSZ, OT& ot, Balloc& balloc,
+TRIANGLE_PATH bool psxsplash::Renderer::splitTriangle(const Tri& tri, unsigned edges, int32_t fogFarSZ, OT& ot, Balloc& balloc,
                                         psyqo::PrimPieces::UVCoords uvOffset, int depth, const EnvUV* env) {
     const int n = SPLIT_COUNT[edges];
     // Only to keep the frame's primitives inside the bump allocator, which
@@ -1398,52 +1447,6 @@ void psxsplash::Renderer::drawObject(GameObject* obj, int32_t fogFarSZ, OT& ot, 
     reader.open(obj->compactMesh);
     const bool tagOn = m_tagOn;
     for (uint32_t i = 0; i < count; i++) drawCompact(reader, i, fogFarSZ, ot, balloc, uvOffset, tagOn);
-}
-
-void psxsplash::Renderer::drawRefs(eastl::vector<GameObject*>& objects, const TriangleRef* refs, int count,
-                                   RefObject& last, const Frustum& frustum, const psyqo::Vec3& cameraPosition,
-                                   int32_t fogFarSZ, OT& ot, Balloc& balloc) {
-    // What the loop needs of the object it is in, read from RAM once.
-    CompactReader reader;
-    Tri* polygons = nullptr;
-    uint32_t polyCount = 0;
-    psyqo::PrimPieces::UVCoords uvOffset = {0, 0};
-    bool compact = false;
-    const bool tagOn = m_tagOn;
-    auto enter = [&](const GameObject* obj) {
-        polyCount = obj->polyCount;
-        uvOffset = obj->uvOffset;
-        compact = obj->isCompact();
-        if (compact) reader.open(obj->compactMesh);
-        else polygons = obj->polygons;
-    };
-    if (last.drawn) enter(objects[last.index]);
-
-    RENDER_LOST(uint32_t submitted = 0);
-    for (const TriangleRef* end = refs + count; refs != end; refs++) {
-        const TriangleRef ref = *refs;
-        if (ref.objectIndex != last.index) {
-            last = {ref.objectIndex, false};
-            if (ref.objectIndex >= objects.size()) continue;
-            GameObject* obj = objects[ref.objectIndex];
-            // Moved objects are drawn by renderMovedObjects, skinned ones in their
-            // own pass. polyCount is 0 while a streamed object is not resident.
-            if (!obj->isDrawn() || obj->isDynamicMoved() || obj->isSkinned() || obj->polyCount == 0) continue;
-            BVHNode objBox;
-            objBox.minX = obj->aabbMinX; objBox.minY = obj->aabbMinY; objBox.minZ = obj->aabbMinZ;
-            objBox.maxX = obj->aabbMaxX; objBox.maxY = obj->aabbMaxY; objBox.maxZ = obj->aabbMaxZ;
-            if (!frustum.testAABB(objBox)) continue;
-            setupObjectTransform(obj, cameraPosition);
-            tagObject(ref.objectIndex, obj);
-            enter(obj);
-            last.drawn = true;
-        }
-        if (!last.drawn || ref.triangleIndex >= polyCount) continue;
-        RENDER_LOST(submitted++);
-        if (compact) drawCompact(reader, ref.triangleIndex, fogFarSZ, ot, balloc, uvOffset, tagOn);
-        else processTriangle(polygons[ref.triangleIndex], fogFarSZ, ot, balloc, uvOffset);
-    }
-    RENDER_LOST(m_lost.tris += submitted);
 }
 
 void psxsplash::Renderer::renderMovedObjects(eastl::vector<GameObject*>& objects, const Frustum& frustum,
