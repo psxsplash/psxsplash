@@ -171,6 +171,17 @@ TEST(the_storey_below_runs_on_under_the_gap) {
     CHECK_EQ(s.z, 755);
 }
 
+TEST(off_a_tall_platform_to_its_own_floor) {
+    // Higher than the player, so both floors are far down: not to the lower one,
+    // which is right under the gap.
+    const Region r[] = {box(100, 500, 300, 700, -200, PLATFORM), box(-900, -900, 900, 1800, 300), box(0, 800, 290, 900, 0),
+                        box(150, 800, 600, 900, 0)};
+    Step s = step(755, 745, -199, -200, true, 0);
+    CHECK(on(r, s) == Gap::Beside);
+    CHECK_EQ(s.region, 2);
+    CHECK_EQ(s.floorY, 0);
+}
+
 TEST(a_floor_over_its_head_is_no_way_out) {
     const Region r[] = {box(0, 0, 600, 400, 0), box(100, 500, 300, 700, TOP, PLATFORM), box(0, 435, 90, 480, -200)};
     Step s = step(430, 430, 1, 0, false, 0);

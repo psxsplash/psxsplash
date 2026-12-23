@@ -992,7 +992,8 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
         uint16_t newNavRegion = m_navRegions.findRegionClosest(px, py, pz);
         // The storey below shows past the edges of this one.
         uint16_t below = NAV_NO_REGION;
-        if (m_navRegions.keepsStorey(px, pz, m_playerNavRegion, newNavRegion, m_playerHeight.raw())) {
+        if (m_navRegions.keepsStorey(px, pz, py + m_playerHeight.raw(), m_playerNavRegion, newNavRegion,
+                                     m_playerHeight.raw())) {
             below = newNavRegion;
             newNavRegion = NAV_NO_REGION;
         }

@@ -126,6 +126,7 @@ Gap cross(Step& s, const Region* regions, uint16_t count, uint8_t platformFlag, 
     int64_t best = reachSq + 1;
     uint16_t beside = count;
     bool bestAhead = false, bestDeep = true;
+    int32_t bestY = 0;
     const int32_t homeY = floorAt(s.region, s.x, s.z);
     int32_t bx = 0, bz = 0;
     for (uint16_t i = 0; i < count; i++) {
@@ -146,7 +147,11 @@ Gap cross(Step& s, const Region* regions, uint16_t count, uint8_t platformFlag, 
         if (drop < -give || (onFoot && drop > s.radius)) continue;
         int32_t ox, oz;
         const bool ahead = above && !under && d < navmath::nearestBoundaryPoint(s.oldX, s.oldZ, r, ox, oz, edge);
-        if (deep == bestDeep && (ahead == bestAhead ? d >= best : bestAhead)) continue;
+        // Far down it is the highest: the storey under a tall platform's own floor
+        // may be nearer, right below.
+        if (deep && beside != count && (floorY > bestY || (floorY == bestY && d >= best))) continue;
+        if (!deep && !bestDeep && (ahead == bestAhead ? d >= best : bestAhead)) continue;
+        bestY = floorY;
         bestDeep = deep;
         best = d;
         beside = i;

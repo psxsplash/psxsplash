@@ -67,7 +67,8 @@ int64_t nearestBoundaryPoint(int32_t x, int32_t z, const Region& reg, int32_t& o
         closestPointOnSegment(x, z, reg.vertsX[i], reg.vertsZ[i], reg.vertsX[next], reg.vertsZ[next], cx, cz);
         int64_t dx = (int64_t)x - cx, dz = (int64_t)z - cz;
         int64_t distSq = dx * dx + dz * dz;
-        if (distSq < bestDistSq) {
+        // At a corner the walk-off of its two edges, if one is.
+        if (distSq < bestDistSq || (distSq == bestDistSq && (reg.walkoffEdgeMask & (1 << i)))) {
             bestDistSq = distSq;
             outX = cx;
             outZ = cz;
