@@ -12,8 +12,8 @@
 //
 // In the splashpack: the header, then the triangles, corners, faces, materials,
 // colours and normals, with nothing between them. A reference from one to
-// another is its distance from the header in words, so a mesh is at most
-// 256 KB. Triangle i is the one Tri i would have been, so BVH and room
+// another is its distance from the header in words, so what comes
+// before the normals is at most 256 KB. Triangle i is the one Tri i would have been, so BVH and room
 // references mean the same in both.
 
 namespace psxsplash {
