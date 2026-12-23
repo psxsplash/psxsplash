@@ -23,6 +23,10 @@ constexpr uint16_t NO_COMPONENT = 0xFFFF;
  * Bit 4: skinned - drawn by the skinned-mesh pass
  * Bit 5: backgroundHidden - runtime only: baked into the background showing,
  *        so not drawn (still active: it collides and triggers)
+ * Bit 7: overWalkable - runtime only: there was a walkable floor under it at the
+ *        last check (kept for objects with onLeaveWalkable)
+ * Bit 8: turnedOff - runtime only: switched off since the last hit box check, and
+ *        maybe on again
  * Bit 16: dynamicLit - point lights are applied to this mesh at runtime
  * Bit 17: dynamicLitSmooth - ... per vertex rather than per triangle
  */
@@ -33,6 +37,8 @@ class GameObject final {
     static constexpr uint32_t kDynamicMoved = 0x08;
     static constexpr uint32_t kSkinned = 0x10;
     static constexpr uint32_t kBackgroundHidden = 0x20;
+    static constexpr uint32_t kOverWalkable = 0x80;
+    static constexpr uint32_t kTurnedOff = 0x100;
 
     bool hasFlag(uint32_t f) const { return (flagsAsInt & f) != 0; }
     void setFlag(uint32_t f, bool on) { flagsAsInt = on ? (flagsAsInt | f) : (flagsAsInt & ~f); }
@@ -67,7 +73,11 @@ class GameObject final {
     bool isActive() const { return hasFlag(kActive); }
     
     // setActive with Lua event support - call the version that takes Lua& for events
-    void setActive(bool active) { setFlag(kActive, active); }
+    void setActive(bool active) {
+        flagsAsInt = active ? flagsAsInt | kActive : (flagsAsInt & ~(kActive | kOverWalkable)) | kTurnedOff;
+    }
+    bool wasTurnedOff() const { return hasFlag(kTurnedOff); }
+    void clearTurnedOff() { setFlag(kTurnedOff, false); }
     
     // Deferred enable/disable for batched Lua calls
     bool isPendingEnable() const { return hasFlag(kPendingEnable); }
@@ -86,6 +96,8 @@ class GameObject final {
     // One mask test, so the render loops pay nothing for it.
     bool isDrawn() const { return (flagsAsInt & (kActive | kBackgroundHidden)) == kActive; }
     void setBackgroundHidden(bool hidden) { setFlag(kBackgroundHidden, hidden); }
+    bool isOverWalkable() const { return hasFlag(kOverWalkable); }
+    void setOverWalkable(bool over) { setFlag(kOverWalkable, over); }
 
     // Point lights affect this mesh. Skinned meshes ignore it. Bits 16 and 17
     // are raw masks written by the exporter, clear of the low flag bits.
