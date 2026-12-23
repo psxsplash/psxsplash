@@ -186,6 +186,12 @@ public:
     /// allowing the player to leave the region through those edges.
     void clampToRegionSelective(int32_t& x, int32_t& z, uint16_t regionIndex) const;
 
+    /// True if a player at (x, z), just past `regionIndex`'s outline, stays on
+    /// its storey: `below` is more than playerHeight lower and the edge there is
+    /// no walk-off. Two regions one over the other are at least that far apart.
+    /// Not if its feet are that far below already: then it is not on this one.
+    bool keepsStorey(int32_t x, int32_t z, int32_t feet, uint16_t regionIndex, uint16_t below, int32_t playerHeight) const;
+
     /// platformmath::cross on this scene's regions. None in a scene without
     /// platforms.
     platformmath::Gap crossGap(platformmath::Step& step) const;

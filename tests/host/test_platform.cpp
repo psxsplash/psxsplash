@@ -24,7 +24,7 @@ struct Region {
 };
 
 constexpr uint8_t PLATFORM = 1;
-constexpr int32_t TOP = -80, RADIUS = 50, FRAME = 4096;
+constexpr int32_t TOP = -80, RADIUS = 50, HEIGHT = 180, FRAME = 4096;
 
 const Region kRegions[] = {
     {{0, 600, 600, 0}, {0, 0, 400, 400}, 4, 0, 0, 0},
@@ -44,7 +44,7 @@ Region box(int32_t x0, int32_t z0, int32_t x1, int32_t z1, int32_t y, uint8_t fl
 }
 
 Step step(int32_t z, int32_t oldZ, int32_t feet, int32_t oldFeet, bool grounded = false, uint16_t region = 0) {
-    return {200, z, 200, oldZ, oldFeet, feet, RADIUS, FRAME, grounded, region, 0};
+    return {200, z, 200, oldZ, oldFeet, feet, RADIUS, HEIGHT, FRAME, grounded, region, 0};
 }
 
 }  // namespace
@@ -115,9 +115,9 @@ TEST(along_an_edge_that_faces_elsewhere) {
 TEST(past_its_corner) {
     // Floor before and beside the block, no region at the corner between them.
     const Region r[] = {box(0, 0, 400, 400, 0), box(100, 500, 300, 700, TOP, PLATFORM), box(400, 500, 600, 900, 0)};
-    Step s = {398, 406, 399, 401, TOP - 40, TOP - 45, RADIUS, FRAME, false, 0, 0};
+    Step s = {398, 406, 399, 401, TOP - 40, TOP - 45, RADIUS, HEIGHT, FRAME, false, 0, 0};
     CHECK(on(r, s) == Gap::Air);  // the floors' corner is 141 from the block's
-    s = {355, 440, 350, 437, TOP - 45, TOP - 40, RADIUS, FRAME, false, 0, 0};
+    s = {355, 440, 350, 437, TOP - 45, TOP - 40, RADIUS, HEIGHT, FRAME, false, 0, 0};
     CHECK(on(r, s) == Gap::Beside);
     CHECK_EQ(s.region, 2);  // on, not back
     CHECK(s.x >= 355);
@@ -150,6 +150,36 @@ TEST(a_lower_storey_is_not_beside_it) {
     s = step(460, 460, 1, 0, true, 0);
     CHECK(on(b, s) == Gap::Beside);
     CHECK_EQ(s.region, 0);
+}
+
+TEST(the_storey_below_runs_on_under_the_gap) {
+    const Region r[] = {box(0, 0, 600, 400, 0), box(100, 500, 300, 700, TOP, PLATFORM), box(-900, -900, 900, 1800, 300),
+                        box(0, 800, 600, 900, 0)};
+    // Off the block to the floor behind it, not down.
+    Step s = step(755, 745, TOP + 1, TOP, true, 1);
+    CHECK(on(r, s) == Gap::Beside);
+    CHECK_EQ(s.region, 3);
+    // Too short a jump: back to this storey's floor.
+    s = step(440, 430, TOP + 30, TOP + 20);
+    CHECK(on(r, s) == Gap::Beside);
+    CHECK_EQ(s.region, 0);
+    // Nothing of this storey beside it: down.
+    const Region b[] = {box(100, 500, 300, 700, TOP, PLATFORM), box(-900, -900, 900, 1800, 300)};
+    s = step(755, 745, TOP + 1, TOP, true, 0);
+    CHECK(on(b, s) == Gap::Beside);
+    CHECK_EQ(s.region, 1);
+    CHECK_EQ(s.z, 755);
+}
+
+TEST(off_a_tall_platform_to_its_own_floor) {
+    // Higher than the player, so both floors are far down: not to the lower one,
+    // which is right under the gap.
+    const Region r[] = {box(100, 500, 300, 700, -200, PLATFORM), box(-900, -900, 900, 1800, 300), box(0, 800, 290, 900, 0),
+                        box(150, 800, 600, 900, 0)};
+    Step s = step(755, 745, -199, -200, true, 0);
+    CHECK(on(r, s) == Gap::Beside);
+    CHECK_EQ(s.region, 2);
+    CHECK_EQ(s.floorY, 0);
 }
 
 TEST(a_floor_over_its_head_is_no_way_out) {
