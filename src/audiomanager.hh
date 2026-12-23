@@ -101,6 +101,8 @@ public:
 private:
   uint32_t ownVoices() const { return 0x00FFFFFFu & ~((1u << m_songVoices) - 1); }
 
+  void silence(uint32_t voices);
+
   /// Convert 0-128 volume to hardware 0-0x3FFF (fixed-volume mode)
   static uint16_t volToHw(int v);
 

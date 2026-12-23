@@ -6,6 +6,8 @@
 #include <psyqo/spu.hh>
 #include <psyqo/xprintf.h>
 
+#include "keyon.hh"
+
 namespace psxsplash {
 
 uint16_t AudioManager::volToHw(int v) {
@@ -64,7 +66,7 @@ void AudioManager::reset() {
 }
 
 uint32_t AudioManager::reserveSong(unsigned voices, uint32_t bytes) {
-  if (voices >= MAX_VOICES || bytes > SONG_CEILING - SPU_RAM_START) return 0;
+  if (voices > MAX_VOICES || bytes > SONG_CEILING - SPU_RAM_START) return 0;
   const uint32_t addr = (SONG_CEILING - bytes) & ~63u;
   if (addr < getClipsEnd()) return 0;
   m_songAddr = addr;
@@ -79,7 +81,7 @@ uint32_t AudioManager::reserveSong(unsigned voices, uint32_t bytes) {
 
 void AudioManager::releaseSong() {
   if (!m_songAddr) return;
-  psyqo::SPU::silenceChannels(0x00FFFFFFu & ~ownVoices());
+  silence(0x00FFFFFFu & ~ownVoices());
   m_songAddr = 0;
   m_songVoices = 0;
 }
@@ -147,9 +149,11 @@ int AudioManager::play(int clipIndex, int volume, int pan) {
     return -1;
   }
 
-  uint32_t ch = m_songVoices;
-  while (ch < MAX_VOICES && SPU_VOICES[ch].currentVolume != 0) ch++;
-  if (ch >= MAX_VOICES)
+  // From the top: a song takes its voices from 0 up, and one asked for in the
+  // same script starts after this clip.
+  int ch = MAX_VOICES - 1;
+  while (ch >= static_cast<int>(m_songVoices) && SPU_VOICES[ch].currentVolume != 0) ch--;
+  if (ch < static_cast<int>(m_songVoices))
     return -1;
 
   const AudioClip &clip = m_clips[clipIndex];
@@ -197,22 +201,38 @@ int AudioManager::play(int clipIndex, int volume, int pan) {
   SPU_REVERB_EN_LOW = static_cast<uint16_t>(m_reverbSend);
   SPU_REVERB_EN_HIGH = static_cast<uint16_t>(m_reverbSend >> 16);
 
-  if (ch > 15) {
-    SPU_KEY_ON_HIGH = 1 << (ch - 16);
+  const auto keyOn = [ch]() {
+    if (ch > 15) {
+      SPU_KEY_ON_HIGH = 1 << (ch - 16);
+    } else {
+      SPU_KEY_ON_LOW = 1 << ch;
+    }
+  };
+  if (m_songAddr) {
+    KeyOnTurn::run(keyOn);
   } else {
-    SPU_KEY_ON_LOW = 1 << ch;
+    keyOn();
   }
 
-  return static_cast<int>(ch);
+  return ch;
 }
 
 void AudioManager::stopVoice(int channel) {
   if (channel < static_cast<int>(m_songVoices) || channel >= MAX_VOICES)
     return;
-  psyqo::SPU::silenceChannels(1u << channel);
+  silence(1u << channel);
 }
 
-void AudioManager::stopAll() { psyqo::SPU::silenceChannels(ownVoices()); }
+void AudioManager::stopAll() { silence(ownVoices()); }
+
+// silenceChannels keys the voices on, on a silent block.
+void AudioManager::silence(uint32_t voices) {
+  if (m_songAddr) {
+    KeyOnTurn::run([voices]() { psyqo::SPU::silenceChannels(voices); });
+  } else {
+    psyqo::SPU::silenceChannels(voices);
+  }
+}
 
 void AudioManager::setVoiceVolume(int channel, int volume, int pan) {
   if (channel < static_cast<int>(m_songVoices) || channel >= MAX_VOICES)

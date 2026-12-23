@@ -8,8 +8,9 @@
 #include "common/hardware/counters.h"
 #include "common/kernel/events.h"
 #include "common/syscalls/syscalls.h"
-#include "fileloader.hh"
+#include "fileloader_archive.hh"
 #include "irqack.hh"
+#include "keyon.hh"
 #include "streq.hh"
 
 extern "C" {
@@ -21,13 +22,7 @@ namespace psxsplash {
 namespace {
 constexpr auto c_irq = psyqo::Hardware::CPU::IRQ::Timer2;
 
-uint16_t hblanks() {
-    uint16_t v;
-    do {
-        v = COUNTERS[1].value;
-    } while (v != COUNTERS[1].value);
-    return v;
-}
+uint16_t hblanks() { return KeyOnTurn::hblanks(); }
 
 // xmconv's files start with a header; sampleBytes is what the upload reads.
 const XMSongHeader* header(const uint8_t* song) { return reinterpret_cast<const XMSongHeader*>(song); }
@@ -35,8 +30,21 @@ const XMSongHeader* header(const uint8_t* song) { return reinterpret_cast<const 
 uint8_t* load(const char* name, const char* extension, int& size) {
     char path[32];
     snprintf(path, sizeof path, "MUSIC/%s.%s", name, extension);
-    uint8_t* data = FileLoader::Get().LoadFileSync(path, size);
-    if (!data) printf("Music: no %s\n", path);
+    auto& loader = FileLoaderArchive::Get();
+    const uint32_t bytes = loader.loadSize(path);
+    if (!bytes) {
+        printf("Music: no %s\n", path);
+        return nullptr;
+    }
+    // The loader allocates with `new`, and nothing can see that fail.
+    void* room = psyqo_malloc(bytes);
+    if (!room) {
+        printf("Music: %s does not fit in the heap\n", path);
+        return nullptr;
+    }
+    psyqo_free(room);
+    uint8_t* data = loader.LoadFileSync(path, size);
+    if (!data) printf("Music: cannot read %s\n", path);
     return data;
 }
 }  // namespace
@@ -67,6 +75,7 @@ void SongPlayer::arm() {
 
 // The next interrupt, in that many hblanks or as far as the counter reaches before.
 void SongPlayer::aim(int wait) {
+    if (wait < 2) wait = 2;
     // A hblank is 269 to 271 of the counter's ticks, and a turn of it 65536.
     if (wait > 200) wait = 200;
     uint16_t target = COUNTERS[2].value + wait * 270 + 100;
@@ -87,12 +96,14 @@ void SongPlayer::service() {
     // Late by more than a few ticks (interrupts were off for that long): drop the arrears rather
     // than play them at once.
     if (static_cast<int16_t>(hblanks() - m_next) > 2000) m_next = hblanks();
-    int wait;
-    while ((wait = static_cast<int16_t>(m_next - hblanks())) <= 0) {
+    const int wait = static_cast<int16_t>(m_next - hblanks());
+    // One tick at a time, and none on top of a key-on the SPU has not seen: the next comes two hblanks on.
+    if (wait <= 0 && !KeyOnTurn::taken()) {
         XM_Poll();
+        KeyOnTurn::note();
         m_next += XM_hblanks;
     }
-    aim(wait);
+    aim(static_cast<int16_t>(m_next - hblanks()));
 }
 
 void SongPlayer::tick() {
@@ -140,10 +151,10 @@ void SongPlayer::stop(AudioManager& audio) {
 
 void SongPlayer::compact() {
     if (!m_song) return;
-    uint8_t* copy = new uint8_t[m_songSize];
+    uint8_t* copy = static_cast<uint8_t*>(psyqo_malloc(m_songSize));
     if (!copy) return;
     if (copy > m_song) {
-        delete[] copy;
+        psyqo_free(copy);
         return;
     }
     __builtin_memcpy(copy, m_song, m_songSize);
@@ -152,7 +163,7 @@ void SongPlayer::compact() {
     XM_Relocate(copy);
     m_song = copy;
     psyqo::Kernel::fastLeaveCriticalSection();
-    delete[] old;
+    psyqo_free(old);
 }
 
 bool SongPlayer::playing(const char* name) const { return m_song && streq(m_name, name); }

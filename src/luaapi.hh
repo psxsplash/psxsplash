@@ -775,7 +775,7 @@ private:
     // next frame. It repeats, and plays on through Scene.Load until Music.Stop or another Music.Play;
     // asking for the song that already plays changes nothing, so every scene can ask for its own. It
     // reads the disc first: ask at scene creation, where the short pause is part of the load. A CD audio
-    // track stops for it. The song takes one voice per channel, from 0, and Audio.Play the rest.
+    // track stops for it. The song takes one voice per channel, from 0 up, and Audio.Play the rest, from 23 down.
     static int Music_Play(lua_State* L);
 
     // Music.Stop() -> nil
