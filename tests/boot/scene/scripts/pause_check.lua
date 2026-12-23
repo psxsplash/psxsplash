@@ -61,6 +61,15 @@ function onUpdate(self, dt)
     elseif n == 400 then
         SkinnedAnim.Pause("Arm")
         check(done:sub(-1) == "s" and not SkinnedAnim.IsPaused("Arm"), "the clip after a clip: " .. done)
+        -- A clip started by an event is not paused.
+        SkinnedAnim.Play("Arm", "bend", { loop = true })
+        SkinnedAnim.Pause("Arm")
+        Cutscene.Play("Clip")
+    elseif n == 430 then
+        check(SkinnedAnim.GetClip("Arm") == "raise" and not SkinnedAnim.IsPaused("Arm"), "the clip of a cutscene's event")
+        Animation.Play("Clip")
+    elseif n == 460 then
+        check(SkinnedAnim.GetClip("Arm") == "bend", "the clip of an animation's event")
         if not failed then Debug.Log("BOOT OK: pause") end
     end
 end

@@ -177,6 +177,11 @@ void applySharedTrack(CutsceneTrack& track, uint16_t frame, uint16_t subFrame, U
 /// be null.
 void fireCommandTrack(const CutsceneTrack& track, uint16_t from, uint16_t to, SceneManager* sceneMgr);
 
+/// Starts the clips of the skin events due by `frame`, shared by cutscenes and
+/// animations; `next` is the first event that has not fired.
+void fireSkinEvents(const CutsceneSkinAnimEvent* events, uint8_t count, uint8_t& next, uint16_t frame,
+                    SceneManager* sceneMgr);
+
 /// Calls the scene script's onTimelineEvent(id, arg) for the keys with a frame
 /// in [from, to] of every Lua event track in tracks[0..count), track by track.
 /// The players call it once per tick after their own state for the tick is

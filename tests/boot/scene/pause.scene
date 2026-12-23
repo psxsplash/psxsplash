@@ -647,6 +647,19 @@
     }
    ],
    "audioEvents": []
+  },
+  {
+   "name": "Clip",
+   "durationFrames": 10,
+   "tracks": [],
+   "audioEvents": [],
+   "skinEvents": [
+    {
+     "frame": 3,
+     "object": "Arm",
+     "clip": "raise"
+    }
+   ]
   }
  ],
  "animations": [
@@ -713,6 +726,18 @@
        "interp": "step"
       }
      ]
+    }
+   ]
+  },
+  {
+   "name": "Clip",
+   "durationFrames": 10,
+   "tracks": [],
+   "skinEvents": [
+    {
+     "frame": 3,
+     "object": "Arm",
+     "clip": "bend"
     }
    ]
   }

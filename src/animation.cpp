@@ -121,33 +121,7 @@ void AnimationPlayer::applySlotFrame(ActiveSlot& slot) {
     }
     slot.commandFrom = slot.frame + 1;
 
-    // Process skin animation events
-    while (slot.nextSkinAnim < slot.anim->skinAnimEventCount) {
-        CutsceneSkinAnimEvent& evt = slot.anim->skinAnimEvents[slot.nextSkinAnim];
-        if (evt.frame <= slot.frame) {
-#if PSXSPLASH_FEATURE_SKIN
-            if (m_sceneMgr) {
-                int skinIdx = (int)evt.skinMeshIndex;
-                if (skinIdx < m_sceneMgr->getSkinnedMeshCount()) {
-                    SkinAnimState& state = m_sceneMgr->getSkinAnimState(skinIdx);
-                    // A clip the skin does not have (past what this engine keeps) is ignored.
-                    if (evt.clipIndex < m_sceneMgr->getSkinAnimSet(skinIdx).clipCount) {
-                        state.currentClip  = evt.clipIndex;
-                        state.currentFrame = 0;
-                        state.subFrame     = 0;
-                        state.playing      = true;
-                        state.paused       = false;
-                        state.loop         = (evt.loop != 0);
-                        state.fadeLength   = 0;  // events snap; drop any Lua crossfade
-                    }
-                }
-            }
-#endif
-            slot.nextSkinAnim++;
-        } else {
-            break;
-        }
-    }
+    fireSkinEvents(slot.anim->skinAnimEvents, slot.anim->skinAnimEventCount, slot.nextSkinAnim, slot.frame, m_sceneMgr);
 }
 
 void AnimationPlayer::tick(int32_t dt12) {
