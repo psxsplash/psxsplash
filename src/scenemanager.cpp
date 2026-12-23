@@ -1002,12 +1002,12 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
                                        py + m_playerHeight.raw(), m_playerRadius, m_dt12, m_isGrounded,
                                        m_playerNavRegion, 0};
             gap = m_navRegions.crossGap(step);
+            m_playerPosition.x.value = step.x;
+            m_playerPosition.z.value = step.z;
             if (gap == platformmath::Gap::Air || gap == platformmath::Gap::Fall) {
                 m_isGrounded = false;
             } else if (gap != platformmath::Gap::None) {
                 m_playerNavRegion = step.region;
-                m_playerPosition.x.value = step.x;
-                m_playerPosition.z.value = step.z;
                 m_isGrounded = gap == platformmath::Gap::Stand;
                 if (step.feet >= step.floorY) {
                     m_playerPosition.y.value = step.floorY - m_playerHeight.raw();

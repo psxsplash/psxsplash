@@ -20,15 +20,16 @@ struct Region {
     uint8_t vertCount;
     uint8_t flags;
     int32_t y;
+    uint8_t walkoffEdgeMask;  // edges: 0 low z, 1 high x, 2 high z, 3 low x
 };
 
 constexpr uint8_t PLATFORM = 1;
 constexpr int32_t TOP = -80, RADIUS = 50, FRAME = 4096;
 
 const Region kRegions[] = {
-    {{0, 600, 600, 0}, {0, 0, 400, 400}, 4, 0, 0},
-    {{100, 300, 300, 100}, {500, 500, 700, 700}, 4, PLATFORM, TOP},
-    {{0, 600, 600, 0}, {800, 800, 900, 900}, 4, 0, 0},  // the floor behind the block
+    {{0, 600, 600, 0}, {0, 0, 400, 400}, 4, 0, 0, 0},
+    {{100, 300, 300, 100}, {500, 500, 700, 700}, 4, PLATFORM, TOP, 15},
+    {{0, 600, 600, 0}, {800, 800, 900, 900}, 4, 0, 0, 0},  // the floor behind the block
 };
 
 template <int N>
@@ -38,8 +39,8 @@ Gap on(const Region (&r)[N], Step& s) {
 
 Gap at(Step& s) { return on(kRegions, s); }
 
-Region box(int32_t x0, int32_t z0, int32_t x1, int32_t z1, int32_t y, uint8_t flags = 0) {
-    return {{x0, x1, x1, x0}, {z0, z0, z1, z1}, 4, flags, y};
+Region box(int32_t x0, int32_t z0, int32_t x1, int32_t z1, int32_t y, uint8_t flags = 0, int walkoff = -1) {
+    return {{x0, x1, x1, x0}, {z0, z0, z1, z1}, 4, flags, y, uint8_t(walkoff >= 0 ? walkoff : flags ? 15 : 0)};
 }
 
 Step step(int32_t z, int32_t oldZ, int32_t feet, int32_t oldFeet, bool grounded = false, uint16_t region = 0) {
@@ -95,10 +96,20 @@ TEST(only_the_way_to_it_is_open) {
     s.x = 363;
     CHECK(on(r, s) == Gap::Beside);
     CHECK(s.x <= 352);
+    CHECK(s.x >= 351);  // held, not pulled: it may still get there
     s.x = 345;  // back to it
     s.oldX = 352;
     s.oldZ = s.z = 600;
     CHECK(on(r, s) == Gap::Air);
+}
+
+TEST(along_an_edge_that_faces_elsewhere) {
+    // Up against the floor's far edge, nearing a block at its side.
+    const Region r[] = {box(0, 0, 600, 400, 0), box(650, 250, 850, 380, TOP, PLATFORM)};
+    Step s = step(405, 399, TOP - 20, TOP - 20);
+    s.oldX = 560;
+    s.x = 570;
+    CHECK(on(r, s) == Gap::None);
 }
 
 TEST(past_its_corner) {
@@ -147,6 +158,59 @@ TEST(a_floor_over_its_head_is_no_way_out) {
     s.x = s.oldX = 80;
     CHECK(on(r, s) == Gap::Beside);
     CHECK_EQ(s.region, 0);
+}
+
+TEST(a_walkoff_edge_leads_down_with_a_platform_far_away) {
+    // A balcony over the yard, a block at the other end of it.
+    const Region r[] = {box(0, 0, 600, 400, -300, 0, 4), box(0, 480, 9000, 900, 0), box(8000, 500, 8200, 700, TOP, PLATFORM)};
+    Step s = step(410, 398, -299, -300, true, 0);
+    CHECK(on(r, s) == Gap::None);
+    s = step(422, 410, -299, -300, false, 0);
+    CHECK(on(r, s) == Gap::None);
+    CHECK_EQ(s.z, 422);
+    // The same past its closed side.
+    s = step(300, 300, -299, -300, false, 0);
+    s.x = 620;
+    s.oldX = 610;
+    CHECK(on(r, s) == Gap::Beside);
+}
+
+TEST(over_a_floor_from_high_up_it_moves_freely) {
+    // In a region, but too far above it for the engine to say so.
+    Step s = step(870, 858, -400, -400, false, 1);
+    CHECK(at(s) == Gap::Beside);
+    CHECK_EQ(s.region, 2);
+    CHECK_EQ(s.z, 870);
+}
+
+TEST(a_platform_against_a_wall) {
+    // The bake says there is no way off its back.
+    const Region r[] = {box(0, 0, 600, 400, 0), box(100, 500, 300, 700, TOP, PLATFORM, 15 - 4)};
+    Step s = step(712, 698, TOP + 1, TOP, true, 1);
+    CHECK(on(r, s) == Gap::Stand);
+    CHECK_EQ(s.z, 700);
+    CHECK_EQ(s.x, 200);
+    s = step(712, 698, TOP - 60, TOP - 50, false, 1);
+    CHECK(on(r, s) == Gap::Air);
+    CHECK_EQ(s.z, 700);
+    // Its side is open.
+    s = step(600, 600, TOP + 1, TOP, true, 1);
+    s.x = 320;
+    CHECK(on(r, s) == Gap::Stand);
+    CHECK_EQ(s.x, 320);
+}
+
+TEST(a_platform_of_two_regions) {
+    // Edges between them are no walk-offs, and no walls either.
+    const Region r[] = {box(0, 0, 600, 400, 0), box(100, 500, 200, 700, TOP, PLATFORM, 15 - 2), box(200, 500, 300, 700, TOP, PLATFORM, 15 - 8)};
+    Step s = step(712, 698, TOP + 1, TOP, true, 1);
+    s.oldX = 196;
+    s.x = 204;
+    CHECK(on(r, s) == Gap::Stand);
+    CHECK_EQ(s.z, 712);
+    s.x = 200;
+    CHECK(on(r, s) == Gap::Stand);
+    CHECK_EQ(s.z, 712);
 }
 
 TEST(slides_by_the_frame) {
