@@ -96,6 +96,9 @@ jobs:
       - name: Walking by a set yaw
         run: |
           BOOT_DOFILE=tests/boot/pad/moveyaw_walk.lua tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 180 tests/boot/fixture-moveyaw 'BOOT OK: moveyaw'
+      - name: Jumping onto a platform
+        run: |
+          BOOT_DOFILE=tests/boot/pad/platform_jump.lua tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 180 tests/boot/fixture-platform 'BOOT OK: platform'
       # Movies get an engine-CI fixture once Redux's authoring tool encodes movies itself.
 
   boot-archive:
