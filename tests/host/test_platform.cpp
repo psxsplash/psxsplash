@@ -200,6 +200,19 @@ TEST(a_platform_against_a_wall) {
     CHECK_EQ(s.x, 320);
 }
 
+TEST(between_two_blocks_it_does_not_fit) {
+    // 80 between the blocks, less than the player's 100.
+    const Region r[] = {box(0, 0, 600, 400, 0), box(100, 500, 300, 700, TOP, PLATFORM), box(100, 880, 300, 900, TOP, PLATFORM)};
+    Step s = step(752, 745, TOP + 1, TOP, true, 1);
+    CHECK(on(r, s) == Gap::Beside);
+    CHECK_EQ(s.region, 2);
+    CHECK_EQ(s.floorY, TOP);
+    s.oldZ = 700;
+    s.z = 712;
+    s.region = 1;
+    CHECK(on(r, s) == Gap::Stand);
+}
+
 TEST(a_platform_of_two_regions) {
     // Edges between them are no walk-offs, and no walls either.
     const Region r[] = {box(0, 0, 600, 400, 0), box(100, 500, 200, 700, TOP, PLATFORM, 15 - 2), box(200, 500, 300, 700, TOP, PLATFORM, 15 - 8)};
