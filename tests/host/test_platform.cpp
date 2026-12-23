@@ -31,8 +31,15 @@ const Region kRegions[] = {
     {{0, 600, 600, 0}, {800, 800, 900, 900}, 4, 0, 0},  // the floor behind the block
 };
 
-Gap at(Step& s, int count = 3) {
-    return cross(s, kRegions, uint16_t(count), PLATFORM, [](uint16_t i, int32_t, int32_t) { return kRegions[i].y; });
+template <int N>
+Gap on(const Region (&r)[N], Step& s) {
+    return cross(s, r, uint16_t(N), PLATFORM, [&r](uint16_t i, int32_t, int32_t) { return r[i].y; });
+}
+
+Gap at(Step& s) { return on(kRegions, s); }
+
+Region box(int32_t x0, int32_t z0, int32_t x1, int32_t z1, int32_t y, uint8_t flags = 0) {
+    return {{x0, x1, x1, x0}, {z0, z0, z1, z1}, 4, flags, y};
 }
 
 Step step(int32_t z, int32_t oldZ, int32_t feet, int32_t oldFeet, bool grounded = false, uint16_t region = 0) {
@@ -58,11 +65,108 @@ TEST(landing_on_its_edge) {
     // Before the block: no floor there.
     s = step(440, 430, TOP + 5, TOP - 10);
     CHECK(at(s) == Gap::Beside);
+    // Under its top already: past the edge or not, it is a wall.
+    s = step(470, 460, TOP + 30, TOP + 20);
+    CHECK(at(s) == Gap::Beside);
+}
+
+TEST(on_top_past_its_region_on_foot) {
+    // Uphill of the last step, as on a slope: still on it.
+    Step s = step(720, 710, TOP - 2, TOP - 1, true, 1);
+    CHECK(at(s) == Gap::Stand);
+    CHECK_EQ(s.region, 1);
+}
+
+TEST(on_foot_a_higher_floor_ends_where_it_ends) {
+    // A balcony above the yard the block stands in.
+    const Region r[] = {box(0, 0, 600, 400, -300), box(100, 500, 300, 700, TOP, PLATFORM), box(0, 800, 600, 900, 0)};
+    Step s = step(410, 398, -299, -300, true, 0);
+    CHECK(on(r, s) == Gap::None);
+    // Jumping from it is another matter.
+    s = step(410, 398, -320, -300, false, 0);
+    CHECK(on(r, s) == Gap::Air);
+}
+
+TEST(only_the_way_to_it_is_open) {
+    // The block's side is flush with the floor's: a jump past that side.
+    const Region r[] = {box(0, 0, 350, 400, 0), box(100, 500, 300, 700, TOP, PLATFORM)};
+    Step s = step(520, 520, TOP - 20, TOP - 20);
+    s.oldX = 352;
+    s.x = 363;
+    CHECK(on(r, s) == Gap::Beside);
+    CHECK(s.x <= 352);
+    s.x = 345;  // back to it
+    s.oldX = 352;
+    s.oldZ = s.z = 600;
+    CHECK(on(r, s) == Gap::Air);
+}
+
+TEST(past_its_corner) {
+    // Floor before and beside the block, no region at the corner between them.
+    const Region r[] = {box(0, 0, 400, 400, 0), box(100, 500, 300, 700, TOP, PLATFORM), box(400, 500, 600, 900, 0)};
+    Step s = {398, 406, 399, 401, TOP - 40, TOP - 45, RADIUS, FRAME, false, 0, 0};
+    CHECK(on(r, s) == Gap::Air);  // the floors' corner is 141 from the block's
+    s = {355, 440, 350, 437, TOP - 45, TOP - 40, RADIUS, FRAME, false, 0, 0};
+    CHECK(on(r, s) == Gap::Beside);
+    CHECK_EQ(s.region, 2);  // on, not back
+    CHECK(s.x >= 355);
+}
+
+TEST(a_higher_platform_behind_it) {
+    const Region r[] = {box(0, 0, 600, 400, 0), box(100, 500, 300, 700, TOP, PLATFORM), box(100, 495, 300, 700, -400, PLATFORM)};
+    Step s = step(410, 400, TOP - 20, TOP - 40);
+    CHECK(on(r, s) == Gap::Air);
+    s = step(470, 460, TOP + 5, TOP - 10);
+    CHECK(on(r, s) == Gap::Stand);
+    CHECK_EQ(s.region, 1);
+}
+
+TEST(two_platforms_passed_in_one_frame) {
+    const Region r[] = {box(0, 0, 600, 400, 0), box(100, 500, 300, 700, TOP - 5, PLATFORM), box(100, 500, 300, 700, TOP, PLATFORM)};
+    Step s = step(470, 460, TOP + 5, TOP - 10);
+    CHECK(on(r, s) == Gap::Stand);
+    CHECK_EQ(s.region, 1);
+}
+
+TEST(a_lower_storey_is_not_beside_it) {
+    // On foot in the gap: out to the floor of this storey, not the near one below.
+    const Region r[] = {box(0, 0, 600, 400, 0), box(100, 500, 300, 700, TOP, PLATFORM), box(0, 435, 600, 480, 300)};
+    Step s = step(430, 430, 1, 0, true, 0);
+    CHECK(on(r, s) == Gap::Beside);
+    CHECK_EQ(s.region, 0);
+    // Nor is a platform on it a way down.
+    const Region b[] = {box(0, 0, 600, 400, 0), box(100, 500, 300, 700, 90, PLATFORM)};
+    s = step(460, 460, 1, 0, true, 0);
+    CHECK(on(b, s) == Gap::Beside);
+    CHECK_EQ(s.region, 0);
+}
+
+TEST(a_floor_over_its_head_is_no_way_out) {
+    const Region r[] = {box(0, 0, 600, 400, 0), box(100, 500, 300, 700, TOP, PLATFORM), box(0, 435, 90, 480, -200)};
+    Step s = step(430, 430, 1, 0, false, 0);
+    s.x = s.oldX = 80;
+    CHECK(on(r, s) == Gap::Beside);
+    CHECK_EQ(s.region, 0);
+}
+
+TEST(slides_by_the_frame) {
+    for (int dt = 1; dt <= 4; dt *= 2) {
+        Step s = step(700, 700, 1, 0, true, 0);
+        s.x = s.oldX = 200;
+        s.z = s.oldZ = 480;
+        s.dt12 = FRAME / dt;
+        CHECK(at(s) == Gap::Beside);
+        CHECK(480 - s.z >= 25 / dt && 480 - s.z <= 25 / dt + 1);
+    }
 }
 
 TEST(jumping_into_its_side_goes_nowhere) {
+    // From inside the floor's region, its edge.
     Step s = step(415, 400, -30, -20);
-    s.x = 210;  // sliding along it is fine
+    CHECK(at(s) == Gap::None);
+    // From the gap: back, but along the side it keeps its way.
+    s = step(415, 410, -30, -20);
+    s.x = 210;
     CHECK(at(s) == Gap::Beside);
     CHECK_EQ(s.region, 0);
     CHECK_EQ(s.z, 400);
@@ -108,20 +212,24 @@ TEST(on_the_floor_beside_it_the_edge_is_a_wall) {
 
 TEST(far_from_any_platform) {
     Step s = step(200, 200, -30, -20);
-    s.x = s.oldX = 700;
+    s.x = 610;
+    s.oldX = 598;
     CHECK(at(s) == Gap::None);
     s = step(410, 398, TOP - 20, TOP - 40);
-    CHECK(at(s, 1) == Gap::None);
+    s.region = 0xFFFF;
+    CHECK(at(s) == Gap::None);
+    s.region = 0;
     s.radius = 0;
     CHECK(at(s) == Gap::None);
 }
 
 TEST(over_a_pit) {
-    // Off the side of the block with no floor in reach.
-    Step s = step(600, 600, TOP + 10, TOP, false, 1);
+    // Off the side of the block with no floor in reach: down, not on its height.
+    const Region r[] = {box(0, 0, 600, 300, 0), box(100, 500, 300, 700, TOP, PLATFORM)};
+    Step s = step(600, 600, TOP + 1, TOP, true, 1);
     s.x = 360;
-    s.oldX = 355;
-    CHECK(at(s) == Gap::None);
+    s.oldX = 345;
+    CHECK(on(r, s) == Gap::Fall);
 }
 
 int main() { return psxsplash::test::runAll(); }
