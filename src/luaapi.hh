@@ -801,10 +801,14 @@ private:
     // Cutscene.IsPlaying() -> boolean, true while paused too
     static int Cutscene_IsPlaying(lua_State* L);
 
-    // Cutscene.Pause(), Cutscene.Resume(): hold it and let it go on, with its
-    // onComplete and loop. Cutscene.IsPaused() -> boolean
+    // Cutscene.Pause() -> nil
+    // Holds it where it is, with its onComplete and loop.
     static int Cutscene_Pause(lua_State* L);
+
+    // Cutscene.Resume() -> nil
     static int Cutscene_Resume(lua_State* L);
+
+    // Cutscene.IsPaused() -> boolean
     static int Cutscene_IsPaused(lua_State* L);
 
     // ========================================================================
@@ -820,10 +824,15 @@ private:
     // Animation.IsPlaying(name) -> boolean, true while paused too
     static int Animation_IsPlaying(lua_State* L);
 
-    // Animation.Pause([name]), Animation.Resume([name]): every running
-    // instance of it, or all animations. Animation.IsPaused(name) -> boolean
+    // Animation.Pause([name]) -> nil
+    // Holds every running instance of it, or all animations, with their
+    // onComplete and loop.
     static int Animation_Pause(lua_State* L);
+
+    // Animation.Resume([name]) -> nil
     static int Animation_Resume(lua_State* L);
+
+    // Animation.IsPaused(name) -> boolean
     static int Animation_IsPaused(lua_State* L);
 
     // ========================================================================
@@ -839,10 +848,14 @@ private:
     // SkinnedAnim.IsPlaying(objectName) -> boolean
     static int SkinnedAnim_IsPlaying(lua_State* L);
 
-    // SkinnedAnim.Pause([objectName]), SkinnedAnim.Resume([objectName]): one
-    // object's clip, or every one. SkinnedAnim.IsPaused(objectName) -> boolean
+    // SkinnedAnim.Pause([objectName]) -> nil
+    // Holds the object's clip, or every object's, with its onComplete.
     static int SkinnedAnim_Pause(lua_State* L);
+
+    // SkinnedAnim.Resume([objectName]) -> nil
     static int SkinnedAnim_Resume(lua_State* L);
+
+    // SkinnedAnim.IsPaused(objectName) -> boolean
     static int SkinnedAnim_IsPaused(lua_State* L);
 
     // SkinnedAnim.GetClip(objectName) -> string or nil

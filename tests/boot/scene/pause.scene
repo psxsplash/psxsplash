@@ -592,7 +592,8 @@
     {
      "type": "skin",
      "clips": [
-      "anims/bend.anim"
+      "anims/bend.anim",
+      "anims/raise.anim"
      ],
      "fps": 15
     }

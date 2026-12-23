@@ -2,7 +2,7 @@
 -- still, fires no event and does not end; resumed, it goes on from there with
 -- its onComplete and loop. Prints BOOT OK: pause.
 local n, failed, bone, hound = 0, false, nil, nil
-local events, done, held = nil, "", nil
+local events, done, held, bent = nil, "", nil, nil
 
 local function check(ok, what)
     if not ok then
@@ -10,10 +10,11 @@ local function check(ok, what)
         Debug.Log("BOOT FAIL pause: " .. what)
     end
 end
-local function where()
+local function arm()
     local _, turn = SkinnedAnim.GetBone("Arm", 1)
-    return Entity.GetPosition(bone).x._raw .. " " .. Entity.GetPosition(hound).x._raw .. " " .. turn.x._raw .. " " .. turn.y._raw .. " " .. turn.z._raw
+    return turn.x._raw .. " " .. turn.y._raw .. " " .. turn.z._raw
 end
+local function where() return Entity.GetPosition(bone).x._raw .. " " .. Entity.GetPosition(hound).x._raw .. " " .. arm() end
 
 function onUpdate(self, dt)
     n = n + 1
@@ -29,7 +30,7 @@ function onUpdate(self, dt)
         Cutscene.Pause()
         Animation.Pause("Lift")
         SkinnedAnim.Pause()
-        held = where()
+        held, bent = where(), arm()
     elseif n == 90 then
         check(where() == held, "moved while paused: " .. held .. " to " .. where())
         check(Cutscene.IsPaused() and Cutscene.IsPlaying(), "the cutscene: paused, still playing")
@@ -41,7 +42,7 @@ function onUpdate(self, dt)
         Animation.Resume()
         SkinnedAnim.Resume("Arm")
     elseif n == 95 then
-        check(where() ~= held, "still after Resume")
+        check(where() ~= held and arm() ~= bent, "still after Resume")
     elseif n == 240 then
         check(events[1] == 1 and done == "oc", "the cutscene's event and onComplete: " .. events[1] .. " " .. done)
         check(events[2] >= 2 and Animation.IsPlaying("Lift"), "the animation lost its loop: " .. events[2])
@@ -53,6 +54,13 @@ function onUpdate(self, dt)
         Cutscene.Pause()
         Cutscene.Play("Show")
         check(not Cutscene.IsPaused() and done == "ocl", "a new cutscene is paused: " .. done)
+        -- A clip played from the end of another keeps its own onComplete.
+        SkinnedAnim.Play("Arm", "raise", { onComplete = function()
+            SkinnedAnim.Play("Arm", "raise", { onComplete = function() done = done .. "s" end })
+        end })
+    elseif n == 400 then
+        SkinnedAnim.Pause("Arm")
+        check(done:sub(-1) == "s" and not SkinnedAnim.IsPaused("Arm"), "the clip after a clip: " .. done)
         if not failed then Debug.Log("BOOT OK: pause") end
     end
 end

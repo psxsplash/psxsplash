@@ -5027,11 +5027,16 @@ int LuaAPI::Animation_IsPaused(lua_State* L) {
 static void pauseSkins(lua_State* L, SceneManager* scene, bool paused) {
     psyqo::Lua lua(L);
     if (!scene) return;
+    auto set = [scene, paused](int si) {
+        SkinAnimState& state = scene->getSkinAnimState(si);
+        // Nothing to hold when its clip has ended, and any crossfade with it.
+        state.paused = paused && (state.playing || state.fadeLength > 0);
+    };
     if (lua.isString(1)) {
         const int si = scene->findSkinAnimByObjectName(lua.toString(1));
-        if (si >= 0) scene->getSkinAnimState(si).paused = paused;
+        if (si >= 0) set(si);
     } else if (lua.isNoneOrNil(1)) {
-        for (int si = 0; si < scene->getSkinnedMeshCount(); si++) scene->getSkinAnimState(si).paused = paused;
+        for (int si = 0; si < scene->getSkinnedMeshCount(); si++) set(si);
     }
 }
 

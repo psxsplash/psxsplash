@@ -90,9 +90,9 @@ void AnimationPlayer::stopAll() {
 void AnimationPlayer::setPaused(const char* name, bool paused) {
     for (ActiveSlot& slot : m_slots) {
         if (!slot.anim || (name && !(slot.anim->name && streq(slot.anim->name, name)))) continue;
-        slot.paused = paused;
         // Its vibration tracks set the motors again once it goes on.
-        if (paused && m_controls) m_controls->stopMotors();
+        if (paused && !slot.paused && m_controls) m_controls->stopMotors();
+        slot.paused = paused;
     }
 }
 

@@ -169,8 +169,9 @@ bool CutscenePlayer::hasCameraTracks() const {
 }
 
 void CutscenePlayer::setPaused(bool paused) {
+    const bool held = m_paused;
     m_paused = paused;
-    if (!m_active || !paused) return;
+    if (!m_active || !paused || held) return;
     // Its tracks set both again once it goes on.
     if (m_controls) m_controls->stopMotors();
     ScreenFx::get().state().stopDrivenShake();
