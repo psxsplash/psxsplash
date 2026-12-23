@@ -1229,6 +1229,17 @@ void LuaAPI::RegisterAll(psyqo::Lua& L, SceneManager* scene, CutscenePlayer* cut
     L.push(Player_GetRotation);
     L.setField(-2, "GetRotation");
 
+    L.push(Player_SetMoveYaw);
+    L.setField(-2, "SetMoveYaw");
+    L.push(Player_GetMoveDirection);
+    L.setField(-2, "GetMoveDirection");
+    L.push(Player_IsGrounded);
+    L.setField(-2, "IsGrounded");
+    L.push(Player_GetVerticalSpeed);
+    L.setField(-2, "GetVerticalSpeed");
+    L.push(Player_SetVerticalSpeed);
+    L.setField(-2, "SetVerticalSpeed");
+
     L.push(Player_SetAction);
     L.setField(-2, "SetAction");
     L.push(Player_GetAction);
@@ -6061,6 +6072,49 @@ int LuaAPI::Player_GetRotation(lua_State* L) {
         PushVec3(lua, psyqo::FixedPoint<12>(0), psyqo::FixedPoint<12>(0), psyqo::FixedPoint<12>(0));
     }
     return 1;
+}
+
+int LuaAPI::Player_SetMoveYaw(lua_State* L) {
+    psyqo::Lua lua(L);
+    if (!s_sceneManager) return 0;
+    if (lua.isNumber(1) || IsFixedPointSafe(lua, 1)) {
+        s_sceneManager->setPlayerMoveYaw(psyqo::FixedPoint<10>(readFP(lua, 1)));
+    } else {
+        s_sceneManager->clearPlayerMoveYaw();
+    }
+    return 0;
+}
+
+int LuaAPI::Player_GetMoveDirection(lua_State* L) {
+    psyqo::Lua lua(L);
+    psyqo::Angle yaw;
+    if (s_sceneManager && s_sceneManager->getPlayerMoveDirection(yaw)) {
+        lua.push(LuaUtility::ToFp12(yaw));
+    } else {
+        lua.push();
+    }
+    return 1;
+}
+
+int LuaAPI::Player_IsGrounded(lua_State* L) {
+    psyqo::Lua lua(L);
+    lua.push(s_sceneManager && s_sceneManager->isPlayerGrounded());
+    return 1;
+}
+
+int LuaAPI::Player_GetVerticalSpeed(lua_State* L) {
+    psyqo::Lua lua(L);
+    lua.push(psyqo::FixedPoint<12>(s_sceneManager ? s_sceneManager->getPlayerVerticalSpeed() : 0,
+                                   psyqo::FixedPoint<12>::RAW));
+    return 1;
+}
+
+int LuaAPI::Player_SetVerticalSpeed(lua_State* L) {
+    psyqo::Lua lua(L);
+    if (s_sceneManager && (lua.isNumber(1) || IsFixedPointSafe(lua, 1))) {
+        s_sceneManager->setPlayerVerticalSpeed(readFP(lua, 1).value);
+    }
+    return 0;
 }
 
 // Player.SetAction(action, inputs): inputs is a list of Input constants, one

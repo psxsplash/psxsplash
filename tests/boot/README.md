@@ -188,6 +188,14 @@ measured from its middle:
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-shapes 'BOOT OK: shapes'
     build/cli/splashpack-cli export tests/boot/scene/shapes.scene -o tests/boot/fixture-shapes/scene_0.splashpack
 
+`fixture-moveyaw/` turns the player to one side and walks it with `Player.SetMoveYaw`, as a third-person
+camera script does. `pad/moveyaw_walk.lua` holds the buttons: against a wall, in a jump and a second
+jump in the air, along the wall, and by the player's own facing after `Player.SetMoveYaw(nil)`. The
+script checks where the player is, `GetMoveDirection`, `IsGrounded` and how high the jumps went:
+
+    BOOT_DOFILE=tests/boot/pad/moveyaw_walk.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 180 tests/boot/fixture-moveyaw 'BOOT OK: moveyaw'
+    build/cli/splashpack-cli export tests/boot/scene/moveyaw.scene -o tests/boot/fixture-moveyaw/scene_0.splashpack
+
 `fixture-arguments/` has a scene script that calls the Lua API with what a script can give it: whole
 numbers, FixedPoints, nil and things that are not there:
 
