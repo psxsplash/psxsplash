@@ -439,13 +439,35 @@ class Renderer final {
     // A texture page that sets the blend mode, at zIndex.
     void insertBlend(psyqo::Prim::TPageAttr::SemiTrans mode, OT& ot, Balloc& balloc, int32_t zIndex);
 
-    void drawTriangle(GameObject* obj, CompactReader& reader, uint32_t i, int32_t fogFarSZ, OT& ot, Balloc& balloc);
+    // The object the last triangle reference was of, and whether it is drawn:
+    // then its transform is loaded.
+    struct RefObject {
+        int index = -1;
+        bool drawn = false;
+    };
+    // The triangles of a span of BVH or room references that are in view, by
+    // object. `last` carries the object from one span to the next.
+    void drawRefs(eastl::vector<GameObject*>& objects, const TriangleRef* refs, int count, RefObject& last,
+                  const Frustum& frustum, const psyqo::Vec3& cameraPosition, int32_t fogFarSZ, OT& ot, Balloc& balloc);
     // Every triangle of obj, whose transform is loaded.
     void drawObject(GameObject* obj, int32_t fogFarSZ, OT& ot, Balloc& balloc);
-    void processTriangle(Tri& tri, int32_t fogFarSZ,
-                         OT& ot,
-                         Balloc& balloc,
-                         psyqo::PrimPieces::UVCoords uvOffset = { 0 }, int depth = 0, const EnvUV* env = nullptr);
+    __attribute__((always_inline)) inline void processTriangle(Tri& tri, int32_t fogFarSZ, OT& ot, Balloc& balloc,
+                                                               psyqo::PrimPieces::UVCoords uvOffset, int depth = 0,
+                                                               const EnvUV* env = nullptr) {
+        loadCorners(tri);
+        processProjected(tri, fogFarSZ, ot, balloc, uvOffset, depth, env);
+    }
+    // Triangle i of the compact mesh open in reader.
+    __attribute__((always_inline)) inline void drawCompact(CompactReader& reader, uint32_t i, int32_t fogFarSZ, OT& ot,
+                                                           Balloc& balloc, psyqo::PrimPieces::UVCoords uvOffset,
+                                                           bool tagOn) {
+        // The reader reuses its one Tri, so a tag cannot tell the index from its address.
+        if (__builtin_expect(tagOn, 0)) m_tagRoot = uint16_t(i);
+        processProjected(reader.corners(i), fogFarSZ, ot, balloc, uvOffset);
+    }
+    // tri, whose corners are in V0-V2.
+    void processProjected(Tri& tri, int32_t fogFarSZ, OT& ot, Balloc& balloc, psyqo::PrimPieces::UVCoords uvOffset,
+                          int depth = 0, const EnvUV* env = nullptr);
     // Splits tri at the midpoints of the edges in `edges` (bit i: corner i to
     // corner i + 1) into 2, 3 or 4 children and draws them through
     // processTriangle at depth + 1; or returns false, leaving tri to the
