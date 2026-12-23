@@ -20,6 +20,7 @@
 #include "common/syscalls/syscalls.h"
 #endif
 
+#include <psyqo/atan2.hh>
 #include <psyqo/primitives/misc.hh>
 #include <psyqo/soft-math.hh>
 #include <psyqo/trigonometry.hh>
@@ -493,6 +494,8 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
     m_terminalVelocity = jumpmath::terminalVelocity(m_gravityPerSec2, m_jumpVelocityPerSec);
     jumpmath::stop(m_vertical);
     m_isGrounded = true;
+    m_hasMoveYaw = false;
+    m_playerWalkX = m_playerWalkY = 0;
     m_lastFrameTime = 0;
     m_dt12 = 4096;  // Default: 1.0 frame
 
@@ -928,6 +931,8 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
     // Save position BEFORE movement for collision detection
     psyqo::Vec3 oldPlayerPosition = m_playerPosition;
 
+    m_playerWalkX = m_playerWalkY = 0;
+
     // Players 1 and 2 can be switched off from Lua; the multitap slots, which
     // drive nothing until bound, cannot.
     for (int p = 0; p < inputmap::MAX_PLAYERS; p++) {
@@ -935,7 +940,12 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
         uint16_t bound = m_controlBoundActor[p];
         if (bound == PLAYER_ACTOR_ID) {
             m_controls[p].HandleControls(m_playerPosition, playerRotationX, playerRotationY, playerRotationZ, freecam,
-                                         m_dt12, m_playerBindings);
+                                         m_dt12, m_playerBindings, m_hasMoveYaw ? &m_moveYaw : nullptr);
+            if (m_controls[p].walkX() || m_controls[p].walkY()) {
+                m_playerWalkX = m_controls[p].walkX();
+                m_playerWalkY = m_controls[p].walkY();
+                m_playerWalkYaw = m_hasMoveYaw ? m_moveYaw : playerRotationY;
+            }
 
             // Jump input (Cross by default) triggers a jump when grounded
             if (m_isGrounded && m_controls[p].actionPressed(m_playerBindings, playeractions::Jump)) {
@@ -1000,8 +1010,10 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
                 }
             }
             // Handles falling / jumping on to a region
-            else if (m_playerPosition.y.value > floorY - m_playerHeight.raw()) {
-
+            else if (m_playerPosition.y.value > cameraAtFloor) {
+                // Onto it at once: a jump from a frame below it would end there.
+                m_playerPosition.y.value = cameraAtFloor;
+                jumpmath::stop(m_vertical);
                 m_isGrounded = true;
             }
 
@@ -1584,6 +1596,29 @@ psyqo::Vec3 psxsplash::SceneManager::getPlayerRotation() {
     playerRot.z = (psyqo::FixedPoint<12>)playerRotationZ;
 
     return playerRot;
+}
+
+bool psxsplash::SceneManager::getPlayerMoveDirection(psyqo::Angle& yaw) const {
+    if (!m_playerWalkX && !m_playerWalkY) return false;
+    yaw = m_playerWalkYaw + psyqo::atan2(m_playerWalkX, -m_playerWalkY);
+    yaw.value = ((yaw.value + 1024) & 2047) - 1024;  // -1 up to 1
+    return true;
+}
+
+bool psxsplash::SceneManager::isPlayerGrounded() const {
+    if (!m_navRegions.isLoaded()) return true;  // nothing falls
+    if (!m_isGrounded || m_playerNavRegion == NAV_NO_REGION) return false;
+    // Walking downhill leaves the feet a little above the floor.
+    const int32_t floorY = m_navRegions.getFloorY(m_playerPosition.x.value, m_playerPosition.z.value, m_playerNavRegion);
+    return m_playerPosition.y.value + m_playerHeight.raw() >= floorY - m_playerHeight.raw() / 4;
+}
+
+void psxsplash::SceneManager::setPlayerVerticalSpeed(int32_t upPerSec) {
+    if (!m_navRegions.isLoaded()) return;
+    // What a jump velocity can be: jumpmath::step is 32-bit.
+    constexpr int32_t MOST = 0xffff;
+    jumpmath::launch(m_vertical, upPerSec > MOST ? MOST : upPerSec < -MOST ? -MOST : upPerSec);
+    if (upPerSec > 0) m_isGrounded = false;
 }
 
 void psxsplash::SceneManager::setPlayerRotation(psyqo::FixedPoint<12> x, psyqo::FixedPoint<12> y, psyqo::FixedPoint<12> z) {

@@ -387,8 +387,10 @@ void psxsplash::Controls::updateSticks(inputmap::Device d) {
 
 void psxsplash::Controls::HandleControls(psyqo::Vec3 &playerPosition, psyqo::Angle &playerRotationX,
                                          psyqo::Angle &playerRotationY, psyqo::Angle &playerRotationZ, bool freecam,
-                                         int32_t dt12, const playeractions::Bindings &bindings) {
+                                         int32_t dt12, const playeractions::Bindings &bindings,
+                                         const psyqo::Angle *moveYaw) {
     using namespace playeractions;
+    m_walkX = m_walkY = 0;
     inputmap::Device d = device();
     // A mouse moves nothing: its buttons are where L1/R1 are, which would turn.
     if (d == inputmap::Device::Mouse) {
@@ -409,6 +411,8 @@ void psxsplash::Controls::HandleControls(psyqo::Vec3 &playerPosition, psyqo::Ang
     int32_t turnX = axis(TurnLeft, TurnRight, BUTTON_TURN);
     int32_t lookY = axis(LookUp, LookDown, BUTTON_TURN);
 
+    m_walkX = walkX;
+    m_walkY = walkY;
     bool moving = walkX != 0 || walkY != 0;
     uint32_t sprintBinding = bindings.get(Sprint, analog);
     m_sprinting = sprintStep(m_sprintMode, m_sprinting, (sprintBinding & m_buttonsPressed) != 0,
@@ -436,8 +440,9 @@ void psxsplash::Controls::HandleControls(psyqo::Vec3 &playerPosition, psyqo::Ang
     // Movement (left stick or D-pad by default)
     if (moving) {
         int32_t dx, dz;
-        movemath::walk(walkX, walkY, speed.value, dt12, s_trig.sin(playerRotationY).value,
-                       s_trig.cos(playerRotationY).value, m_walkCarry, dx, dz);
+        const psyqo::Angle yaw = moveYaw ? *moveYaw : playerRotationY;
+        movemath::walk(walkX, walkY, speed.value, dt12, s_trig.sin(yaw).value, s_trig.cos(yaw).value, m_walkCarry, dx,
+                       dz);
         playerPosition.x.value += dx;
         playerPosition.z.value += dz;
     } else {
