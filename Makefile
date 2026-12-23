@@ -32,7 +32,7 @@ src/psexetag.cpp
 #                comma separated. Unset builds all of them. SplashEdit passes
 #                the set the exported scenes use, e.g. FEATURES=ui,collision,nav.
 #                FEATURES= or FEATURES=none builds the smallest engine.
-ALL_FEATURES = bootlogo net ui sprites skin cutscene lights streaming memcard nav agents collision shadows backgrounds shine particles movie
+ALL_FEATURES = bootlogo net ui sprites skin cutscene lights streaming memcard nav agents collision shadows backgrounds shine particles movie music
 ifeq ($(origin FEATURES),undefined)
 FEATURES := $(ALL_FEATURES)
 endif
@@ -63,6 +63,7 @@ FEATURE_SRCS_shadows = src/shadowrender.cpp
 FEATURE_SRCS_movie = src/movieplayer.cpp src/movietexture.cpp src/srt.cpp
 FEATURE_SRCS_backgrounds = src/backgroundsystem.cpp src/backgroundmath.cpp
 FEATURE_SRCS_particles = src/particlesystem.cpp
+FEATURE_SRCS_music = src/songplayer.cpp third_party/nugget/players/xmplayer/xmplayer.c
 
 SRCS += $(sort $(foreach f,$(FEATURES),$(FEATURE_SRCS_$(f))))
 

@@ -770,6 +770,28 @@ private:
     // CUTSCENE API - Cutscene playback control
     // ========================================================================
     
+    // Music.Play(name) -> asked
+    // Plays the song MUSIC/<name> (.XMP and .SMP, from xmconv) on the sound chip, from the start of the
+    // next frame. It repeats, and plays on through Scene.Load until Music.Stop or another Music.Play;
+    // asking for the song that already plays changes nothing, so every scene can ask for its own. It
+    // reads the disc first: ask at scene creation, where the short pause is part of the load. A CD audio
+    // track stops for it. The song takes one voice per channel, from 0 up, and Audio.Play the rest, from 23 down.
+    static int Music_Play(lua_State* L);
+
+    // Music.Stop() -> nil
+    static int Music_Stop(lua_State* L);
+
+    // Music.SetVolume(volume) -> nil
+    // 0 to 128, kept from song to song.
+    static int Music_SetVolume(lua_State* L);
+
+    // Music.IsPlaying() or Music.IsPlaying(name) -> boolean
+    static int Music_IsPlaying(lua_State* L);
+
+    // Music.Position() -> order, row
+    // Where the song is, to time things to it. Nothing when no song plays.
+    static int Music_Position(lua_State* L);
+
     // Movie.Play(name) or Movie.Play(name, {skip=bool, loop=bool, overlay=bool, x=n, y=n, speed=1|2, behind=element, onComplete=fn(result, shown, dropped), onUpdate=fn(frame), thenScene=n, rgb24=bool}) -> queued
     // With thenScene, onComplete and onUpdate are not called: the scene and its script are freed as the movie starts, to make room for it.
     static int Movie_Play(lua_State* L);

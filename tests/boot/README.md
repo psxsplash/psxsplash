@@ -186,6 +186,13 @@ off when entered:
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-triggers 'BOOT OK: triggers'
     build/cli/splashpack-cli export tests/boot/scene/triggers.scene -o tests/boot/fixture-triggers/scene_0.splashpack
 
+`fixture-music/` has nugget's demo song as `SONG.XMP` and `SONG.SMP`. Its script starts it, loads the
+scene again, and checks that the song played on through the load, that asking for it again does not
+restart it, and that `Music.Stop` and a song that is not on the disc leave silence:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-music 'BOOT OK: music'
+    build/cli/splashpack-cli export tests/boot/scene/music.scene -o tests/boot/fixture-music/scene_0.splashpack
+
 `fixture-shapes/` stands the player by five Triggers and two Interactables and checks which have them
 inside: a box and a cylinder of the same bounds at the corner, a cylinder and a sphere of the same bounds
 above the head, a sphere at chest height, and an Interactable measured from its sides beside one

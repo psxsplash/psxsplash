@@ -665,6 +665,10 @@ namespace psxsplash {
         // The scene's video mode while a movie plays in its place at 320x240.
         uint8_t m_movieSceneVideoMode = VIDEO_MODE_320x240;
 #endif
+#if PSXSPLASH_FEATURE_MUSIC
+        // Does what Music.Play or Music.Stop asked for since the last frame.
+        void serviceSong(psyqo::GPU& gpu);
+#endif
         void settleDrive(psyqo::GPU& gpu);
 
         // Hot reload for an editor that runs the game over PCdrv: when the

@@ -14,6 +14,7 @@
 #include "fileloader.hh"
 #include "memorycardmanager.hh"
 #include "sio1.hh"
+#include "songplayer.hh"
 #if PSXSPLASH_FEATURE_BOOTLOGO
 #include "bootlogo.hh"
 #endif
@@ -78,6 +79,10 @@ MainScene mainScene;
 void PSXSplash::prepare() {
     // Boot at 320x240; a scene that wants 640x480 switches in loadScene.
     gpu().initialize(psxsplash::Renderer::GpuConfig(psxsplash::VIDEO_MODE_320x240));
+
+#if PSXSPLASH_FEATURE_MUSIC
+    psxsplash::SongPlayer::Get().prepare();
+#endif
 
     // Initialize the Renderer singleton
     psxsplash::Renderer::Init(gpu());
