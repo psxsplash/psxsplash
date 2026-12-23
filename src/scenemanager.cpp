@@ -500,7 +500,12 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
     m_dt12 = 4096;  // Default: 1.0 frame
 
 #if PSXSPLASH_FEATURE_COLLISION
-    m_collisionSystem.init(int(sceneSetup.colliders.size()), int(sceneSetup.triggerBoxes.size()));
+    int hitBoxCount = 0;
+    for (const SPLASHPACKCollider* collider : sceneSetup.colliders) {
+        if (collider && static_cast<CollisionType>(collider->collisionType) == CollisionType::None) hitBoxCount++;
+    }
+    m_collisionSystem.init(int(sceneSetup.colliders.size()) - hitBoxCount, int(sceneSetup.triggerBoxes.size()),
+                           hitBoxCount);
 
     for (size_t i = 0; i < sceneSetup.colliders.size(); i++) {
         SPLASHPACKCollider* collider = sceneSetup.colliders[i];
@@ -519,6 +524,12 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
         if (const GameObject* go = getGameObject(collider->gameObjectIndex)) {
             bounds.min -= go->position;
             bounds.max -= go->position;
+        }
+
+        if (type == CollisionType::None) {
+            m_collisionSystem.registerHitBox(collider->gameObjectIndex, bounds, collider->shape, collider->layerMask,
+                                             collider->hits);
+            continue;
         }
 
         m_collisionSystem.registerCollider(
@@ -582,6 +593,7 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
 
     for (size_t i = 0; i < m_gameObjects.size(); ++i) {
         L.RegisterGameObject(m_gameObjects[i], static_cast<uint16_t>(i + 1));
+        if (m_gameObjects[i]->eventMask & EVENT_ON_LEAVE_WALKABLE) m_anyLeaveWalkable = true;
     }
 
     // Fire all onCreate events AFTER all objects are registered,
@@ -849,12 +861,14 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
 
     // Process trigger boxes (enter/exit)
     m_collisionSystem.detectTriggers(playerAABB, *this);
+    m_collisionSystem.detectHits(playerAABB, *this);
     uint8_t reverbZone = m_reverb.zoneAt(playerAABB.min.x.value, playerAABB.min.y.value, playerAABB.min.z.value,
                                          playerAABB.max.x.value, playerAABB.max.y.value, playerAABB.max.z.value,
                                          m_collisionSystem.disabledTriggers());
 #else
     uint8_t reverbZone = 0;
 #endif
+    if (m_anyLeaveWalkable) checkLeaveWalkable();
     {
         // Innermost reverb zone, else the camera's room, else the scene default.
         uint8_t roomPreset = 0;
@@ -1157,6 +1171,43 @@ void psxsplash::SceneManager::fireTriggerExit(int16_t luaFileIndex, uint16_t tri
 }
 
 // ============================================================================
+// HIT BOX EVENTS AND THE WALKABLE AREA
+// ============================================================================
+
+void psxsplash::SceneManager::fireCollision(uint16_t self, uint16_t other, bool begins) {
+    GameObject* a = getGameObject(self);
+    GameObject* b = getGameObject(other);
+    if (!a || !b) return;
+    if (begins) {
+        L.OnCollision(a, b);
+    } else {
+        L.OnCollisionEnd(a, b);
+    }
+}
+
+void psxsplash::SceneManager::fireCollideWithPlayer(uint16_t self) {
+    if (GameObject* go = getGameObject(self)) L.OnCollideWithPlayer(go);
+}
+
+// onLeaveWalkable: once, when an object that was above a walkable floor no
+// longer is. How far below the floor lies does not count.
+void psxsplash::SceneManager::checkLeaveWalkable() {
+    if (!m_navRegions.isLoaded()) return;
+    // An object stands on the floor to within a rounding, or sinks into it a bit.
+    const int32_t sunk = m_playerHeight.raw() / 2;
+    for (auto* go : m_gameObjects) {
+        if (!go || !(go->eventMask & EVENT_ON_LEAVE_WALKABLE) || !go->isActive()) continue;
+        const int32_t y = go->position.y.value;
+        int32_t floorY;
+        const bool over = m_navRegions.findFloorUnder(go->position.x.value, go->position.z.value, y - sunk, y,
+                                                      0x40000000, floorY) != NAV_NO_REGION;
+        const bool left = !over && go->isOverWalkable();
+        go->setOverWalkable(over);
+        if (left) L.OnLeaveWalkable(go);
+    }
+}
+
+// ============================================================================
 // INTERACTION SYSTEM
 // ============================================================================
 
@@ -1345,7 +1396,7 @@ void psxsplash::SceneManager::processEnableDisableEvents() {
         if (go->flagsAsInt & 0x04) {
             go->flagsAsInt &= ~0x04u;  // clear pending
             if (go->flagsAsInt & 0x01) {  // if currently active
-                go->flagsAsInt &= ~0x01u;  // clear active
+                go->setActive(false);
                 L.OnDisable(go);
             }
         }
@@ -2374,6 +2425,7 @@ void psxsplash::SceneManager::clearScene() {
     { eastl::vector<const char*>    tmp; tmp.swap(m_audioClipNames); }
     { eastl::vector<Interactable*>  tmp; tmp.swap(m_interactables); }
     m_interactTarget = nullptr;
+    m_anyLeaveWalkable = false;
     { eastl::vector<Interactable>   tmp; tmp.swap(m_legacyInteractables); }
     freeAgentStates();
 
