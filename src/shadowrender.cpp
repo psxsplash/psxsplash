@@ -478,25 +478,31 @@ void psxsplash::Renderer::renderSilhouette(const ShadowDraw& d, OT& ot, Balloc& 
             for (int i = 1; i + 1 < n; i++)
                 emit({{.x = sx[0], .y = sy[0]}}, {{.x = sx[i], .y = sy[i]}}, {{.x = sx[i + 1], .y = sy[i + 1]}}, from, cut);
         };
-        auto byDepth = [&](const flatclip::Poly& poly, int32_t cut) {
-            if (cut <= nearest) return piece(poly, nearest, cut);
-            flatclip::Poly nearer, further;
-            flatclip::halves(poly, &flatclip::Point::z, cut, nearer, further);
-            piece(further, cut, cut);
-            piece(nearer, nearest, cut);
-        };
         if (!cutUp) {
             piece(whole, nearest, besideCut);
-        } else if (d.cut == besideCut) {
-            byDepth(whole, besideCut);
-        } else {
-            flatclip::Poly left, rest, middle, right;
-            flatclip::halves(whole, &flatclip::Point::x, d.minX, left, rest);
-            flatclip::halves(rest, &flatclip::Point::x, d.maxX, middle, right);
-            byDepth(middle, d.cut);
-            byDepth(left, besideCut);
-            byDepth(right, besideCut);
+            return;
         }
+        // Beyond besideCut, nearer than d.cut, and the band between, cut across
+        // where the caster ends. Only the band is, so that an edge has the same
+        // corners in both of its triangles. The parts overlap by about a pixel
+        // instead of meeting: the mask bit keeps that from darkening twice, and
+        // a corner on one side of a line would leave holes on the other.
+        auto lap = [](int32_t z) { return z - (z >> 6) - 1; };
+        flatclip::Poly unused, part, rest;
+        flatclip::halves(whole, &flatclip::Point::z, lap(besideCut), unused, part);
+        piece(part, eastl::max(nearest, besideCut), besideCut);
+        flatclip::halves(whole, &flatclip::Point::z, besideCut, rest, unused);
+        flatclip::halves(rest, &flatclip::Point::z, d.cut, part, unused);
+        piece(part, nearest, d.cut);
+        if (d.cut == besideCut) return;
+        const int32_t from = eastl::max(nearest, d.cut);
+        flatclip::Poly band, left, middle;
+        flatclip::halves(rest, &flatclip::Point::z, lap(d.cut), unused, band);
+        flatclip::halves(band, &flatclip::Point::x, d.minX, left, rest);
+        flatclip::halves(rest, &flatclip::Point::x, d.maxX, middle, part);
+        piece(left, from, besideCut);
+        piece(middle, from, d.cut);
+        piece(part, from, besideCut);
     };
     auto readView = [](flatclip::Point& v) {
         v.x = (int32_t)readRaw<Register::MAC1, Safe>();

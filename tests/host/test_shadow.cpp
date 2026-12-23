@@ -309,8 +309,9 @@ TEST(flat_clip) {
     int16_t x[kMaxCorners], y[kMaxCorners];
     const Point whole[3] = {{-100, 50, 300}, {200, 60, 400}, {0, -80, 200}};
     CHECK_EQ(::clip(whole, s, {8}, x, y), 3);
-    CHECK_EQ(x[0], 160 - 40); CHECK_EQ(y[0], 120 + 20);
-    CHECK_EQ(x[1], 160 + 60); CHECK_EQ(y[2], 120 - 48);
+    // As the GTE rounds: down, from a quotient of 16 bits.
+    CHECK_EQ(x[0], 160 - 40); CHECK_EQ(y[0], 120 + 19);
+    CHECK_EQ(x[1], 160 + 60); CHECK_EQ(y[2], 120 - 49);
     const Point behind[3] = {{0, 0, -5}, {10, 0, 0}, {0, 10, 7}};
     CHECK_EQ(::clip(behind, s, {8}, x, y), 0);
     const Point right[3] = {{500, 0, 100}, {600, 0, 100}, {500, 50, 100}};
