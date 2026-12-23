@@ -626,6 +626,14 @@ __attribute__((always_inline)) inline unsigned warpEdge(int32_t ax, int32_t ay, 
     return (az < zs || bz < zs) && 2 * l * dz > (uint32_t)(q * (az + bz)) ? 1u : 0u;
 }
 
+// Whether the object's box touches the frustum.
+inline bool inView(const psxsplash::Frustum& frustum, const psxsplash::GameObject& obj) {
+    psxsplash::BVHNode box;
+    box.minX = obj.aabbMinX; box.minY = obj.aabbMinY; box.minZ = obj.aabbMinZ;
+    box.maxX = obj.aabbMaxX; box.maxY = obj.aabbMaxY; box.maxZ = obj.aabbMaxZ;
+    return frustum.testAABB(box);
+}
+
 inline int32_t clampTo(int32_t v, int32_t m) { return v < -m ? -m : v > m ? m : v; }
 
 }  // namespace
@@ -659,10 +667,7 @@ TRIANGLE_PATH void psxsplash::Renderer::drawRefs(eastl::vector<GameObject*>& obj
             // Moved objects are drawn by renderMovedObjects, skinned ones in their
             // own pass. polyCount is 0 while a streamed object is not resident.
             if (!obj->isDrawn() || obj->isDynamicMoved() || obj->isSkinned() || obj->polyCount == 0) continue;
-            BVHNode objBox;
-            objBox.minX = obj->aabbMinX; objBox.minY = obj->aabbMinY; objBox.minZ = obj->aabbMinZ;
-            objBox.maxX = obj->aabbMaxX; objBox.maxY = obj->aabbMaxY; objBox.maxZ = obj->aabbMaxZ;
-            if (!frustum.testAABB(objBox)) continue;
+            if (!inView(frustum, *obj)) continue;
             setupObjectTransform(obj, cameraPosition);
             tagObject(ref.objectIndex, obj);
             enter(obj);
@@ -1457,10 +1462,7 @@ void psxsplash::Renderer::renderMovedObjects(eastl::vector<GameObject*>& objects
         if (!obj->isDrawn() || !obj->isDynamicMoved()) continue;
         if (obj->isSkinned()) continue;
         if (inHiddenRoom(obj)) continue;
-        BVHNode objBox;
-        objBox.minX = obj->aabbMinX; objBox.minY = obj->aabbMinY; objBox.minZ = obj->aabbMinZ;
-        objBox.maxX = obj->aabbMaxX; objBox.maxY = obj->aabbMaxY; objBox.maxZ = obj->aabbMaxZ;
-        if (!frustum.testAABB(objBox)) continue;
+        if (!inView(frustum, *obj)) continue;
         setupObjectTransform(obj, cameraPosition);
         tagObject(oi, obj);
         RENDER_LOST(m_lost.tris += obj->polyCount);
