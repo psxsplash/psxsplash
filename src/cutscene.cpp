@@ -93,6 +93,7 @@ bool CutscenePlayer::play(const char* name, bool loop) {
         if (m_cutscenes[i].name && streq(m_cutscenes[i].name, name)) {
             m_active    = &m_cutscenes[i];
             m_loop      = loop;
+            m_paused    = false;
             m_frame     = 0;
             m_subFrame  = 0;
             m_nextAudio = 0;
@@ -167,8 +168,16 @@ bool CutscenePlayer::hasCameraTracks() const {
     return false;
 }
 
+void CutscenePlayer::setPaused(bool paused) {
+    m_paused = paused;
+    if (!m_active || !paused) return;
+    // Its tracks set both again once it goes on.
+    if (m_controls) m_controls->stopMotors();
+    ScreenFx::get().state().stopDrivenShake();
+}
+
 void CutscenePlayer::tick(int32_t dt12) {
-    if (!m_active) return;
+    if (!m_active || m_paused) return;
 
     // Lua event keys reached this tick: [luaFrom, luaTo] of `seq`, delivered at
     // the end, once this player's state for the tick is settled.
@@ -256,6 +265,7 @@ void CutscenePlayer::applyFrame() {
                         state.currentFrame = 0;
                         state.subFrame     = 0;
                         state.playing      = true;
+                        state.paused       = false;
                         state.loop         = (evt.loop != 0);
                         state.fadeLength   = 0;  // events snap; drop any Lua crossfade
                     }

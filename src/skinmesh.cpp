@@ -21,6 +21,7 @@ namespace psxsplash {
 // ============================================================================
 
 void SkinMesh_Tick(SkinAnimState* state, lua_State* L, int32_t dt12) {
+    if (state->paused) return;
     // A crossfade advances even when the current clip has stopped, so a fade
     // into a short one-shot still completes.
     SkinPose_TickFade(state, dt12);

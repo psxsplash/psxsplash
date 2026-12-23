@@ -208,7 +208,12 @@ public:
     /// Stop the current cutscene immediately.
     void stop();
 
-    /// True if a cutscene is currently active.
+    /// Hold the running cutscene where it is, and let it go on. It keeps its
+    /// callback and loop, and the camera stays with it.
+    void setPaused(bool paused);
+    bool isPaused() const { return m_active != nullptr && m_paused; }
+
+    /// True if a cutscene is currently active, held or not.
     bool isPlaying() const { return m_active != nullptr; }
 
     /// True if the active cutscene has camera tracks (position or rotation).
@@ -238,6 +243,7 @@ private:
     uint8_t        m_nextSkinAnim = 0;
     uint16_t       m_commandFrom = 0;      // First frame whose command keys have not fired
     bool           m_loop       = false;
+    bool           m_paused     = false;
     Camera*        m_camera     = nullptr;
     AudioManager*  m_audio      = nullptr;
     UISystem*      m_uiSystem   = nullptr;

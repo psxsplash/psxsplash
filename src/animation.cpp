@@ -54,6 +54,7 @@ int AnimationPlayer::play(const char* name, bool loop) {
     slot.frame = 0;
     slot.subFrame = 0;
     slot.loop  = loop;
+    slot.paused = false;
     slot.nextSkinAnim = 0;
     slot.commandFrom = 0;
 
@@ -84,6 +85,22 @@ void AnimationPlayer::stopAll() {
     }
     // Stop vibration motors
     if (m_controls) m_controls->stopMotors();
+}
+
+void AnimationPlayer::setPaused(const char* name, bool paused) {
+    for (ActiveSlot& slot : m_slots) {
+        if (!slot.anim || (name && !(slot.anim->name && streq(slot.anim->name, name)))) continue;
+        slot.paused = paused;
+        // Its vibration tracks set the motors again once it goes on.
+        if (paused && m_controls) m_controls->stopMotors();
+    }
+}
+
+bool AnimationPlayer::isPaused(const char* name) const {
+    for (const ActiveSlot& slot : m_slots) {
+        if (slot.anim && slot.paused && slot.anim->name && streq(slot.anim->name, name)) return true;
+    }
+    return false;
 }
 
 bool AnimationPlayer::isPlaying(const char* name) const {
@@ -119,6 +136,7 @@ void AnimationPlayer::applySlotFrame(ActiveSlot& slot) {
                         state.currentFrame = 0;
                         state.subFrame     = 0;
                         state.playing      = true;
+                        state.paused       = false;
                         state.loop         = (evt.loop != 0);
                         state.fadeLength   = 0;  // events snap; drop any Lua crossfade
                     }
@@ -135,7 +153,7 @@ void AnimationPlayer::applySlotFrame(ActiveSlot& slot) {
 void AnimationPlayer::tick(int32_t dt12) {
     for (int i = 0; i < MAX_SIMULTANEOUS_ANIMS; i++) {
         ActiveSlot& slot = m_slots[i];
-        if (!slot.anim) continue;
+        if (!slot.anim || slot.paused) continue;
 
         // Lua event keys reached this tick: [luaFrom, luaTo] of `anim`,
         // delivered at the end of this slot's turn, once its state is settled.

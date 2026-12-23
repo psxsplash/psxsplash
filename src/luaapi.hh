@@ -798,8 +798,14 @@ private:
     // Cutscene.Stop() -> nil
     static int Cutscene_Stop(lua_State* L);
 
-    // Cutscene.IsPlaying() -> boolean
+    // Cutscene.IsPlaying() -> boolean, true while paused too
     static int Cutscene_IsPlaying(lua_State* L);
+
+    // Cutscene.Pause(), Cutscene.Resume(): hold it and let it go on, with its
+    // onComplete and loop. Cutscene.IsPaused() -> boolean
+    static int Cutscene_Pause(lua_State* L);
+    static int Cutscene_Resume(lua_State* L);
+    static int Cutscene_IsPaused(lua_State* L);
 
     // ========================================================================
     // ANIMATION API - Multi-instance animation playback
@@ -811,8 +817,14 @@ private:
     // Animation.Stop(name) -> nil
     static int Animation_Stop(lua_State* L);
 
-    // Animation.IsPlaying(name) -> boolean
+    // Animation.IsPlaying(name) -> boolean, true while paused too
     static int Animation_IsPlaying(lua_State* L);
+
+    // Animation.Pause([name]), Animation.Resume([name]): every running
+    // instance of it, or all animations. Animation.IsPaused(name) -> boolean
+    static int Animation_Pause(lua_State* L);
+    static int Animation_Resume(lua_State* L);
+    static int Animation_IsPaused(lua_State* L);
 
     // ========================================================================
     // SKINNED ANIMATION API - Bone-based mesh animation
@@ -826,6 +838,12 @@ private:
 
     // SkinnedAnim.IsPlaying(objectName) -> boolean
     static int SkinnedAnim_IsPlaying(lua_State* L);
+
+    // SkinnedAnim.Pause([objectName]), SkinnedAnim.Resume([objectName]): one
+    // object's clip, or every one. SkinnedAnim.IsPaused(objectName) -> boolean
+    static int SkinnedAnim_Pause(lua_State* L);
+    static int SkinnedAnim_Resume(lua_State* L);
+    static int SkinnedAnim_IsPaused(lua_State* L);
 
     // SkinnedAnim.GetClip(objectName) -> string or nil
     static int SkinnedAnim_GetClip(lua_State* L);
