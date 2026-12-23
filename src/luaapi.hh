@@ -937,6 +937,38 @@ private:
     // Trigger.IsEnabled(index) -> boolean
     // False for a box turned off, or an index the scene does not have.
     static int Trigger_IsEnabled(lua_State* L);
+
+    // ========================================================================
+    // COLLISION API - hit boxes: which objects touch which
+    // ========================================================================
+
+    // CollisionGroup.A to CollisionGroup.G, and CollisionGroup.Player for the
+    // groups an object hits. Add them up to name several.
+
+    // Collision.GetGroups(object) -> groups
+    // The groups the object's hit box is in, 0 without a hit box.
+    static int Collision_GetGroups(lua_State* L);
+
+    // Collision.SetGroups(object, groups)
+    // What the object touches now is forgotten without an onCollisionEnd, and
+    // starts again with an onCollision if it still matches. 0 = nothing hits it.
+    static int Collision_SetGroups(lua_State* L);
+
+    // Collision.GetHits(object) -> groups
+    // The groups the object hits: it gets onCollision for objects in them.
+    static int Collision_GetHits(lua_State* L);
+
+    // Collision.SetHits(object, groups)
+    // As Collision.SetGroups. 0 = it hits nothing.
+    static int Collision_SetHits(lua_State* L);
+
+    // Collision.InGroup(object, groups) -> boolean
+    // Whether the object is in one of these groups.
+    static int Collision_InGroup(lua_State* L);
+
+    // Collision.IsTouching(object, other) -> boolean
+    // Whether the two hit boxes touch, with one of them hitting the other.
+    static int Collision_IsTouching(lua_State* L);
 #endif
 
     // ========================================================================

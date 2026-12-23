@@ -86,6 +86,11 @@ namespace psxsplash {
         void fireTriggerEnter(int16_t luaFileIndex, uint16_t triggerIndex);
         void fireTriggerExit(int16_t luaFileIndex, uint16_t triggerIndex);
 
+        // Hit box events (called by CollisionSystem): onCollision when the two
+        // start to touch, onCollisionEnd when they stop, onCollideWithPlayer.
+        void fireCollision(uint16_t self, uint16_t other, bool begins);
+        void fireCollideWithPlayer(uint16_t self);
+
         // Get game object by index (for collision callbacks)
         GameObject* getGameObject(uint16_t index) {
             if (index < m_gameObjects.size()) return m_gameObjects[index];
@@ -731,6 +736,7 @@ namespace psxsplash {
         // Component arrays
         eastl::vector<Interactable*> m_interactables;
         Interactable* m_interactTarget = nullptr;
+        bool m_anyLeaveWalkable = false;  // some object's script has onLeaveWalkable
         eastl::vector<Interactable> m_legacyInteractables;  // pre-v27 packs only
 
         // Audio system
@@ -919,6 +925,7 @@ namespace psxsplash {
         // System update methods (called from GameTick)
         void updateInteractionSystem();
         void processEnableDisableEvents();
+        void checkLeaveWalkable();
         // Drive a non-player actor's transform from a controller (actor-parented input).
         void driveActorWithController(int controllerIndex, uint16_t actorId);
         void initializeAgentStates(const SplashpackSceneSetup& sceneSetup);
