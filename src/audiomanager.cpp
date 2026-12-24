@@ -2,6 +2,7 @@
 
 #include "common/hardware/dma.h"
 #include "common/hardware/spu.h"
+#include <psyqo/gpu.hh>
 #include <psyqo/kernel.hh>
 #include <psyqo/spu.hh>
 #include <psyqo/xprintf.h>
@@ -149,10 +150,17 @@ int AudioManager::play(int clipIndex, int volume, int pan) {
     return -1;
   }
 
+  // A voice started a moment ago still reads 0: ENVX takes up to 7 samples to
+  // leave it. The line counter wraps every 4 seconds, the frame counter does not.
+  if (psyqoFrameCounter - m_startedFrame > 1 ||
+      static_cast<uint16_t>(KeyOnTurn::hblanks() - m_startedLine) >= STARTED_LINES)
+    m_started = 0;
   // From the top: a song takes its voices from 0 up, and one asked for in the
   // same script starts after this clip.
   int ch = MAX_VOICES - 1;
-  while (ch >= static_cast<int>(m_songVoices) && SPU_VOICES[ch].currentVolume != 0) ch--;
+  while (ch >= static_cast<int>(m_songVoices) &&
+         ((m_started >> ch & 1) || SPU_VOICES[ch].currentVolume != 0))
+    ch--;
   if (ch < static_cast<int>(m_songVoices))
     return -1;
 
@@ -181,19 +189,6 @@ int AudioManager::play(int clipIndex, int volume, int pan) {
   config.volumeRight = rightVol;
   config.adsr = DEFAULT_ADSR;
 
-  if (ch > 15) {
-    SPU_KEY_OFF_HIGH = 1 << (ch - 16);
-  } else {
-    SPU_KEY_OFF_LOW = 1 << ch;
-  }
-
-  SPU_VOICES[ch].volumeLeft = config.volumeLeft;
-  SPU_VOICES[ch].volumeRight = config.volumeRight;
-  SPU_VOICES[ch].sampleRate = config.sampleRate.value;
-  SPU_VOICES[ch].sampleStartAddr = static_cast<uint16_t>(clip.spuAddr / 8);
-  SPU_VOICES[ch].adsrLo = config.adsr & 0xFFFF;
-  SPU_VOICES[ch].adsrHi = (config.adsr >> 16) & 0xFFFF;
-
   // Reverb send per voice, from the clip it plays (EON, kept in a shadow
   // rather than read back from the register).
   if (clip.reverbSend) m_reverbSend |= 1u << ch;
@@ -201,18 +196,19 @@ int AudioManager::play(int clipIndex, int volume, int pan) {
   SPU_REVERB_EN_LOW = static_cast<uint16_t>(m_reverbSend);
   SPU_REVERB_EN_HIGH = static_cast<uint16_t>(m_reverbSend >> 16);
 
-  const auto keyOn = [ch]() {
-    if (ch > 15) {
-      SPU_KEY_ON_HIGH = 1 << (ch - 16);
-    } else {
-      SPU_KEY_ON_LOW = 1 << ch;
-    }
+  // playADPCM keeps key-ons in a row from replacing each other. It does not
+  // know about the ones of a song.
+  const auto start = [ch, &clip, &config]() {
+    psyqo::SPU::playADPCM(ch, clip.spuAddr, config, true);
   };
   if (m_songAddr) {
-    KeyOnTurn::run(keyOn);
+    KeyOnTurn::run(start);
   } else {
-    keyOn();
+    start();
   }
+  m_started |= 1u << ch;
+  m_startedLine = KeyOnTurn::hblanks();
+  m_startedFrame = psyqoFrameCounter;
 
   return ch;
 }
@@ -227,6 +223,7 @@ void AudioManager::stopAll() { silence(ownVoices()); }
 
 // silenceChannels keys the voices on, on a silent block.
 void AudioManager::silence(uint32_t voices) {
+  m_started &= ~voices;
   if (m_songAddr) {
     KeyOnTurn::run([voices]() { psyqo::SPU::silenceChannels(voices); });
   } else {

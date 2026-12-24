@@ -112,6 +112,12 @@ private:
   uint32_t m_songAddr = 0;    // start of a song's samples, 0 without one
   unsigned m_songVoices = 0;  // its voices, from 0 up
   uint32_t m_reverbSend = 0;  // EON, one bit per voice
+
+  // The voices play() started within the last STARTED_LINES scanlines.
+  static constexpr uint16_t STARTED_LINES = 6;
+  uint32_t m_started = 0;
+  uint32_t m_startedFrame = 0;
+  uint16_t m_startedLine = 0;
 };
 
 } // namespace psxsplash
