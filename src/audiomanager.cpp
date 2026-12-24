@@ -86,6 +86,7 @@ uint32_t AudioManager::reserveSong(unsigned voices, uint32_t bytes) {
   if (m_ramEnd > addr) m_ramEnd = addr;
   s_placed &= ownVoices();
   s_following &= ownVoices();
+  m_stopped &= ownVoices();
   // Clips on these voices are cut, and their reverb send with them.
   m_reverbSend &= ownVoices();
   SPU_REVERB_EN_LOW = static_cast<uint16_t>(m_reverbSend);
@@ -191,7 +192,8 @@ int AudioManager::start(int clipIndex, uint16_t leftVol, uint16_t rightVol) {
   // same script starts after this clip.
   int ch = MAX_VOICES - 1;
   while (ch >= static_cast<int>(m_songVoices) &&
-         ((started >> ch & 1) || SPU_VOICES[ch].currentVolume != 0))
+         ((started >> ch & 1) ||
+          (!(m_stopped >> ch & 1) && SPU_VOICES[ch].currentVolume != 0)))
     ch--;
   if (ch < static_cast<int>(m_songVoices))
     return -1;
@@ -233,6 +235,7 @@ int AudioManager::start(int clipIndex, uint16_t leftVol, uint16_t rightVol) {
   } else {
     start();
   }
+  m_stopped &= ~(1u << ch);
   m_started |= 1u << ch;
   m_startedLine = KeyOnTurn::hblanks();
   m_startedFrame = psyqoFrameCounter;
@@ -253,6 +256,7 @@ void AudioManager::silence(uint32_t voices) {
   m_started &= ~voices;
   s_placed &= ~voices;
   s_following &= ~voices;
+  m_stopped |= voices;
   if (m_songAddr) {
     KeyOnTurn::run([voices]() { psyqo::SPU::silenceChannels(voices); });
   } else {

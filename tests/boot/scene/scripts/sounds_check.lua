@@ -25,17 +25,12 @@ local function distinct(what, voices)
     end
 end
 
--- Stops, waits a little and starts a clip, on the first voice there is: a stopped one can be in use
--- for a moment more.
+-- Stops, waits a little and starts a clip: a stopped voice is free at once.
 local function restart(stop, ch, wait, name)
-    local play, clip, v, tries = Audio.Play, Audio.Find(name), -1, 0
+    local play, clip = Audio.Play, Audio.Find(name)
     stop(ch)
     for i = 1, wait do end
-    repeat
-        v = play(clip)
-        tries = tries + 1
-    until v >= 0 or tries == 200
-    return v
+    return play(clip)
 end
 
 -- Puts a loop on every free voice, and returns how many there were.
@@ -96,13 +91,32 @@ function onUpdate(self, dt)
     elseif frames >= 130 and frames < 130 + ROUNDS * 20 then
         local round, at = (frames - 130) / 20, (frames - 130) % 20
         if at == 0 then
-            restart(Audio.StopAll, nil, (round - round % 2) / 2, round % 4 == 3 and "blip" or "tone")
+            local v = restart(Audio.StopAll, nil, (round - round % 2) / 2, round % 4 == 3 and "blip" or "tone")
+            check("round " .. round .. ": no voice", v >= 0)
         elseif at == LONGER then
             -- A loop still has its voice, the short sound does not.
             local free = fill()
             check("round " .. round .. ": " .. free .. " voices free", free == (round % 4 == 3 and 24 or 23))
         end
     elseif frames == 130 + ROUNDS * 20 then
+        fill()
+    elseif frames == 140 + ROUNDS * 20 then
+        local tone, play, voices = Audio.Find("tone"), Audio.Play, {}
+        Audio.StopAll()
+        for i = 1, 100 do end
+        for i = 1, 24 do voices[i] = play(tone) end
+        distinct("24 after 24", voices)
+    elseif frames == 140 + ROUNDS * 20 + LONGER then
+        check("one of 24 after 24 ended", fill() == 0)
+    elseif frames > 160 + ROUNDS * 20 and frames <= 180 + ROUNDS * 20 then
+        -- The voice plays a silent block of 28 samples for a start: all through it.
+        local lost = 0
+        for i = 1, 20 do
+            if restart(Audio.Stop, 23, i * 10, "tone") ~= 23 then lost = lost + 1 end
+        end
+        check(lost .. " of 20 found no voice after Audio.Stop", lost == 0)
+    elseif frames == 180 + ROUNDS * 20 + LONGER then
+        check("one of 24 ended after many stops", fill() == 0)
         if not failed then Debug.Log("BOOT OK: sounds") end
     end
 end
