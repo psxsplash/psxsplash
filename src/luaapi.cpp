@@ -4012,13 +4012,12 @@ int LuaAPI::Audio_PlayAt(lua_State* L) {
     psyqo::Vec3 point;
     bool follow;
     const psyqo::Vec3* at = soundSourceArg(lua, 2, point, follow);
-    if (soundId < 0 || !at) {
+    AudioManager::PlaceParams params = {.nearRaw = 0, .farRaw = 0, .volume = 100, .squared = false, .pan = true};
+    if (soundId < 0 || !at || !s_sceneManager->getAudio().getClipDistances(soundId, params.nearRaw, params.farRaw)) {
         lua.pushNumber(-1);
         return 1;
     }
 
-    // 2 m and 12 m at the default GTE scaling of 100.
-    AudioManager::PlaceParams params = {.nearRaw = 82, .farRaw = 492, .volume = 100, .squared = false, .pan = true};
     if (lua.isTable(3)) {
         lua.getField(3, "near");
         const bool hasNear = !lua.isNil(-1);
@@ -4028,7 +4027,7 @@ int LuaAPI::Audio_PlayAt(lua_State* L) {
         const bool hasFar = !lua.isNil(-1);
         if (hasFar) params.farRaw = readFP(lua, -1).value;
         lua.pop();
-        // One that leaves no room for the default of the other keeps the proportion.
+        // One that leaves no room for the clip's other one moves it: far is 6 times near.
         if (params.nearRaw >= params.farRaw && hasNear != hasFar) {
             if (hasFar) {
                 params.nearRaw = params.farRaw / 6;

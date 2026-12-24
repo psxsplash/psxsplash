@@ -152,6 +152,8 @@ bool AudioManager::loadClip(int clipIndex, const uint8_t *adpcmData,
   m_clips[clipIndex].loop = loop;
   m_clips[clipIndex].loaded = true;
   m_clips[clipIndex].reverbSend = reverbSend;
+  m_clips[clipIndex].nearRaw = DEFAULT_NEAR;
+  m_clips[clipIndex].farRaw = DEFAULT_FAR;
 
   m_nextAddr = addr + alignedSize;
   return true;

@@ -23,6 +23,11 @@ static constexpr uint32_t SONG_CEILING = SPU_RAM_END - 0x18040;
 
 static constexpr uint32_t DEFAULT_ADSR = 0x000A000F;
 
+// The distances of a clip that has none of its own, 20.12: 2 m and 12 m at a GTE
+// scaling of 100.
+static constexpr uint16_t DEFAULT_NEAR = 82;
+static constexpr uint16_t DEFAULT_FAR = 492;
+
 struct AudioClip {
   uint32_t spuAddr;
   uint32_t size;
@@ -30,6 +35,8 @@ struct AudioClip {
   bool loop;
   bool loaded;
   bool reverbSend;  // voices playing this clip feed the reverb (EON)
+  uint16_t nearRaw;  // Audio.PlayAt's distances, 20.12
+  uint16_t farRaw;
 };
 
 /// Manages SPU voices and audio clip playback.
@@ -63,6 +70,22 @@ public:
   /// Data must be 16-byte aligned. Returns true on success.
   bool loadClip(int clipIndex, const uint8_t *adpcmData, uint32_t sizeBytes,
                 uint16_t sampleRate, bool loop, bool reverbSend = false);
+
+  /// The distances Audio.PlayAt uses for a loaded clip when it is given none,
+  /// 20.12. Far 0 leaves the defaults loadClip gave it.
+  void setClipDistances(int clipIndex, uint16_t nearRaw, uint16_t farRaw) {
+    if (clipIndex < 0 || clipIndex >= MAX_AUDIO_CLIPS || farRaw == 0) return;
+    m_clips[clipIndex].nearRaw = nearRaw;
+    m_clips[clipIndex].farRaw = farRaw;
+  }
+
+  /// A clip's full-volume and silence distances. False for an unknown clip.
+  bool getClipDistances(int clipIndex, int32_t &nearRaw, int32_t &farRaw) const {
+    if (clipIndex < 0 || clipIndex >= MAX_AUDIO_CLIPS || !m_clips[clipIndex].loaded) return false;
+    nearRaw = m_clips[clipIndex].nearRaw;
+    farRaw = m_clips[clipIndex].farRaw;
+    return true;
+  }
 
   // Keeps the top `bytes` of sound RAM for the reverb work area: a clip that
   // would reach into it is refused. Set before the clips are loaded.

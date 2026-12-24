@@ -576,11 +576,12 @@ private:
     
     // Audio.PlayAt(soundId, where [, options]) -> channelId
     // Plays a clip from a place in the scene, as heard from the camera: where is an entity or the
-    // player's actor, which the sound then follows, or a Vec3. options: near, full volume up to this distance (default 2 m at a GTE
-    // scaling of 100), far, silent from this one (12 m), both in world units; one alone that leaves the
-    // other no room moves it, far being 6 times near; volume, 0-128 (100);
-    // falloff, "linear" (default) or "squared"; pan, false to keep it in the middle (true). -1 when all
-    // voices are busy, or for a clip that does not loop when it starts out of earshot.
+    // player's actor, which the sound then follows, or a Vec3. options: near, full volume up to this
+    // distance, and far, silent from this one, both in world units; without them the clip's own, or
+    // 2 m and 12 m at a GTE scaling of 100 when it has none. One alone that leaves the other no room
+    // moves it, far being 6 times near. volume, 0-128 (100); falloff, "linear" (default) or
+    // "squared"; pan, false to keep it in the middle (true). -1 when all voices are busy, or for a
+    // clip that does not loop when it starts out of earshot.
     static int Audio_PlayAt(lua_State* L);
 
     // Audio.Attach(channelId, where)
