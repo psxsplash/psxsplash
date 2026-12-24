@@ -1,7 +1,7 @@
 -- Watches the SPU for tests/boot/fixture-playat, run by pcsx-redux with -dofile: every
 -- write to a voice's volume, and every key-on. The scene script sets voice 23's volume to
 -- the number of the step it has just done; what the other voices hold then is checked here.
--- Volumes are in 1/1000 of the loudest one. The fixture's sounds are all 2 m near, 12 m far.
+-- Volumes are in 1/1000 of the loudest one. The sounds are 2 m near, 12 m far up to step 47.
 local MARKER, FULL = 23, 0x3fff
 local volume, writes, keyed, side = {}, {}, 0, nil
 for ch = 0, 23 do volume[ch], writes[ch] = { 0, 0 }, 0 end
@@ -66,6 +66,13 @@ local expected = {
     { { A, 500, 500 } },
     { { A, 0, 700 }, { 5, 0, 700 } },
     { { A, 700, 0 }, { 5, 700, 0 }, song = 5 },
+    { { 22, 500, 500 } },
+    { { 21, 500, 500 } },
+    { { 20, 500, 500 } },
+    { { 19, 500, 500 } },
+    { { 18, 500, 500 } },
+    { { 17, 500, 500 } },
+    { { 16, 500, 500 } },
 }
 
 local function step(n)

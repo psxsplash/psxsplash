@@ -253,6 +253,7 @@ one looping tone (`scene/sounds/tone.wav`):
 
 `fixture-playat/` plays sounds with a place in the scene (`Audio.PlayAt`): near to far, around the camera,
 following objects and the player, back in a spawn pool, detached, stopped, beside `fixture-music`'s song.
+Its clip `own` has distances of its own (`nearDistance`, `farDistance`), the others have the engine's.
 `playat.lua` watches the SPU's registers from
 the emulator and checks the left and right volume of each voice after every step:
 

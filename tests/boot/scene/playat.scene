@@ -715,6 +715,42 @@
     }
    ],
    "children": []
+  },
+  {
+   "name": "Own",
+   "active": true,
+   "transform": {
+    "position": [
+     -4.8,
+     1.2,
+     1.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "components": [
+    {
+     "type": "audio",
+     "clip": "sounds/tone.wav",
+     "clipName": "own",
+     "sampleRate": 11025,
+     "loop": true,
+     "defaultVolume": 100,
+     "trimLeadingSilence": false,
+     "nearDistance": 4.0,
+     "farDistance": 20.0
+    }
+   ],
+   "children": []
   }
  ]
 }

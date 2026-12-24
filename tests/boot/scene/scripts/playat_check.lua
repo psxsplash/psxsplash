@@ -209,6 +209,17 @@ local steps = {
         return 40
     end,
     function() check("no song", Music.IsPlaying("song")) Entity.SetPosition(crate, at(-5, 0, 0)) end,
+    -- 48: a clip with distances of its own, 4 m and 20 m, 49: the call's win over them
+    function() return fresh(function() voice("own", Audio.PlayAt("own", at(0, 0, 12), { volume = 128 })) end) end,
+    function() voice("given", Audio.PlayAt("own", at(0, 0, 7), options{ volume = 128 })) end,
+    -- 50, 51: one given, the other is the clip's
+    function() voice("far", Audio.PlayAt("own", at(0, 0, 8), { far = m(12), volume = 128 })) end,
+    function() voice("near", Audio.PlayAt("own", at(0, 0, 15), { near = m(10), volume = 128 })) end,
+    -- 52, 53: one given, past the clip's other one
+    function() voice("far", Audio.PlayAt("own", Vec3.new(0, 0, cm(175)), { far = m(3), volume = 128 })) end,
+    function() voice("near", Audio.PlayAt("own", at(0, 0, 105), { near = m(30), volume = 128 })) end,
+    -- 54: a clip without its own
+    function() voice("none", Audio.PlayAt("tone", at(0, 0, 7), { volume = 128 })) end,
 }
 
 local step, wait, frames = 0, 0, 0
