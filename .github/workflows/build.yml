@@ -81,6 +81,9 @@ jobs:
       - name: Many sounds at once
         run: |
           tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 120 tests/boot/fixture-sounds 'BOOT OK: sounds'
+      - name: Sounds with a place in the scene
+        run: |
+          BOOT_DOFILE=tests/boot/playat.lua tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 120 tests/boot/fixture-playat 'BOOT OK: playat'
       - name: Full heap
         run: |
           tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 300 tests/boot/fixture-memfull 'BOOT OK: memory full'

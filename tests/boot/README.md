@@ -250,3 +250,11 @@ one looping tone (`scene/sounds/tone.wav`):
 
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-sounds 'BOOT OK: sounds'
     build/cli/splashpack-cli export tests/boot/scene/sounds.scene -o tests/boot/fixture-sounds/scene_0.splashpack
+
+`fixture-playat/` plays sounds with a place in the scene (`Audio.PlayAt`): near to far, around the camera,
+following objects and the player, back in a spawn pool, detached, stopped, beside `fixture-music`'s song.
+`playat.lua` watches the SPU's registers from
+the emulator and checks the left and right volume of each voice after every step:
+
+    BOOT_DOFILE=tests/boot/playat.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-playat 'BOOT OK: playat'
+    build/cli/splashpack-cli export tests/boot/scene/playat.scene -o tests/boot/fixture-playat/scene_0.splashpack

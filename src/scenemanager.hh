@@ -156,6 +156,7 @@ namespace psxsplash {
             outPosition = go->position;
             return true;
         }
+        const psyqo::Vec3& getPlayerActorPosition() const { return m_playerPosition; }
         bool setActorPosition(uint16_t actorId, const psyqo::Vec3& position) {
             if (actorId == PLAYER_ACTOR_ID) {
                 setPlayerPosition(position.x, position.y, position.z);

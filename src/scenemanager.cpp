@@ -1157,6 +1157,9 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
         }
     }
 
+    // Sounds with a place in the scene, as heard from this frame's camera.
+    m_audio.updatePlaced(m_currentCamera);
+
     // Streamed world regions, then gameplay CD reads (at most one started per
     // frame). After the camera has been placed for this frame: on the first
     // frame of a scene the camera has not moved to the player yet, and streaming

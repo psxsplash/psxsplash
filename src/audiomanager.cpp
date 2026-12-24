@@ -7,9 +7,18 @@
 #include <psyqo/spu.hh>
 #include <psyqo/xprintf.h>
 
+#include "camera.hh"
 #include "keyon.hh"
 
 namespace psxsplash {
+
+AudioManager::Place AudioManager::s_places[MAX_VOICES];
+uint32_t AudioManager::s_placed = 0;
+uint32_t AudioManager::s_following = 0;
+
+static uint8_t clampVolume(int v) {
+  return static_cast<uint8_t>(v < 0 ? 0 : (v > 128 ? 128 : v));
+}
 
 uint16_t AudioManager::volToHw(int v) {
   if (v <= 0)
@@ -48,6 +57,8 @@ void AudioManager::init() {
   m_nextAddr = SPU_RAM_START;
   reserveTop(0);
   m_reverbSend = 0;
+  s_placed = 0;
+  s_following = 0;
 
   for (int i = 0; i < MAX_AUDIO_CLIPS; i++) {
     m_clips[i].loaded = false;
@@ -73,6 +84,8 @@ uint32_t AudioManager::reserveSong(unsigned voices, uint32_t bytes) {
   m_songAddr = addr;
   m_songVoices = voices;
   if (m_ramEnd > addr) m_ramEnd = addr;
+  s_placed &= ownVoices();
+  s_following &= ownVoices();
   // Clips on these voices are cut, and their reverb send with them.
   m_reverbSend &= ownVoices();
   SPU_REVERB_EN_LOW = static_cast<uint16_t>(m_reverbSend);
@@ -145,27 +158,6 @@ bool AudioManager::loadClip(int clipIndex, const uint8_t *adpcmData,
 }
 
 int AudioManager::play(int clipIndex, int volume, int pan) {
-  if (clipIndex < 0 || clipIndex >= MAX_AUDIO_CLIPS ||
-      !m_clips[clipIndex].loaded) {
-    return -1;
-  }
-
-  // A voice started a moment ago still reads 0: ENVX takes up to 7 samples to
-  // leave it. The line counter wraps every 4 seconds, the frame counter does not.
-  if (psyqoFrameCounter - m_startedFrame > 1 ||
-      static_cast<uint16_t>(KeyOnTurn::hblanks() - m_startedLine) >= STARTED_LINES)
-    m_started = 0;
-  // From the top: a song takes its voices from 0 up, and one asked for in the
-  // same script starts after this clip.
-  int ch = MAX_VOICES - 1;
-  while (ch >= static_cast<int>(m_songVoices) &&
-         ((m_started >> ch & 1) || SPU_VOICES[ch].currentVolume != 0))
-    ch--;
-  if (ch < static_cast<int>(m_songVoices))
-    return -1;
-
-  const AudioClip &clip = m_clips[clipIndex];
-
   uint16_t vol = volToHw(volume);
   uint16_t leftVol = vol;
   uint16_t rightVol = vol;
@@ -174,6 +166,39 @@ int AudioManager::play(int clipIndex, int volume, int pan) {
     leftVol = (uint16_t)((uint32_t)vol * (127 - p) / 127);
     rightVol = (uint16_t)((uint32_t)vol * p / 127);
   }
+  return start(clipIndex, leftVol, rightVol);
+}
+
+// A voice started a moment ago still reads 0: ENVX takes up to 7 samples to
+// leave it. The line counter wraps every 4 seconds, the frame counter does not.
+uint32_t AudioManager::justStarted() {
+  if (psyqoFrameCounter - m_startedFrame > 1 ||
+      static_cast<uint16_t>(KeyOnTurn::hblanks() - m_startedLine) >= STARTED_LINES)
+    m_started = 0;
+  return m_started;
+}
+
+int AudioManager::start(int clipIndex, uint16_t leftVol, uint16_t rightVol) {
+  if (clipIndex < 0 || clipIndex >= MAX_AUDIO_CLIPS ||
+      !m_clips[clipIndex].loaded) {
+    return -1;
+  }
+
+  const uint32_t started = justStarted();
+  // From the top: a song takes its voices from 0 up, and one asked for in the
+  // same script starts after this clip.
+  int ch = MAX_VOICES - 1;
+  while (ch >= static_cast<int>(m_songVoices) &&
+         ((started >> ch & 1) || SPU_VOICES[ch].currentVolume != 0))
+    ch--;
+  if (ch < static_cast<int>(m_songVoices))
+    return -1;
+
+  const AudioClip &clip = m_clips[clipIndex];
+
+  // Whatever played here before is over.
+  s_placed &= ~(1u << ch);
+  s_following &= ~(1u << ch);
 
   constexpr uint16_t DUMMY_SPU_ADDR = 0x1000;
   if (clip.loop) {
@@ -214,7 +239,7 @@ int AudioManager::play(int clipIndex, int volume, int pan) {
 }
 
 void AudioManager::stopVoice(int channel) {
-  if (channel < static_cast<int>(m_songVoices) || channel >= MAX_VOICES)
+  if (!isOwnVoice(channel))
     return;
   silence(1u << channel);
 }
@@ -224,6 +249,8 @@ void AudioManager::stopAll() { silence(ownVoices()); }
 // silenceChannels keys the voices on, on a silent block.
 void AudioManager::silence(uint32_t voices) {
   m_started &= ~voices;
+  s_placed &= ~voices;
+  s_following &= ~voices;
   if (m_songAddr) {
     KeyOnTurn::run([voices]() { psyqo::SPU::silenceChannels(voices); });
   } else {
@@ -232,8 +259,13 @@ void AudioManager::silence(uint32_t voices) {
 }
 
 void AudioManager::setVoiceVolume(int channel, int volume, int pan) {
-  if (channel < static_cast<int>(m_songVoices) || channel >= MAX_VOICES)
+  if (!isOwnVoice(channel))
     return;
+  if (s_placed >> channel & 1) {
+    s_places[channel].volume = clampVolume(volume);
+    if (s_following >> channel & 1)
+      return;
+  }
   uint16_t vol = volToHw(volume);
   if (pan == 64) {
     SPU_VOICES[channel].volumeLeft = vol;
@@ -243,6 +275,90 @@ void AudioManager::setVoiceVolume(int channel, int volume, int pan) {
     SPU_VOICES[channel].volumeLeft =
         (uint16_t)((uint32_t)vol * (127 - p) / 127);
     SPU_VOICES[channel].volumeRight = (uint16_t)((uint32_t)vol * p / 127);
+  }
+}
+
+static soundmath::Listener listenerOf(Camera &camera) {
+  const psyqo::Vec3 &at = camera.GetPosition();
+  // Row 0 of the world to view rotation is the camera's right.
+  const auto &right = camera.GetRotation().vs[0];
+  return {{at.x.raw(), at.y.raw(), at.z.raw()},
+          {static_cast<int16_t>(right.x.raw()), static_cast<int16_t>(right.y.raw()),
+           static_cast<int16_t>(right.z.raw())}};
+}
+
+int AudioManager::playAt(int clipIndex, const psyqo::Vec3 &at, bool follow,
+                         const PlaceParams &params, Camera &camera) {
+  if (clipIndex < 0 || clipIndex >= MAX_AUDIO_CLIPS)
+    return -1;
+  Place place;
+  place.from(at, follow);
+  place.range = soundmath::makeRange(params.nearRaw, params.farRaw);
+  place.volume = clampVolume(params.volume);
+  place.squared = params.squared;
+  place.pan = params.pan;
+
+  uint16_t leftVol, rightVol;
+  if (!placeVolumes(place, listenerOf(camera), leftVol, rightVol) && !m_clips[clipIndex].loop)
+    return -1;
+  const int ch = start(clipIndex, leftVol, rightVol);
+  if (ch < 0)
+    return -1;
+  s_places[ch] = place;
+  s_placed |= 1u << ch;
+  s_following |= 1u << ch;
+  return ch;
+}
+
+void AudioManager::attach(int channel, const psyqo::Vec3 &at, bool follow) {
+  if (!isOwnVoice(channel) || !(s_placed >> channel & 1))
+    return;
+  s_places[channel].from(at, follow);
+  s_following |= 1u << channel;
+}
+
+void AudioManager::detach(int channel) {
+  if (isOwnVoice(channel))
+    s_following &= ~(1u << channel);
+}
+
+void AudioManager::stopFollowing(const psyqo::Vec3 &position) {
+  for (uint32_t left = s_following, ch = 0; left; left >>= 1, ch++) {
+    if ((left & 1) && s_places[ch].followed == &position)
+      s_places[ch].from(position, false);
+  }
+}
+
+bool AudioManager::placeVolumes(const Place &place, const soundmath::Listener &listener,
+                                uint16_t &leftVol, uint16_t &rightVol) {
+  const psyqo::Vec3 &from = place.followed ? *place.followed : place.at;
+  const int32_t source[3] = {from.x.raw(), from.y.raw(), from.z.raw()};
+  int32_t leftGain, rightGain;
+  const bool heard = soundmath::gains(source, listener, place.range, place.squared,
+                                      place.pan, leftGain, rightGain);
+  const int32_t vol = volToHw(place.volume);
+  leftVol = static_cast<uint16_t>((vol * leftGain) >> soundmath::ONE_BITS);
+  rightVol = static_cast<uint16_t>((vol * rightGain) >> soundmath::ONE_BITS);
+  return heard;
+}
+
+void AudioManager::updateFollowing(Camera &camera) {
+  const uint32_t started = justStarted();
+  const soundmath::Listener listener = listenerOf(camera);
+  for (uint32_t left = s_following, ch = 0; left; left >>= 1, ch++) {
+    if (!(left & 1))
+      continue;
+    // ENVX is the envelope, not the volume: 0 is the end of the clip, also for
+    // a loop too far away to hear.
+    if (!(started >> ch & 1) && SPU_VOICES[ch].currentVolume == 0) {
+      s_placed &= ~(1u << ch);
+      s_following &= ~(1u << ch);
+      continue;
+    }
+    uint16_t leftVol, rightVol;
+    placeVolumes(s_places[ch], listener, leftVol, rightVol);
+    SPU_VOICES[ch].volumeLeft = leftVol;
+    SPU_VOICES[ch].volumeRight = rightVol;
   }
 }
 

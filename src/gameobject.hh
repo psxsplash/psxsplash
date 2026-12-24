@@ -3,6 +3,7 @@
 #include <psyqo/matrix.hh>
 #include <psyqo/vector.hh>
 
+#include "audiomanager.hh"
 #include "mesh.hh"
 
 namespace psxsplash {
@@ -74,6 +75,8 @@ class GameObject final {
     
     // setActive with Lua event support - call the version that takes Lua& for events
     void setActive(bool active) {
+        // Before anything can move it: its sounds stay here.
+        if (!active) AudioManager::leaveBehind(position);
         flagsAsInt = active ? flagsAsInt | kActive : (flagsAsInt & ~(kActive | kOverWalkable)) | kTurnedOff;
     }
     bool wasTurnedOff() const { return hasFlag(kTurnedOff); }

@@ -611,6 +611,15 @@ void LuaAPI::RegisterAll(psyqo::Lua& L, SceneManager* scene, CutscenePlayer* cut
     L.push(Audio_Play);
     L.setField(-2, "Play");
     
+    L.push(Audio_PlayAt);
+    L.setField(-2, "PlayAt");
+    
+    L.push(Audio_Attach);
+    L.setField(-2, "Attach");
+    
+    L.push(Audio_Detach);
+    L.setField(-2, "Detach");
+    
     L.push(Audio_Find);
     L.setField(-2, "Find");
     
@@ -3938,28 +3947,20 @@ int LuaAPI::Screen_IsFading(lua_State* L) {
 // AUDIO API IMPLEMENTATION
 // ============================================================================
 
+// The clip of argument 1, a number (index) or a string (name lookup) like Entity.Find, or -1.
+static int clipArg(psyqo::Lua& lua, psxsplash::SceneManager* scene) {
+    if (!scene) return -1;
+    // Check isNumber FIRST - in Lua, numbers pass isString too.
+    if (lua.isNumber(1)) return static_cast<int>(lua.toNumber(1));
+    if (lua.isString(1)) return scene->findAudioClipByName(lua.toString(1));
+    return -1;
+}
+
 int LuaAPI::Audio_Play(lua_State* L) {
     psyqo::Lua lua(L);
 
-    if (!s_sceneManager) {
-        lua.pushNumber(-1);
-        return 1;
-    }
-
-    int soundId = -1;
-
-    // Accept number (index) or string (name lookup) like Entity.Find
-    // Check isNumber FIRST - in Lua, numbers pass isString too.
-    if (lua.isNumber(1)) {
-        soundId = static_cast<int>(lua.toNumber(1));
-    } else if (lua.isString(1)) {
-        const char* name = lua.toString(1);
-        soundId = s_sceneManager->findAudioClipByName(name);
-        if (soundId < 0) {
-            lua.pushNumber(-1);
-            return 1;
-        }
-    } else {
+    const int soundId = clipArg(lua, s_sceneManager);
+    if (soundId < 0) {
         lua.pushNumber(-1);
         return 1;
     }
@@ -3970,6 +3971,101 @@ int LuaAPI::Audio_Play(lua_State* L) {
     int voice = s_sceneManager->getAudio().play(soundId, volume, pan);
     lua.pushNumber(voice);
     return 1;
+}
+
+static bool streq(const char* a, const char* b);
+
+// Where a sound comes from: an entity, the player, or the point of a Vec3, read into point. Null for
+// anything else.
+const psyqo::Vec3* LuaAPI::soundSourceArg(psyqo::Lua& lua, int idx, psyqo::Vec3& point, bool& follow) {
+    follow = false;
+    if (!s_sceneManager || !lua.isTable(idx)) return nullptr;
+    lua.getField(idx, "__cpp_ptr");
+    GameObject* go = lua.toUserdata<GameObject>(-1);
+    lua.pop();
+    // A handle of Actor.Find has only its id.
+    if (!go) {
+        const uint16_t actor = ReadActorId(lua, idx);
+        if (s_sceneManager->isPlayerActor(actor)) {
+            follow = true;
+            return &s_sceneManager->getPlayerActorPosition();
+        }
+        go = s_sceneManager->getActorGameObject(actor);
+    }
+    if (go) {
+        // One that is off may be somewhere else when it is on again.
+        follow = go->isActive();
+        return &go->position;
+    }
+    lua.getField(idx, "x");
+    const bool isPoint = lua.isNumber(-1) || IsFixedPointSafe(lua, -1);
+    lua.pop();
+    if (!isPoint) return nullptr;
+    ReadVec3(lua, idx, point.x, point.y, point.z);
+    return &point;
+}
+
+int LuaAPI::Audio_PlayAt(lua_State* L) {
+    psyqo::Lua lua(L);
+
+    const int soundId = clipArg(lua, s_sceneManager);
+    psyqo::Vec3 point;
+    bool follow;
+    const psyqo::Vec3* at = soundSourceArg(lua, 2, point, follow);
+    if (soundId < 0 || !at) {
+        lua.pushNumber(-1);
+        return 1;
+    }
+
+    // 2 m and 12 m at the default GTE scaling of 100.
+    AudioManager::PlaceParams params = {.nearRaw = 82, .farRaw = 492, .volume = 100, .squared = false, .pan = true};
+    if (lua.isTable(3)) {
+        lua.getField(3, "near");
+        const bool hasNear = !lua.isNil(-1);
+        if (hasNear) params.nearRaw = readFP(lua, -1).value;
+        lua.pop();
+        lua.getField(3, "far");
+        const bool hasFar = !lua.isNil(-1);
+        if (hasFar) params.farRaw = readFP(lua, -1).value;
+        lua.pop();
+        // One that leaves no room for the default of the other keeps the proportion.
+        if (params.nearRaw >= params.farRaw && hasNear != hasFar) {
+            if (hasFar) {
+                params.nearRaw = params.farRaw / 6;
+            } else {
+                params.farRaw = params.nearRaw > INT32_MAX / 6 ? INT32_MAX : params.nearRaw * 6;
+            }
+        }
+        lua.getField(3, "volume");
+        if (!lua.isNil(-1)) params.volume = static_cast<int>(toWhole(lua, -1));
+        lua.pop();
+        lua.getField(3, "falloff");
+        if (lua.isString(-1)) params.squared = streq(lua.toString(-1), "squared");
+        lua.pop();
+        lua.getField(3, "pan");
+        if (lua.isBoolean(-1)) params.pan = lua.toBoolean(-1);
+        lua.pop();
+    }
+
+    lua.pushNumber(s_sceneManager->getAudio().playAt(soundId, *at, follow, params, s_sceneManager->getCamera()));
+    return 1;
+}
+
+int LuaAPI::Audio_Attach(lua_State* L) {
+    psyqo::Lua lua(L);
+    psyqo::Vec3 point;
+    bool follow;
+    const psyqo::Vec3* at = soundSourceArg(lua, 2, point, follow);
+    if (!lua.isNumber(1) || !at) return 0;
+    s_sceneManager->getAudio().attach(static_cast<int>(lua.toNumber(1)), *at, follow);
+    return 0;
+}
+
+int LuaAPI::Audio_Detach(lua_State* L) {
+    psyqo::Lua lua(L);
+    if (!s_sceneManager || !lua.isNumber(1)) return 0;
+    s_sceneManager->getAudio().detach(static_cast<int>(lua.toNumber(1)));
+    return 0;
 }
 
 int LuaAPI::Audio_Find(lua_State* L) {
