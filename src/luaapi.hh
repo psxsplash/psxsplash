@@ -876,8 +876,8 @@ private:
     // SKINNED ANIMATION API - Bone-based mesh animation
     // ========================================================================
 
-    // object: its handle, or its name (then the first one with it).
     // SkinnedAnim.Play(object, clipName) or (object, clipName, {loop, fade, onComplete})
+    // object is its handle, or its name (then the first one with it).
     static int SkinnedAnim_Play(lua_State* L);
 
     // SkinnedAnim.Stop(object) -> nil
