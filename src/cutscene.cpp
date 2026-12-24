@@ -17,6 +17,26 @@
 
 namespace psxsplash {
 
+void fireSkinEvents(const CutsceneSkinAnimEvent* events, uint8_t count, uint8_t& next, uint16_t frame,
+                    SceneManager* sceneMgr) {
+    for (; next < count && events[next].frame <= frame; next++) {
+#if PSXSPLASH_FEATURE_SKIN
+        const CutsceneSkinAnimEvent& evt = events[next];
+        if (!sceneMgr || evt.skinMeshIndex >= sceneMgr->getSkinnedMeshCount()) continue;
+        // A clip the skin does not have (past what this engine keeps) is ignored.
+        if (evt.clipIndex >= sceneMgr->getSkinAnimSet(evt.skinMeshIndex).clipCount) continue;
+        SkinAnimState& state = sceneMgr->getSkinAnimState(evt.skinMeshIndex);
+        state.currentClip  = evt.clipIndex;
+        state.currentFrame = 0;
+        state.subFrame     = 0;
+        state.playing      = true;
+        state.paused       = false;
+        state.loop         = (evt.loop != 0);
+        state.fadeLength   = 0;  // events snap; drop any Lua crossfade
+#endif
+    }
+}
+
 void fireCommandTrack(const CutsceneTrack& track, uint16_t from, uint16_t to, SceneManager* sceneMgr) {
     if (!sceneMgr) return;
     switch (track.trackType) {
@@ -54,6 +74,20 @@ void deliverLuaEvents(const CutsceneTrack* tracks, uint8_t count, uint16_t from,
     }
 }
 
+void callLuaOnce(lua_State* luaState, int ref) {
+    if (ref == LUA_NOREF || !luaState) return;
+    psyqo::Lua L(luaState);
+    L.rawGetI(LUA_REGISTRYINDEX, ref);
+    if (L.isFunction(-1)) {
+        if (L.pcall(0, 0) != LUA_OK) {
+            L.pop();
+        }
+    } else {
+        L.pop();
+    }
+    luaL_unref(luaState, LUA_REGISTRYINDEX, ref);
+}
+
 void CutscenePlayer::init(Cutscene* cutscenes, int count, Camera* camera, AudioManager* audio,
                           UISystem* uiSystem, SceneManager* sceneMgr, Controls* controls) {
     m_cutscenes     = cutscenes;
@@ -79,6 +113,7 @@ bool CutscenePlayer::play(const char* name, bool loop) {
         if (m_cutscenes[i].name && streq(m_cutscenes[i].name, name)) {
             m_active    = &m_cutscenes[i];
             m_loop      = loop;
+            m_paused    = false;
             m_frame     = 0;
             m_subFrame  = 0;
             m_nextAudio = 0;
@@ -153,8 +188,17 @@ bool CutscenePlayer::hasCameraTracks() const {
     return false;
 }
 
+void CutscenePlayer::setPaused(bool paused) {
+    const bool held = m_paused;
+    m_paused = paused;
+    if (!m_active || !paused || held) return;
+    // Its tracks set both again once it goes on.
+    if (m_controls) m_controls->stopMotors();
+    ScreenFx::get().state().stopDrivenShake();
+}
+
 void CutscenePlayer::tick(int32_t dt12) {
-    if (!m_active) return;
+    if (!m_active || m_paused) return;
 
     // Lua event keys reached this tick: [luaFrom, luaTo] of `seq`, delivered at
     // the end, once this player's state for the tick is settled.
@@ -204,7 +248,7 @@ void CutscenePlayer::tick(int32_t dt12) {
     // the end. A callback may play or stop cutscenes; nothing below reads the
     // player's state.
     deliverLuaEvents(seq->tracks, seq->trackCount, luaFrom, luaTo, m_sceneMgr);
-    if (completeRef != LUA_NOREF) callOnComplete(completeRef);
+    if (completeRef != LUA_NOREF) callLuaOnce(m_luaState, completeRef);
 }
 
 void CutscenePlayer::applyFrame() {
@@ -227,32 +271,7 @@ void CutscenePlayer::applyFrame() {
         }
     }
 
-    // Process skin animation events
-    while (m_nextSkinAnim < m_active->skinAnimEventCount) {
-        CutsceneSkinAnimEvent& evt = m_active->skinAnimEvents[m_nextSkinAnim];
-        if (evt.frame <= m_frame) {
-#if PSXSPLASH_FEATURE_SKIN
-            if (m_sceneMgr) {
-                int skinIdx = (int)evt.skinMeshIndex;
-                if (skinIdx < m_sceneMgr->getSkinnedMeshCount()) {
-                    SkinAnimState& state = m_sceneMgr->getSkinAnimState(skinIdx);
-                    // A clip the skin does not have (past what this engine keeps) is ignored.
-                    if (evt.clipIndex < m_sceneMgr->getSkinAnimSet(skinIdx).clipCount) {
-                        state.currentClip  = evt.clipIndex;
-                        state.currentFrame = 0;
-                        state.subFrame     = 0;
-                        state.playing      = true;
-                        state.loop         = (evt.loop != 0);
-                        state.fadeLength   = 0;  // events snap; drop any Lua crossfade
-                    }
-                }
-            }
-#endif
-            m_nextSkinAnim++;
-        } else {
-            break;
-        }
-    }
+    fireSkinEvents(m_active->skinAnimEvents, m_active->skinAnimEventCount, m_nextSkinAnim, m_frame, m_sceneMgr);
 }
 
 void CutscenePlayer::fireOnComplete() {
@@ -262,21 +281,7 @@ void CutscenePlayer::fireOnComplete() {
     // here (Cutscene.Play would also free this ref as the "old" one).
     int ref = m_onCompleteRef;
     m_onCompleteRef = LUA_NOREF;
-    callOnComplete(ref);
-}
-
-void CutscenePlayer::callOnComplete(int ref) {
-    if (ref == LUA_NOREF || !m_luaState) return;
-    psyqo::Lua L(m_luaState);
-    L.rawGetI(LUA_REGISTRYINDEX, ref);
-    if (L.isFunction(-1)) {
-        if (L.pcall(0, 0) != LUA_OK) {
-            L.pop();
-        }
-    } else {
-        L.pop();
-    }
-    luaL_unref(m_luaState, LUA_REGISTRYINDEX, ref);
+    callLuaOnce(m_luaState, ref);
 }
 
 void CutscenePlayer::applyTrack(CutsceneTrack& track) {

@@ -1,4 +1,5 @@
 #include "screenfx.hh"
+#include "songplayer.hh"
 
 #include <psyqo/gte-registers.hh>
 #include <psyqo/primitives/control.hh>
@@ -51,7 +52,8 @@ void ScreenFx::setScreen(int16_t width, int16_t height, bool doubleBuffered) {
     m_height = height;
     m_doubleBuffered = doubleBuffered;
 #ifdef PSXSPLASH_PROFILER
-    COUNTERS[2].mode = 0x200;  // system clock / 8, free running
+    // System clock / 8, free running; the interrupt bits are for the song player, which shares it.
+    COUNTERS[2].mode = SongPlayer::c_timerMode;
 #endif
 }
 

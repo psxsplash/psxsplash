@@ -7,6 +7,7 @@
 #include "renderer.hh"
 #include "screenfx.hh"
 #include "splashpack.hh"
+#include "songplayer.hh"
 #include "streq.hh"
 #include "luaapi.hh"
 #include "luadebug.hh"
@@ -20,6 +21,7 @@
 #include "common/syscalls/syscalls.h"
 #endif
 
+#include <psyqo/atan2.hh>
 #include <psyqo/primitives/misc.hh>
 #include <psyqo/soft-math.hh>
 #include <psyqo/trigonometry.hh>
@@ -510,11 +512,18 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
     m_terminalVelocity = jumpmath::terminalVelocity(m_gravityPerSec2, m_jumpVelocityPerSec);
     jumpmath::stop(m_vertical);
     m_isGrounded = true;
+    m_hasMoveYaw = false;
+    m_playerWalkX = m_playerWalkY = 0;
     m_lastFrameTime = 0;
     m_dt12 = 4096;  // Default: 1.0 frame
 
 #if PSXSPLASH_FEATURE_COLLISION
-    m_collisionSystem.init(int(sceneSetup.colliders.size()), int(sceneSetup.triggerBoxes.size()));
+    int hitBoxCount = 0;
+    for (const SPLASHPACKCollider* collider : sceneSetup.colliders) {
+        if (collider && static_cast<CollisionType>(collider->collisionType) == CollisionType::None) hitBoxCount++;
+    }
+    m_collisionSystem.init(int(sceneSetup.colliders.size()) - hitBoxCount, int(sceneSetup.triggerBoxes.size()),
+                           hitBoxCount);
 
     for (size_t i = 0; i < sceneSetup.colliders.size(); i++) {
         SPLASHPACKCollider* collider = sceneSetup.colliders[i];
@@ -533,6 +542,12 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
         if (const GameObject* go = getGameObject(collider->gameObjectIndex)) {
             bounds.min -= go->position;
             bounds.max -= go->position;
+        }
+
+        if (type == CollisionType::None) {
+            m_collisionSystem.registerHitBox(collider->gameObjectIndex, bounds, collider->shape, collider->layerMask,
+                                             collider->hits);
+            continue;
         }
 
         m_collisionSystem.registerCollider(
@@ -596,6 +611,7 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
 
     for (size_t i = 0; i < m_gameObjects.size(); ++i) {
         L.RegisterGameObject(m_gameObjects[i], static_cast<uint16_t>(i + 1));
+        if (m_gameObjects[i]->eventMask & EVENT_ON_LEAVE_WALKABLE) m_anyLeaveWalkable = true;
     }
 
     // Fire all onCreate events AFTER all objects are registered,
@@ -726,6 +742,10 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
     LuaAPI::IncrementFrameCount();
     // Behind a movie the game still ticks, but the drive is the movie's.
     if (!movieStreaming()) m_music.tick();
+#if PSXSPLASH_FEATURE_MUSIC
+    SongPlayer::Get().tick();
+    if (!movieStreaming()) serviceSong(gpu);
+#endif
 
     {
         uint32_t now = gpu.now();
@@ -863,12 +883,14 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
 
     // Process trigger boxes (enter/exit)
     m_collisionSystem.detectTriggers(playerAABB, *this);
+    m_collisionSystem.detectHits(playerAABB, *this);
     uint8_t reverbZone = m_reverb.zoneAt(playerAABB.min.x.value, playerAABB.min.y.value, playerAABB.min.z.value,
                                          playerAABB.max.x.value, playerAABB.max.y.value, playerAABB.max.z.value,
                                          m_collisionSystem.disabledTriggers());
 #else
     uint8_t reverbZone = 0;
 #endif
+    if (m_anyLeaveWalkable) checkLeaveWalkable();
     {
         // Innermost reverb zone, else the camera's room, else the scene default.
         uint8_t roomPreset = 0;
@@ -945,6 +967,8 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
     // Save position BEFORE movement for collision detection
     psyqo::Vec3 oldPlayerPosition = m_playerPosition;
 
+    m_playerWalkX = m_playerWalkY = 0;
+
     // Players 1 and 2 can be switched off from Lua; the multitap slots, which
     // drive nothing until bound, cannot.
     for (int p = 0; p < inputmap::MAX_PLAYERS; p++) {
@@ -952,7 +976,12 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
         uint16_t bound = m_controlBoundActor[p];
         if (bound == PLAYER_ACTOR_ID) {
             m_controls[p].HandleControls(m_playerPosition, playerRotationX, playerRotationY, playerRotationZ, freecam,
-                                         m_dt12, m_playerBindings);
+                                         m_dt12, m_playerBindings, m_hasMoveYaw ? &m_moveYaw : nullptr);
+            if (m_controls[p].walkX() || m_controls[p].walkY()) {
+                m_playerWalkX = m_controls[p].walkX();
+                m_playerWalkY = m_controls[p].walkY();
+                m_playerWalkYaw = m_hasMoveYaw ? m_moveYaw : playerRotationY;
+            }
 
             // Jump input (Cross by default) triggers a jump when grounded
             if (m_isGrounded && m_controls[p].actionPressed(m_playerBindings, playeractions::Jump)) {
@@ -974,6 +1003,7 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
     uint32_t navmeshStart = gpu.now();
 
     if (!freecam && m_navRegions.isLoaded()) {
+        const int32_t oldFeet = m_playerPosition.y.value + m_playerHeight.raw();
         // Gravity, terminal velocity and the Y move over dt12, in per-second units.
         m_playerPosition.y.value += jumpmath::step(m_vertical, m_gravityPerSec2, m_terminalVelocity, m_dt12);
 
@@ -982,67 +1012,110 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
         int32_t pz = m_playerPosition.z.value;
 
         uint16_t newNavRegion = m_navRegions.findRegionClosest(px, py, pz);
+        // The storey below shows past the edges of this one.
+        uint16_t below = NAV_NO_REGION;
+        if (m_navRegions.keepsStorey(px, pz, py + m_playerHeight.raw(), m_playerNavRegion, newNavRegion,
+                                     m_playerHeight.raw())) {
+            below = newNavRegion;
+            newNavRegion = NAV_NO_REGION;
+        }
 
         bool isPlatform = m_navRegions.isRegionPlatform(m_playerNavRegion);
         uint8_t walkoffMask = m_navRegions.getWalkoffEdgeMask(m_playerNavRegion);
         bool canWalkOff = isPlatform || (walkoffMask != 0);
 
-        // Not in original region
-        if (m_playerNavRegion != newNavRegion) {
-
-            // Valid Region to No Region
-            if (m_playerNavRegion != NAV_NO_REGION && newNavRegion == NAV_NO_REGION) {
-                if (canWalkOff) {
-                    m_isGrounded = false;
-                }
+        // Between a platform and the floor beside it (platformmath.hh).
+        platformmath::Gap gap = platformmath::Gap::None;
+        if (newNavRegion == NAV_NO_REGION && m_playerNavRegion != NAV_NO_REGION) {
+            platformmath::Step step = {px, pz, oldPlayerPosition.x.value, oldPlayerPosition.z.value, oldFeet,
+                                       py + m_playerHeight.raw(), m_playerRadius, m_playerHeight.raw(), m_dt12, m_isGrounded,
+                                       m_playerNavRegion, 0};
+            gap = m_navRegions.crossGap(step);
+            // Off a platform, nothing of its storey beside it: down.
+            if (below != NAV_NO_REGION && isPlatform &&
+                (gap == platformmath::Gap::None || gap == platformmath::Gap::Fall ||
+                 (gap == platformmath::Gap::Beside &&
+                  m_navRegions.getFloorY(px, pz, below) - step.floorY <= m_playerHeight.raw()))) {
+                gap = platformmath::Gap::None;
+                newNavRegion = below;
+                step.x = px;
+                step.z = pz;
             }
-            else {
-                m_playerNavRegion = newNavRegion;
-                isPlatform = m_navRegions.isRegionPlatform(m_playerNavRegion);
-                walkoffMask = m_navRegions.getWalkoffEdgeMask(m_playerNavRegion);
-                canWalkOff = isPlatform || (walkoffMask != 0);
+            m_playerPosition.x.value = step.x;
+            m_playerPosition.z.value = step.z;
+            if (gap == platformmath::Gap::Air || gap == platformmath::Gap::Fall) {
+                m_isGrounded = false;
+            } else if (gap != platformmath::Gap::None) {
+                m_playerNavRegion = step.region;
+                m_isGrounded = gap == platformmath::Gap::Stand;
+                if (step.feet >= step.floorY) {
+                    m_playerPosition.y.value = step.floorY - m_playerHeight.raw();
+                    jumpmath::stop(m_vertical);
+                    m_isGrounded = true;
+                }
             }
         }
 
-        // Is there a valid region?
-        if (m_playerNavRegion != NAV_NO_REGION) {
-            int32_t floorY = m_navRegions.getFloorY(px, pz, m_playerNavRegion);
-            int32_t cameraAtFloor = floorY - m_playerHeight.raw();
+        if (gap == platformmath::Gap::None) {
+            // Not in original region
+            if (m_playerNavRegion != newNavRegion) {
 
-            // Lock down the Y if grounded
-            if (m_isGrounded) {
-                if (m_playerPosition.y.value > cameraAtFloor) {
+                // Valid Region to No Region
+                if (m_playerNavRegion != NAV_NO_REGION && newNavRegion == NAV_NO_REGION) {
+                    if (canWalkOff) {
+                        m_isGrounded = false;
+                    }
+                }
+                else {
+                    m_playerNavRegion = newNavRegion;
+                    isPlatform = m_navRegions.isRegionPlatform(m_playerNavRegion);
+                    walkoffMask = m_navRegions.getWalkoffEdgeMask(m_playerNavRegion);
+                    canWalkOff = isPlatform || (walkoffMask != 0);
+                }
+            }
+
+            // Is there a valid region?
+            if (m_playerNavRegion != NAV_NO_REGION) {
+                int32_t floorY = m_navRegions.getFloorY(px, pz, m_playerNavRegion);
+                int32_t cameraAtFloor = floorY - m_playerHeight.raw();
+
+                // Lock down the Y if grounded
+                if (m_isGrounded) {
+                    if (m_playerPosition.y.value > cameraAtFloor) {
+                        m_playerPosition.y.value = cameraAtFloor;
+                        jumpmath::stop(m_vertical);
+                    }
+                }
+                // Handles falling / jumping on to a region
+                else if (m_playerPosition.y.value > cameraAtFloor) {
+                    // Onto it at once: a jump from a frame below it would end there.
                     m_playerPosition.y.value = cameraAtFloor;
                     jumpmath::stop(m_vertical);
+                    m_isGrounded = true;
+                }
+
+                // Let the player fall for a bit before disabling jump 
+                if (m_playerPosition.y.value > floorY + m_playerHeight.raw() + m_coyoteTimeDistance)
+                {
+                    m_isGrounded = false;
+                    m_playerNavRegion = NAV_NO_REGION;
                 }
             }
-            // Handles falling / jumping on to a region
-            else if (m_playerPosition.y.value > floorY - m_playerHeight.raw()) {
-
-                m_isGrounded = true;
-            }
-
-            // Let the player fall for a bit before disabling jump 
-            if (m_playerPosition.y.value > floorY + m_playerHeight.raw() + m_coyoteTimeDistance)
+            else // No Nav Region
             {
                 m_isGrounded = false;
-                m_playerNavRegion = NAV_NO_REGION;
             }
-        }
-        else // No Nav Region
-        {
-            m_isGrounded = false;
-        }
 
-        // Clamp movement to region boundaries where walls exist
-        if (isPlatform) {
-            // Platform regions have no boundary clamping
-        }
-        else if (walkoffMask != 0) {
-            m_navRegions.clampToRegionSelective(m_playerPosition.x.value, m_playerPosition.z.value, m_playerNavRegion);
-        }
-        else {
-            m_navRegions.clampToRegion(m_playerPosition.x.value, m_playerPosition.z.value, m_playerNavRegion);
+            // Clamp movement to region boundaries where walls exist
+            if (isPlatform) {
+                // Platform regions have no boundary clamping
+            }
+            else if (walkoffMask != 0) {
+                m_navRegions.clampToRegionSelective(m_playerPosition.x.value, m_playerPosition.z.value, m_playerNavRegion);
+            }
+            else {
+                m_navRegions.clampToRegion(m_playerPosition.x.value, m_playerPosition.z.value, m_playerNavRegion);
+            }
         }
     }
 
@@ -1134,6 +1207,43 @@ void psxsplash::SceneManager::fireTriggerEnter(int16_t luaFileIndex, uint16_t tr
 void psxsplash::SceneManager::fireTriggerExit(int16_t luaFileIndex, uint16_t triggerIndex) {
     if (luaFileIndex < 0) return;
     L.OnTriggerExitScript(luaFileIndex, triggerIndex);
+}
+
+// ============================================================================
+// HIT BOX EVENTS AND THE WALKABLE AREA
+// ============================================================================
+
+void psxsplash::SceneManager::fireCollision(uint16_t self, uint16_t other, bool begins) {
+    GameObject* a = getGameObject(self);
+    GameObject* b = getGameObject(other);
+    if (!a || !b) return;
+    if (begins) {
+        L.OnCollision(a, b);
+    } else {
+        L.OnCollisionEnd(a, b);
+    }
+}
+
+void psxsplash::SceneManager::fireCollideWithPlayer(uint16_t self) {
+    if (GameObject* go = getGameObject(self)) L.OnCollideWithPlayer(go);
+}
+
+// onLeaveWalkable: once, when an object that was above a walkable floor no
+// longer is. How far below the floor lies does not count.
+void psxsplash::SceneManager::checkLeaveWalkable() {
+    if (!m_navRegions.isLoaded()) return;
+    // An object stands on the floor to within a rounding, or sinks into it a bit.
+    const int32_t sunk = m_playerHeight.raw() / 2;
+    for (auto* go : m_gameObjects) {
+        if (!go || !(go->eventMask & EVENT_ON_LEAVE_WALKABLE) || !go->isActive()) continue;
+        const int32_t y = go->position.y.value;
+        int32_t floorY;
+        const bool over = m_navRegions.findFloorUnder(go->position.x.value, go->position.z.value, y - sunk, y,
+                                                      0x40000000, floorY) != NAV_NO_REGION;
+        const bool left = !over && go->isOverWalkable();
+        go->setOverWalkable(over);
+        if (left) L.OnLeaveWalkable(go);
+    }
 }
 
 // ============================================================================
@@ -1334,7 +1444,7 @@ void psxsplash::SceneManager::processEnableDisableEvents() {
         if (go->flagsAsInt & 0x04) {
             go->flagsAsInt &= ~0x04u;  // clear pending
             if (go->flagsAsInt & 0x01) {  // if currently active
-                go->flagsAsInt &= ~0x01u;  // clear active
+                go->setActive(false);
                 L.OnDisable(go);
             }
         }
@@ -1612,6 +1722,29 @@ psyqo::Vec3 psxsplash::SceneManager::getPlayerRotation() {
     return playerRot;
 }
 
+bool psxsplash::SceneManager::getPlayerMoveDirection(psyqo::Angle& yaw) const {
+    if (!m_playerWalkX && !m_playerWalkY) return false;
+    yaw = m_playerWalkYaw + psyqo::atan2(m_playerWalkX, -m_playerWalkY);
+    yaw.value = ((yaw.value + 1024) & 2047) - 1024;  // -1 up to 1
+    return true;
+}
+
+bool psxsplash::SceneManager::isPlayerGrounded() const {
+    if (!m_navRegions.isLoaded()) return true;  // nothing falls
+    if (!m_isGrounded || m_playerNavRegion == NAV_NO_REGION) return false;
+    // Walking downhill leaves the feet a little above the floor.
+    const int32_t floorY = m_navRegions.getFloorY(m_playerPosition.x.value, m_playerPosition.z.value, m_playerNavRegion);
+    return m_playerPosition.y.value + m_playerHeight.raw() >= floorY - m_playerHeight.raw() / 4;
+}
+
+void psxsplash::SceneManager::setPlayerVerticalSpeed(int32_t upPerSec) {
+    if (!m_navRegions.isLoaded()) return;
+    // What a jump velocity can be: jumpmath::step is 32-bit.
+    constexpr int32_t MOST = 0xffff;
+    jumpmath::launch(m_vertical, upPerSec > MOST ? MOST : upPerSec < -MOST ? -MOST : upPerSec);
+    if (upPerSec > 0) m_isGrounded = false;
+}
+
 void psxsplash::SceneManager::setPlayerRotation(psyqo::FixedPoint<12> x, psyqo::FixedPoint<12> y, psyqo::FixedPoint<12> z) {
     playerRotationX = (psyqo::FixedPoint<10>)x;
     playerRotationY = (psyqo::FixedPoint<10>)y;
@@ -1704,6 +1837,30 @@ void psxsplash::SceneManager::settleDrive(psyqo::GPU& gpu) {
         }
     }
 }
+
+#if PSXSPLASH_FEATURE_MUSIC
+void psxsplash::SceneManager::serviceSong(psyqo::GPU& gpu) {
+    SongPlayer& player = SongPlayer::Get();
+    const SongPlayer::Request request = player.pending();
+    if (request == SongPlayer::Request::None) return;
+    player.clearRequest();
+    if (request == SongPlayer::Request::Stop) {
+        player.stop(m_audio);
+        return;
+    }
+    // Gameplay reads finish first, and a CD track gives the drive up: a song replaces it.
+#if PSXSPLASH_FEATURE_STREAMING
+    while (StreamReader::Get().busy()) {
+        StreamReader::Get().update();
+        gpu.pumpCallbacks();
+    }
+#endif
+    CDRomHelper::WakeDrive();
+    settleDrive(gpu);
+    player.start(player.requested(), m_audio);
+    CDRomHelper::SilenceDrive();
+}
+#endif
 
 #if PSXSPLASH_FEATURE_MOVIE
 void psxsplash::SceneManager::startMovie(psyqo::GPU& gpu) {
@@ -1978,6 +2135,9 @@ void psxsplash::SceneManager::loadScene(psyqo::GPU& gpu, int sceneIndex, bool is
             m_currentSceneSize = 0;
         }
     }
+#if PSXSPLASH_FEATURE_MUSIC
+    SongPlayer::Get().compact();
+#endif
 
     if (loading.isActive()) loading.updateProgress(gpu, 10);
 
@@ -2282,7 +2442,8 @@ void psxsplash::SceneManager::uploadSpuData(uint8_t* spuData, int spuSize) {
         uint8_t  pad = *ptr++;
 
         if (sizeBytes > 0) {
-            m_audio.loadClip((int)i, ptr, sizeBytes, sampleRate, loop != 0, reverb::clipSend(pad));
+            if (!m_audio.loadClip((int)i, ptr, sizeBytes, sampleRate, loop != 0, reverb::clipSend(pad)))
+                printf("Audio: clip %d (%u bytes) does not fit in sound RAM\n", (int)i, (unsigned)sizeBytes);
             ptr += sizeBytes;
         }
 
@@ -2341,6 +2502,7 @@ void psxsplash::SceneManager::clearScene() {
     { eastl::vector<const char*>    tmp; tmp.swap(m_audioClipNames); }
     { eastl::vector<Interactable*>  tmp; tmp.swap(m_interactables); }
     m_interactTarget = nullptr;
+    m_anyLeaveWalkable = false;
     { eastl::vector<Interactable>   tmp; tmp.swap(m_legacyInteractables); }
     freeAgentStates();
 
@@ -2549,6 +2711,7 @@ void psxsplash::SceneManager::applyAgentStateAnimation(uint16_t actorId, AgentRu
     state.currentFrame  = 0;
     state.subFrame      = 0;
     state.playing       = true;
+    state.paused        = false;
     state.loop          = (set.clips[clipIndex].flags & 0x01) != 0;
 #endif
 }

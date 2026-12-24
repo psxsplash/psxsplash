@@ -47,6 +47,12 @@ where Bone was. Build it with
 
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 300 tests/boot/fixture-callbacks 'BOOT OK: callbacks'
 
+`fixture-pause/` pauses a cutscene, a looping animation and a skinned clip for 78 updates: nothing may
+move, no event may fire, and each must go on from there with its `onComplete` and loop. Build it with
+`splashpack-cli build tests/boot/scene/pause.scene -o <dir>` and copy the three files:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-pause 'BOOT OK: pause'
+
 `fixture-colliders/` has a crate with a dynamic collider that a script puts on the player, away and
 back: its collision box must go along. Built from `tests/boot/scene/colliders.scene` as the one above:
 
@@ -187,6 +193,13 @@ off when entered:
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-triggers 'BOOT OK: triggers'
     build/cli/splashpack-cli export tests/boot/scene/triggers.scene -o tests/boot/fixture-triggers/scene_0.splashpack
 
+`fixture-music/` has nugget's demo song as `SONG.XMP` and `SONG.SMP`. Its script starts it, loads the
+scene again, and checks that the song played on through the load, that asking for it again does not
+restart it, and that `Music.Stop` and a song that is not on the disc leave silence:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-music 'BOOT OK: music'
+    build/cli/splashpack-cli export tests/boot/scene/music.scene -o tests/boot/fixture-music/scene_0.splashpack
+
 `fixture-shapes/` stands the player by five Triggers and two Interactables and checks which have them
 inside: a box and a cylinder of the same bounds at the corner, a cylinder and a sphere of the same bounds
 above the head, a sphere at chest height, and an Interactable measured from its sides beside one
@@ -194,6 +207,36 @@ measured from its middle:
 
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-shapes 'BOOT OK: shapes'
     build/cli/splashpack-cli export tests/boot/scene/shapes.scene -o tests/boot/fixture-shapes/scene_0.splashpack
+
+`fixture-collisions/` has a shot, an enemy, a decoy, a crate and a ball. Its script moves them into each
+other and checks which get `onCollision`, `onCollisionEnd` and `onCollideWithPlayer` and in which order:
+by groups, by shape, when one is switched off and on again before the next check, when groups change
+from Lua and when a shot switches itself off on two targets. Then `Collision.*`, and `onLeaveWalkable`
+of the ball:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-collisions 'BOOT OK: collisions'
+    build/cli/splashpack-cli export tests/boot/scene/collisions.scene -o tests/boot/fixture-collisions/scene_0.splashpack
+
+`fixture-moveyaw/` turns the player to one side and walks it with `Player.SetMoveYaw`, as a third-person
+camera script does. `pad/moveyaw_walk.lua` holds the buttons: against a wall, in a jump and a second
+jump in the air, along the wall, and by the player's own facing after `Player.SetMoveYaw(nil)`. The
+script checks where the player is, `GetMoveDirection`, `IsGrounded` and how high the jumps went:
+
+    BOOT_DOFILE=tests/boot/pad/moveyaw_walk.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 180 tests/boot/fixture-moveyaw 'BOOT OK: moveyaw'
+    build/cli/splashpack-cli export tests/boot/scene/moveyaw.scene -o tests/boot/fixture-moveyaw/scene_0.splashpack
+
+`fixture-platform/` has a box with a platform collider on the floor. `pad/platform_jump.lua` walks the
+player against it, jumps onto it, walks off its side, walks back against that side and jumps too short:
+
+    BOOT_DOFILE=tests/boot/pad/platform_jump.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 180 tests/boot/fixture-platform 'BOOT OK: platform'
+    build/cli/splashpack-cli export tests/boot/scene/platform.scene -o tests/boot/fixture-platform/scene_0.splashpack
+
+`fixture-storeys/` has a loft over a floor, with a platform on it and a walk-off zone at its right edge.
+`pad/storeys_walk.lua` walks and jumps against the platform and the left edge, which must keep the player
+on the loft though the floor below runs on past them, and then walks off the right edge:
+
+    BOOT_DOFILE=tests/boot/pad/storeys_walk.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 180 tests/boot/fixture-storeys 'BOOT OK: storeys'
+    build/cli/splashpack-cli export tests/boot/scene/storeys.scene -o tests/boot/fixture-storeys/scene_0.splashpack
 
 `fixture-arguments/` has a scene script that calls the Lua API with what a script can give it: whole
 numbers, FixedPoints, nil and things that are not there:
