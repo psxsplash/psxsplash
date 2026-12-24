@@ -699,6 +699,21 @@ private:
     // Scene.GetIndex() -> number
     // Returns the index of the currently loaded scene.
     static int Scene_GetIndex(lua_State* L);
+
+    // Scene.Spawn(poolName, x, y, z [, rotationY]) -> object or nil
+    // Takes the lowest-indexed inactive copy of the spawn pool, moves it like
+    // Entity.SetPosition (and Entity.SetRotationY when given), and activates it
+    // like Entity.SetActive(obj, true). nil when every copy is active or there
+    // is no such pool.
+    static int Scene_Spawn(lua_State* L);
+
+    // Scene.Despawn(obj) -> boolean
+    // Entity.SetActive(obj, false) for a pool copy that is active: true. Any
+    // other argument: false, and nothing happens.
+    static int Scene_Despawn(lua_State* L);
+
+    // Scene.PoolCount(poolName) -> active, capacity (0, 0 for an unknown name)
+    static int Scene_PoolCount(lua_State* L);
     
     // ========================================================================
     // ROOM API - Interior rooms, numbered from 0
@@ -861,29 +876,30 @@ private:
     // SKINNED ANIMATION API - Bone-based mesh animation
     // ========================================================================
 
-    // SkinnedAnim.Play(objectName, clipName) or (objectName, clipName, {loop, fade, onComplete})
+    // SkinnedAnim.Play(object, clipName) or (object, clipName, {loop, fade, onComplete})
+    // object is its handle, or its name (then the first one with it).
     static int SkinnedAnim_Play(lua_State* L);
 
-    // SkinnedAnim.Stop(objectName) -> nil
+    // SkinnedAnim.Stop(object) -> nil
     static int SkinnedAnim_Stop(lua_State* L);
 
-    // SkinnedAnim.IsPlaying(objectName) -> boolean
+    // SkinnedAnim.IsPlaying(object) -> boolean
     static int SkinnedAnim_IsPlaying(lua_State* L);
 
-    // SkinnedAnim.Pause([objectName]) -> nil
+    // SkinnedAnim.Pause([object]) -> nil
     // Holds the object's clip, or every object's, with its onComplete.
     static int SkinnedAnim_Pause(lua_State* L);
 
-    // SkinnedAnim.Resume([objectName]) -> nil
+    // SkinnedAnim.Resume([object]) -> nil
     static int SkinnedAnim_Resume(lua_State* L);
 
-    // SkinnedAnim.IsPaused(objectName) -> boolean
+    // SkinnedAnim.IsPaused(object) -> boolean
     static int SkinnedAnim_IsPaused(lua_State* L);
 
-    // SkinnedAnim.GetClip(objectName) -> string or nil
+    // SkinnedAnim.GetClip(object) -> string or nil
     static int SkinnedAnim_GetClip(lua_State* L);
 
-    // SkinnedAnim.GetBone(objectName, bone[, offset[, rotation]]) -> position, rotation or nil
+    // SkinnedAnim.GetBone(object, bone[, offset[, rotation]]) -> position, rotation or nil
     // bone is a joint name or a 0-based joint index. position is in world
     // units like Entity.GetPosition; rotation is in the units and order
     // Entity.SetRotation takes. nil if the pack predates bone data (v26).
@@ -1089,6 +1105,8 @@ private:
 
     // Read an actor id from a handle table. Returns 0xFFFF if invalid.
     static uint16_t ReadActorId(psyqo::Lua& L, int idx);
+    static int ReadSkin(psyqo::Lua& L, int idx);
+    static void PauseSkins(psyqo::Lua lua, bool paused);
     
     // Read a Vec3 table from the stack
     static void ReadVec3(psyqo::Lua& L, int idx, 

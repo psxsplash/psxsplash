@@ -18,6 +18,7 @@
 #include "memorycardmanager.hh"
 #include "backgroundmath.hh"
 #include "shadowmath.hh"
+#include "spawnpool.hh"
 #include "splashpackversion.hh"
 
 namespace psxsplash {
@@ -137,6 +138,9 @@ struct SPLASHPACKFileHeader {
     uint16_t turnSpeed;       // fp12 pi-units per 30fps frame at full stick
     uint8_t sprintMode;       // playeractions::SprintMode
     uint8_t stickThreshold;   // stick deflection (1..127) that presses a direction
+    // --- v35 (appended; the header grows from 176 to 180) ---
+    // Offset to the spawn pool table (spawnpool.hh), or 0 if none.
+    uint32_t spawnPoolTableOffset;
 };
 static_assert(sizeof(SPLASHPACKFileHeader) == splashpackHeaderSize(kSplashpackNewestVersion),
               "SPLASHPACKFileHeader must be the newest version's header size");
@@ -779,6 +783,16 @@ void SplashPackLoader::LoadSplashpack(uint8_t *data, SplashpackSceneSetup &setup
 #else
         skipCompiledOut(table[0] | (table[1] << 8), "particle emitters", "particles");
 #endif
+    }
+
+    // Spawn pools (v35+). The word does not exist in older headers, which parse
+    // as having none. A bad table is a broken pack, not something to guess at.
+    if (header->version >= 35 && header->spawnPoolTableOffset != 0) {
+        psyqo::Kernel::assert((header->spawnPoolTableOffset & 3) == 0, "Spawn pool table is not 4-byte aligned");
+        const uint8_t* table = data + header->spawnPoolTableOffset;
+        const char* problem = spawnpool::validateTable(table, header->gameObjectCount);
+        psyqo::Kernel::assert(problem == nullptr, problem ? problem : "");
+        setup.spawnPoolTable = table;
     }
 
     // Streamed world geometry. This word was reserved and written as 0 since v21.
