@@ -245,8 +245,9 @@ numbers, FixedPoints, nil and things that are not there:
     build/cli/splashpack-cli export tests/boot/scene/arguments.scene -o tests/boot/fixture-arguments/scene_0.splashpack
 
 `fixture-sounds/` starts several sounds in one go, two in one line and 24 in a loop: each must get a
-voice of its own and sound. Then the same beside a song, `fixture-music`'s, on the voices it leaves. It has
-one looping tone (`scene/sounds/tone.wav`):
+voice of its own and sound. Then the same beside a song, `fixture-music`'s, on the voices it leaves. Last,
+sounds on voices stopped just before, at different points in time: a loop must play on past its end. It has
+one tone (`scene/sounds/tone.wav`), as a loop and as a short sound:
 
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-sounds 'BOOT OK: sounds'
     build/cli/splashpack-cli export tests/boot/scene/sounds.scene -o tests/boot/fixture-sounds/scene_0.splashpack
