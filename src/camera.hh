@@ -21,6 +21,8 @@ class Camera {
 
     void SetRotation(psyqo::Angle x, psyqo::Angle y, psyqo::Angle z);
     psyqo::Matrix33& GetRotation();
+    /// The heading alone (GetAngleY), as a world-to-view matrix.
+    void GetHeading(psyqo::Matrix33* out) const;
     /// Sets the world-to-view matrix as given (a baked background's exact
     /// pose); the angles are what GetAngle* report.
     void SetRotationMatrix(const psyqo::Matrix33& m, int16_t angleX, int16_t angleY, int16_t angleZ) {

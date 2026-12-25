@@ -1,4 +1,5 @@
 #include "renderer.hh"
+#include "facing.hh"
 
 #if PSXSPLASH_FEATURE_PARTICLES
 #include "particlesystem.hh"
@@ -349,7 +350,32 @@ psyqo::Vec3 psxsplash::Renderer::computeCameraViewPos() {
     writeSafe<PseudoRegister::Rotation>(m_currentCamera->GetRotation());
     writeSafe<PseudoRegister::V0>(-m_currentCamera->GetPosition());
     Kernels::mvmva<Kernels::MX::RT, Kernels::MV::V0, Kernels::TV::TR>();
-    return readSafe<PseudoRegister::SV>();
+    const psyqo::Vec3 position = readSafe<PseudoRegister::SV>();
+    prepareFacing();
+    return position;
+}
+
+// Once a frame: the turn and the view matrix of each facing mode.
+void psxsplash::Renderer::prepareFacing() {
+    static_assert(sizeof(psyqo::Matrix33) == 9 * sizeof(int32_t));
+    const psyqo::Matrix33& view = m_currentCamera->GetRotation();
+    psyqo::Matrix33 heading;
+    m_currentCamera->GetHeading(&heading);
+    // The heading matrix is world to view: its last row is where the camera looks.
+    facing::uprightTurn(heading.vs[2].x.raw(), heading.vs[2].z.raw(), &m_facingTurn[0].vs[0].x.value);
+    facing::fullTurn(&view.vs[0].x.value, &m_facingTurn[1].vs[0].x.value);
+    for (int i = 0; i < 2; i++) psyqo::GteMath::multiplyMatrix33(m_facingTurn[i], view, &m_facingView[i]);
+}
+
+// turn * the object's rotation without its heading. RT, V0, IR and MAC are clobbered.
+__attribute__((noinline)) void psxsplash::Renderer::composeFacing(const GameObject* obj, const psyqo::Matrix33& turn,
+                                                                  psyqo::Matrix33* out) {
+    psyqo::Matrix33 own;
+    if (facing::withoutHeading(&obj->rotation.vs[0].x.value, &own.vs[0].x.value)) {
+        psyqo::GteMath::multiplyMatrix33(own, turn, out);
+    } else {
+        *out = turn;
+    }
 }
 
 void psxsplash::Renderer::setupObjectTransform(
@@ -369,7 +395,24 @@ void psxsplash::Renderer::setupObjectTransform(
     // its FIRST argument into RT and so computed matA * matB, while GteMath
     // computes out = m2 * m1. Same clobber set (RT, V0, IR1-3, MAC1-3), and RT
     // is rewritten immediately below either way.
-    psyqo::GteMath::multiplyMatrix33(obj->rotation, m_currentCamera->GetRotation(), &finalMatrix);
+#if PSXSPLASH_FEATURE_LIGHTS
+    const psyqo::Matrix33* drawnRotation = &obj->rotation;
+    psyqo::Matrix33 faced;
+#endif
+    const uint32_t facingMode = obj->facing();
+    if (facingMode == facing::OFF) {
+        psyqo::GteMath::multiplyMatrix33(obj->rotation, m_currentCamera->GetRotation(), &finalMatrix);
+    } else {
+        const int k = facingMode != facing::UPRIGHT;
+        composeFacing(obj, m_facingView[k], &finalMatrix);
+#if PSXSPLASH_FEATURE_LIGHTS
+        // The lights are moved into the space of the mesh as drawn. Here, before RT is loaded.
+        if (m_lightCount > 0 && obj->isDynamicLit()) {
+            composeFacing(obj, m_facingTurn[k], &faced);
+            drawnRotation = &faced;
+        }
+#endif
+    }
     writeSafe<PseudoRegister::Translation>(objectPosition);
     writeSafe<PseudoRegister::Rotation>(finalMatrix);
 #if PSXSPLASH_FEATURE_SHADOWS
@@ -378,7 +421,7 @@ void psxsplash::Renderer::setupObjectTransform(
 
 #if PSXSPLASH_FEATURE_LIGHTS
     m_objLights.count = 0;
-    if (m_lightCount > 0 && obj->isDynamicLit()) prepareObjectLights(obj);
+    if (m_lightCount > 0 && obj->isDynamicLit()) prepareObjectLights(obj, *drawnRotation);
 #endif
 #if PSXSPLASH_FEATURE_SHINE
     m_objShine = nullptr;
@@ -470,13 +513,13 @@ void psxsplash::Renderer::beginShineFrame(OT& ot, Balloc& balloc) {
 #endif
 
 #if PSXSPLASH_FEATURE_LIGHTS
-void psxsplash::Renderer::prepareObjectLights(const GameObject* obj) {
+void psxsplash::Renderer::prepareObjectLights(const GameObject* obj, const psyqo::Matrix33& drawn) {
     const int32_t pos[3] = {obj->position.x.raw(), obj->position.y.raw(), obj->position.z.raw()};
     int32_t rot[3][3];
     for (int i = 0; i < 3; i++) {
-        rot[i][0] = obj->rotation.vs[i].x.raw();
-        rot[i][1] = obj->rotation.vs[i].y.raw();
-        rot[i][2] = obj->rotation.vs[i].z.raw();
+        rot[i][0] = drawn.vs[i].x.raw();
+        rot[i][1] = drawn.vs[i].y.raw();
+        rot[i][2] = drawn.vs[i].z.raw();
     }
     const int32_t aabbMin[3] = {obj->aabbMinX, obj->aabbMinY, obj->aabbMinZ};
     const int32_t aabbMax[3] = {obj->aabbMaxX, obj->aabbMaxY, obj->aabbMaxZ};
