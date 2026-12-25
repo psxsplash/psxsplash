@@ -655,6 +655,15 @@ void LuaAPI::RegisterAll(psyqo::Lua& L, SceneManager* scene, CutscenePlayer* cut
 
     L.push(Audio_SetCDDAVolume);
     L.setField(-2, "SetCDDAVolume");
+
+    L.push(Audio_LoadBank);
+    L.setField(-2, "LoadBank");
+
+    L.push(Audio_UnloadBank);
+    L.setField(-2, "UnloadBank");
+
+    L.push(Audio_IsBankLoaded);
+    L.setField(-2, "IsBankLoaded");
     
     L.setGlobal("Audio");
     
@@ -3975,7 +3984,14 @@ int LuaAPI::Screen_IsFading(lua_State* L) {
 // AUDIO API IMPLEMENTATION
 // ============================================================================
 
-// The clip of argument 1, a number (index) or a string (name lookup) like Entity.Find, or -1.
+// What would send the drive a command while a movie streams off it raises an error instead: the
+// command would end the stream. onComplete runs once the drive is free.
+static int refuseWhileMovie(lua_State* L, const char* what) {
+    return luaL_error(L, "%s: not while a movie plays (the drive is streaming it); call it from onComplete", what);
+}
+
+// The clip of argument 1, a number (a handle from Audio.Find, or a scene clip's index) or a name
+// ("clip" or "bank/clip") like Entity.Find, or -1.
 static int clipArg(psyqo::Lua& lua, psxsplash::SceneManager* scene) {
     if (!scene) return -1;
     // Check isNumber FIRST - in Lua, numbers pass isString too.
@@ -4104,13 +4120,45 @@ int LuaAPI::Audio_Find(lua_State* L) {
     }
     
     const char* name = lua.toString(1);
-    int clipIndex = s_sceneManager->findAudioClipByName(name);
+    int clipIndex;
+    if (lua.isString(2)) {
+        // Audio.Find(clip, bank)
+        clipIndex = s_sceneManager->getAudio().findBankClip(lua.toString(2), name);
+    } else {
+        clipIndex = s_sceneManager->findAudioClipByName(name);
+    }
     
     if (clipIndex >= 0) {
         lua.pushNumber(static_cast<lua_Number>(clipIndex));
     } else {
         lua.push();  // nil
     }
+    return 1;
+}
+
+// Audio.LoadBank(name) -> true when the bank is loaded (or already was).
+int LuaAPI::Audio_LoadBank(lua_State* L) {
+    psyqo::Lua lua(L);
+    if (!s_sceneManager || !lua.isString(1)) {
+        lua.push(false);
+        return 1;
+    }
+    const char* name = lua.toString(1);
+    if (s_sceneManager->movieStreaming()) return refuseWhileMovie(L, "Audio.LoadBank");
+    lua.push(s_sceneManager->loadSoundBank(name));
+    return 1;
+}
+
+// Audio.UnloadBank(name) -> true when a bank of that name was loaded.
+int LuaAPI::Audio_UnloadBank(lua_State* L) {
+    psyqo::Lua lua(L);
+    lua.push(s_sceneManager && lua.isString(1) && s_sceneManager->unloadSoundBank(lua.toString(1)));
+    return 1;
+}
+
+int LuaAPI::Audio_IsBankLoaded(lua_State* L) {
+    psyqo::Lua lua(L);
+    lua.push(s_sceneManager && lua.isString(1) && s_sceneManager->soundBankLoaded(lua.toString(1)));
     return 1;
 }
 
@@ -4139,11 +4187,6 @@ int LuaAPI::Audio_StopAll(lua_State* L) {
     return 0;
 }
 
-// What would send the drive a command while a movie streams off it raises an error instead: the
-// command would end the stream. onComplete runs once the drive is free.
-static int refuseWhileMovie(lua_State* L, const char* what) {
-    return luaL_error(L, "%s: not while a movie plays (the drive is streaming it); call it from onComplete", what);
-}
 
 // Audio.PlayCDDA(trackNo[, loop]): loop true plays the track again each time it ends (luaapi.hh).
 int LuaAPI::Audio_PlayCDDA(lua_State *L) {

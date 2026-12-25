@@ -7,7 +7,7 @@ The export dir holds the files SplashEdit exports (scene_0.splashpack,
 scene_0.vram, ...). Each one goes into the archive under its own name, which is
 the name the engine asks for, in the order loadScene reads a scene's files.
 Movie textures and subtitles beside them (.SBS, .SRT) go in as MOVIES/<file>,
-songs (.XMP, .SMP) as MUSIC/<file>.
+songs (.XMP, .SMP) as MUSIC/<file>, sample banks (.SPB) as BANKS/<file>.
 An .STR is left out: the engine plays it from a stream entry (raw Form 2
 sectors), and `authoring` does not write those.
 The image boots on a console and in an emulator, and the same image placed in
@@ -57,6 +57,8 @@ def main():
             print(f"mkdisc: {name} left out, authoring writes no stream entries", file=sys.stderr)
         elif ext in MOVIES:
             files.append({"path": os.path.join(export, name), "name": "MOVIES/" + name})
+        elif ext == ".SPB":
+            files.append({"path": os.path.join(export, name), "name": "BANKS/" + name})
         elif ext in MUSIC:
             files.append({"path": os.path.join(export, name), "name": "MUSIC/" + name})
 
