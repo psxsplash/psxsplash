@@ -6474,16 +6474,7 @@ int LuaAPI::UI_DrawTexturedTriangle(lua_State* L) {
         v[i] = uitextri::texCoord(sheet->v0, uvRel[i][1]);
     }
 
-    // As UISystem::makeTPage and renderElement's Image case, plus the blend.
-    psyqo::PrimPieces::TPageAttr tpage;
-    tpage.setPageX(sheet->texpageX);
-    tpage.setPageY(sheet->texpageY);
-    switch (sheet->bitDepth) {
-        case 0: tpage.set(psyqo::Prim::TPageAttr::Tex4Bits); break;
-        case 1: tpage.set(psyqo::Prim::TPageAttr::Tex8Bits); break;
-        default: tpage.set(psyqo::Prim::TPageAttr::Tex16Bits); break;
-    }
-    tpage.setDithering(false);
+    psyqo::PrimPieces::TPageAttr tpage = SpriteSystem::makeTPage(*sheet);
     if (blend != UIBlend::Opaque)
         tpage.set(static_cast<psyqo::Prim::TPageAttr::SemiTrans>(uiblend::gpuMode(blend)));
 
