@@ -225,9 +225,11 @@ int AudioManager::start(int clipIndex, uint16_t leftVol, uint16_t rightVol) {
   // playADPCM keeps key-ons in a row from replacing each other. It does not
   // know about the ones of a song.
   const auto start = [ch, repeatAddr, &clip, &config]() {
+    SPU_VOICES[ch].sampleRepeatAddr = repeatAddr;
     psyqo::SPU::playADPCM(ch, clip.spuAddr, config, true);
-    // Only now: a voice stopped a moment ago may not have read its silent block
-    // yet, whose loop start flag sets the address too. playADPCM waits for that.
+    // Again: a voice stopped a moment ago may not have read its silent block
+    // before, whose loop start flag sets the address too. playADPCM waits for
+    // that. The first write is for an interrupt that comes in between.
     SPU_VOICES[ch].sampleRepeatAddr = repeatAddr;
   };
   if (m_songAddr) {
