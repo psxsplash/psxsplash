@@ -92,18 +92,28 @@ int prepare(const PointLight* lights, int lightCount, const int32_t position[3],
     }
     if (n == 0) return 0;
 
+    // No vertex is further out than the box reaches on the three axes together,
+    // however the object is turned. A vertex coordinate is 16 bits.
+    int32_t reach = 0;
+    for (int j = 0; j < 3; j++) {
+        int32_t lo = iabs(aabbMin[j] - position[j]), hi = iabs(aabbMax[j] - position[j]);
+        int32_t e = lo > hi ? lo : hi;
+        reach += e > 32768 ? 32768 : e;
+    }
+    if (reach > 32768) reach = 32768;
+    if (reach > largest) largest = reach;
+
     int shift = kMinShift;
-    while ((largest >> shift) > kOperandMax) shift++;
+    while (shift < 0 ? largest > (kOperandMax >> -shift) : (largest >> shift) > kOperandMax) shift++;
     out.shift = shift;
-    out.flatScale = shift > 12 ? 0 : -(4096 >> shift);
+    out.vertexScale = shift > 12 ? 0 : shift > 0 ? -(4096 >> shift) : -(4096 << -shift);
 
     for (int i = 0; i < n; i++) {
         ObjectLight& o = out.lights[i];
         o.lx = shiftRound(local[i][0], shift);
         o.ly = shiftRound(local[i][1], shift);
         o.lz = shiftRound(local[i][2], shift);
-        o.lenSq = o.lx * o.lx + o.ly * o.ly + o.lz * o.lz;
-        int32_t r = kept[i]->radius >> shift;
+        int32_t r = shift > 0 ? kept[i]->radius >> shift : kept[i]->radius << -shift;
         if (r < 1) r = 1;
         o.radius = r;
         o.radiusSq = r * r;
@@ -121,28 +131,6 @@ int prepare(const PointLight* lights, int lightCount, const int32_t position[3],
     }
     out.count = n;
     return n;
-}
-
-uint32_t reachMask(const ObjectLights& ol, const int32_t v[3][3]) {
-    int32_t lo[3], hi[3];
-    for (int a = 0; a < 3; a++) {
-        lo[a] = hi[a] = v[0][a];
-        for (int k = 1; k < 3; k++) {
-            if (v[k][a] < lo[a]) lo[a] = v[k][a];
-            if (v[k][a] > hi[a]) hi[a] = v[k][a];
-        }
-    }
-    uint32_t mask = 0;
-    for (int i = 0; i < ol.count; i++) {
-        const ObjectLight& l = ol.lights[i];
-        const int32_t c[3] = {l.lx, l.ly, l.lz};
-        bool reach = true;
-        for (int a = 0; a < 3 && reach; a++) {
-            if (c[a] <= lo[a] - l.radius || c[a] >= hi[a] + l.radius) reach = false;
-        }
-        if (reach) mask |= 1u << i;
-    }
-    return mask;
 }
 
 int32_t termExact(const ObjectLight& light, int32_t distSq, int32_t nd) {

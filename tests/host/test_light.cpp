@@ -7,7 +7,10 @@
 #include <math.h>
 #include <stdlib.h>
 
+#include <initializer_list>
+
 #include "lightmath.hh"
+#include "vertexnormal.hh"
 
 #include "testing.hh"
 
@@ -32,16 +35,11 @@ PointLight makeLight(int32_t x, int32_t y, int32_t z, int32_t radius) {
     return l;
 }
 
-// What renderer.cpp does per vertex, with the GTE dot products done on the CPU.
+// The 4.12 term behind pointLightsAt() for one light, before the colour table.
 int32_t termFor(const ObjectLights& ol, int i, const int16_t v[3], const int16_t n[3]) {
     const ObjectLight& l = ol.lights[i];
-    int32_t vx = shiftRound(v[0], ol.shift), vy = shiftRound(v[1], ol.shift),
-            vz = shiftRound(v[2], ol.shift);
-    int32_t lDotV = l.lx * vx + l.ly * vy + l.lz * vz;
-    int32_t vLenSq = vx * vx + vy * vy + vz * vz;
-    int32_t nDotL = n[0] * l.lx + n[1] * l.ly + n[2] * l.lz;
-    int32_t nDotV = n[0] * vx + n[1] * vy + n[2] * vz;
-    return term(l, lDotV, vLenSq, nDotL, nDotV);
+    const int32_t dx = lightDelta(ol, l.lx, v[0]), dy = lightDelta(ol, l.ly, v[1]), dz = lightDelta(ol, l.lz, v[2]);
+    return shade(l, dx * dx + dy * dy + dz * dz, n[0] * dx + n[1] * dy + n[2] * dz);
 }
 
 // The model the integer path approximates, in floating point.
@@ -111,6 +109,51 @@ TEST(prepare_moves_light_into_object_space) {
     CHECK_EQ(ol.lights[0].lx, shiftRound(4096, ol.shift));
     CHECK_EQ(ol.lights[0].ly, 0);
     CHECK_EQ(ol.lights[0].lz, 0);
+}
+
+TEST(prepare_scales_a_small_room_up) {
+    // A 6 m room at the default scale of 100: 123 units from the middle to a
+    // wall. Every vertex on it, lit from anywhere in it, against the float model.
+    srand(100);
+    const int32_t mn[3] = {-123, -123, -123}, mx[3] = {123, 0, 123};
+    double worst = 0.0;
+    int lit = 0;
+    for (int trial = 0; trial < 20000; trial++) {
+        PointLight l = makeLight(rand() % 200 - 100, -(rand() % 110) - 6, rand() % 200 - 100, 60 + rand() % 300);
+        ObjectLights ol;
+        if (prepare(&l, 1, kOrigin, kIdentity, mn, mx, ol) != 1) continue;
+        CHECK(ol.shift < 0);
+        const int16_t v[3] = {(int16_t)(rand() % 247 - 123), (int16_t)-(rand() % 124), -123};
+        const int16_t n[3] = {0, 0, 4096};
+        const double ref = reference(l, kOrigin, v, n), err = fabs(termFor(ol, 0, v, n) - ref);
+        if (ref > 0) lit++;
+        if (err > worst) worst = err;
+    }
+    printf("    small room: %d lit, worst %.1f/4096\n", lit, worst);
+    CHECK(lit > 5000);
+    CHECK(worst < 4096 * 0.02);
+}
+
+TEST(prepare_keeps_every_operand_in_range) {
+    // A corner of a turned box is further out than its light: the scale has to
+    // leave room for the vertices too.
+    PointLight l = makeLight(100, 0, 0, 200);
+    ObjectLights ol;
+    const int32_t mn[3] = {-20000, -20000, -20000}, mx[3] = {20000, 20000, 20000};
+    CHECK_EQ(prepare(&l, 1, kOrigin, kIdentity, mn, mx, ol), 1);
+    CHECK(shiftRound(32767, ol.shift) <= kOperandMax + 1);
+    // Lua can ask for any radius, up to the largest there is.
+    const int32_t small[3] = {-123, -123, -123}, big[3] = {123, 123, 123};
+    const int16_t v[3] = {0, 100, 0}, up[3] = {0, -4096, 0};
+    for (int bit = 12; bit < 31; bit++)
+        for (int32_t radius : {(int32_t)(1u << bit), (int32_t)((2u << bit) - 1)}) {
+            PointLight far = makeLight(0, -100, 0, radius);
+            CHECK_EQ(prepare(&far, 1, kOrigin, kIdentity, small, big, ol), 1);
+            CHECK(fabs(ldexp(ol.lights[0].radius, ol.shift) / radius - 1.0) < 0.001);
+        }
+    PointLight l2 = makeLight(0, -100, 0, 1 << 20);
+    CHECK_EQ(prepare(&l2, 1, kOrigin, kIdentity, small, big, ol), 1);
+    CHECK(termFor(ol, 0, v, up) > 3900);
 }
 
 TEST(term_full_strength_at_light_and_zero_at_radius) {
@@ -193,9 +236,10 @@ TEST(term_near_the_light_tracks_float_reference) {
                         (int16_t)lround(4096 * nz / nlen)};
         double err = fabs(termFor(ol, 0, v, n) - reference(l, kOrigin, v, n));
         // Positions are quantised to 1 << shift, so within a few dozen of those
-        // steps of the light the direction to it is coarse. Measured: 1% error at
-        // 20 steps, 12% at 4. Grade outside 32 steps and count what was skipped.
-        if (d < 32.0 * (1 << ol.shift)) {
+        // steps of the light the direction to it is coarse: 3% at 32 steps, the
+        // GTE's shift rounding light - vertex down. Grade outside that and count
+        // what was skipped.
+        if (d < ldexp(32.0, ol.shift)) {
             skipped++;
             continue;
         }
@@ -205,46 +249,11 @@ TEST(term_near_the_light_tracks_float_reference) {
     printf("    near light: %d samples, %d within 32 steps skipped, worst %.1f/4096\n", samples,
            skipped, worst);
     CHECK(samples > 10000);
-    CHECK(worst < 4096 * 0.02);
+    CHECK(worst < 4096 * 0.04);
 }
 
-TEST(reach_mask_never_drops_a_lit_vertex) {
-    // The renderer skips a triangle whose bit is clear, so a clear bit on a
-    // triangle term() would light is a hole in the lighting.
-    srand(4242);
-    int lit = 0, culled = 0, holes = 0;
-    for (int trial = 0; trial < 20000; trial++) {
-        PointLight l = makeLight((rand() % 40000) - 20000, (rand() % 40000) - 20000,
-                                 (rand() % 40000) - 20000, 2048 + rand() % (8 * 4096));
-        ObjectLights ol;
-        if (prepare(&l, 1, kOrigin, kIdentity, kBoxMin, kBoxMax, ol) != 1) continue;
-        int16_t base[3] = {(int16_t)((rand() % 50000) - 25000), (int16_t)((rand() % 50000) - 25000),
-                           (int16_t)((rand() % 50000) - 25000)};
-        int16_t vs[3][3];
-        int32_t sv[3][3];
-        for (int k = 0; k < 3; k++)
-            for (int a = 0; a < 3; a++) {
-                vs[k][a] = (int16_t)(base[a] + (rand() % 8000) - 4000);
-                sv[k][a] = shiftRound(vs[k][a], ol.shift);
-            }
-        const int16_t n[3] = {0, -4096, 0};
-        bool anyLit = false;
-        for (int k = 0; k < 3; k++)
-            if (termFor(ol, 0, vs[k], n) > 0) anyLit = true;
-        uint32_t mask = reachMask(ol, sv);
-        if (anyLit) lit++;
-        if (!mask) culled++;
-        if (anyLit && !(mask & 1)) holes++;
-    }
-    printf("    reach mask: %d lit, %d culled, %d holes\n", lit, culled, holes);
-    CHECK(lit > 500);
-    CHECK(culled > 1000);
-    CHECK_EQ(holes, 0);
-}
-
-TEST(flat_shading_tracks_float_reference_at_v0) {
-    // shadeFlat evaluates one term at the triangle's first vertex and
-    // scales it by the light colour; check it against the float model there.
+TEST(point_lights_at_tracks_float_reference) {
+    // One term scaled by the light colour through the 129-step table.
     srand(9001);
     double worst = 0.0;
     int lit = 0;
@@ -254,29 +263,22 @@ TEST(flat_shading_tracks_float_reference_at_v0) {
         l.r = 255;
         ObjectLights ol;
         if (prepare(&l, 1, kOrigin, kIdentity, kBoxMin, kBoxMax, ol) != 1) continue;
-        int16_t base[3] = {(int16_t)((rand() % 50000) - 25000), (int16_t)((rand() % 50000) - 25000),
-                           (int16_t)((rand() % 50000) - 25000)};
-        int16_t x[3], y[3], z[3];
-        for (int k = 0; k < 3; k++) {
-            x[k] = (int16_t)(base[0] + (rand() % 2000) - 1000);
-            y[k] = (int16_t)(base[1] + (rand() % 2000) - 1000);
-            z[k] = (int16_t)(base[2] + (rand() % 2000) - 1000);
-        }
+        int16_t c[3] = {(int16_t)((rand() % 50000) - 25000), (int16_t)((rand() % 50000) - 25000),
+                        (int16_t)((rand() % 50000) - 25000)};
         double nx = rand() - RAND_MAX / 2.0, ny = rand() - RAND_MAX / 2.0, nz = rand() - RAND_MAX / 2.0;
         double nlen = sqrt(nx * nx + ny * ny + nz * nz);
         int16_t n[3] = {(int16_t)lround(4096 * nx / nlen), (int16_t)lround(4096 * ny / nlen),
                         (int16_t)lround(4096 * nz / nlen)};
-        int16_t c[3] = {x[0], y[0], z[0]};
         double dx = l.x - c[0], dy = l.y - c[1], dz = l.z - c[2];
         // Same quantisation caveat as the per-vertex test.
-        if (sqrt(dx * dx + dy * dy + dz * dz) < 32.0 * (1 << ol.shift)) continue;
+        if (sqrt(dx * dx + dy * dy + dz * dz) < ldexp(32.0, ol.shift)) continue;
         double ref = reference(l, kOrigin, c, n) * 255 / 4096.0;
-        int32_t r = (int32_t)(shadeFlat(ol, x, y, z, n[0], n[1], n[2]) & 0xFF);
+        int32_t r = (int32_t)(pointLightsAt(ol, c, n) & 0xFF);
         if (ref > 0 || r > 0) lit++;
         double err = fabs(r - ref);
         if (err > worst) worst = err;
     }
-    printf("    flat: %d lit, worst %.2f of 255\n", lit, worst);
+    printf("    one point: %d lit, worst %.2f of 255\n", lit, worst);
     CHECK(lit > 1000);
     CHECK(worst < 255 * 0.02);
 }
@@ -293,6 +295,19 @@ TEST(add_clamp_packed_matches_per_byte) {
         if (addClampPacked(c, p) != want) bad++;
     }
     CHECK_EQ(bad, 0);
+}
+
+TEST(vertex_normal_unpacks_every_component) {
+    // Each field on its own and with the others all ones: no bleed, and the
+    // full range lands on 4.12 without passing 1.
+    for (int i = -63; i <= 63; i++) {
+        const uint32_t others = 0xFFFFFFFFu;
+        CHECK_EQ(vertexnormal::x((uint32_t)(i & 0x7F)), i * 65);
+        CHECK_EQ(vertexnormal::x((others << 7) | (uint32_t)(i & 0x7F)), i * 65);
+        CHECK_EQ(vertexnormal::y((others << 14) | ((uint32_t)(i & 0x7F) << 7) | 0x7F), i * 65);
+    }
+    for (int i = -31; i <= 31; i++)
+        CHECK_EQ(vertexnormal::z((0xFFFu << 20) | ((uint32_t)(i & 0x3F) << 14) | 0x3FFF), i * 132);
 }
 
 TEST(add_clamp_saturates) {
