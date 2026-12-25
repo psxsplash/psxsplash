@@ -9,17 +9,21 @@ namespace psxsplash {
  * Interactable component - enables player interaction with objects.
  *
  * When the player is within interaction radius and presses the interact button,
- * the onInteract Lua event fires on the associated GameObject.
+ * the onInteract Lua event fires on the associated GameObject. onInteractEnter and
+ * onInteractExit fire when the player comes within the radius and leaves it.
  */
 struct Interactable {
-    // Interaction radius squared (fixed-point 12-bit, pre-squared for fast distance checks)
+    // Interaction radius squared: from the object's position, or with BOX_SHAPE
+    // from each side of its bounds (fixed-point 12-bit, pre-squared for fast distance checks)
     psyqo::FixedPoint<12> radiusSquared;
 
     // Button index that triggers interaction (0-15, matches psyqo::AdvancedPad::Button)
     uint8_t interactButton;
 
     // Configuration flags
-    uint8_t flags;  // bit 0: isRepeatable, bit 1: showPrompt, bit 2: requireLineOfSight, bit 3: disabled
+    uint8_t flags;  // bit 0: isRepeatable, bit 1: showPrompt, bit 2: requireLineOfSight, bit 3: disabled,
+                    // bits 4-5: runtime, clear in the pack: player inside, enter/exit to fire,
+                    // bit 6: box shape
 
     // Cooldown between interactions (in frames)
     uint16_t cooldownFrames;
@@ -45,6 +49,23 @@ struct Interactable {
     void setDisabled(bool disabled) {
         if (disabled) flags |= 0x08;
         else flags &= ~0x08;
+    }
+    static constexpr uint8_t BOX_SHAPE = 0x40;
+    static constexpr uint8_t INSIDE = 0x10;
+    static constexpr uint8_t INSIDE_CHANGED = 0x20;
+    // The player is within the radius, and the object is on.
+    bool isInside() const { return (flags & INSIDE) && !isDisabled(); }
+    // This frame's distance check. Returns true when it is a change.
+    bool setInside(bool inside) {
+        if (inside == !!(flags & INSIDE)) return false;
+        flags ^= INSIDE | INSIDE_CHANGED;
+        return true;
+    }
+    // True once after a change.
+    bool takeInsideChange() {
+        bool changed = flags & INSIDE_CHANGED;
+        flags &= ~INSIDE_CHANGED;
+        return changed;
     }
     void setRequireLineOfSight(bool require) {
         if (require) flags |= 0x04;

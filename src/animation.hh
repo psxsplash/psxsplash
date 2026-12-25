@@ -31,8 +31,9 @@ public:
     void init(Animation* animations, int count, UISystem* uiSystem = nullptr,
               SceneManager* sceneMgr = nullptr, Controls* controls = nullptr);
 
-    /// Play animation by name. Returns false if not found or no free slots.
-    bool play(const char* name, bool loop = false);
+    /// Play animation by name. Returns the slot it plays in, for setOnCompleteRef,
+    /// or -1 if not found or no free slots.
+    int play(const char* name, bool loop = false);
 
     /// Stop all instances of animation by name.
     void stop(const char* name);
@@ -40,11 +41,18 @@ public:
     /// Stop all running animations.
     void stopAll();
 
-    /// True if any instance of the named animation is playing.
+    /// Hold the running instances of an animation where they are, or all of
+    /// them for a null name, and let them go on. They keep their callback and loop.
+    void setPaused(const char* name, bool paused);
+
+    /// True if an instance of the named animation is held.
+    bool isPaused(const char* name) const;
+
+    /// True if any instance of the named animation is playing, or held.
     bool isPlaying(const char* name) const;
 
     /// Set a Lua callback for the next play() call.
-    void setOnCompleteRef(const char* name, int ref);
+    void setOnCompleteRef(int slot, int ref) { m_slots[slot].onCompleteRef = ref; }
 
     /// Set the lua_State for callbacks.
     void setLuaState(lua_State* L) { m_luaState = L; }
@@ -59,7 +67,9 @@ private:
         uint16_t   frame    = 0;
         uint16_t   subFrame = 0;       // 0..4095 (0.12 fp fraction)
         bool       loop     = false;
+        bool       paused   = false;
         uint8_t    nextSkinAnim = 0;
+        uint16_t   commandFrom = 0;    // First frame whose command keys have not fired
         int        onCompleteRef = LUA_NOREF;
     };
 

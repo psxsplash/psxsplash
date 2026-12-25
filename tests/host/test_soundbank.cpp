@@ -79,6 +79,12 @@ TEST(bank_refuses_what_it_cannot_read) {
     CHECK(!b.parse(empty.data(), uint32_t(empty.size())));
     auto zero = bank({"a"}, {0});
     CHECK(!b.parse(zero.data(), uint32_t(zero.size())));
+    // A clip that is a VAG header and nothing else has no samples to play.
+    auto header = bank({"a"}, {48});
+    uint8_t* data = header.data() + header.size() - 48;
+    CHECK(b.parse(header.data(), uint32_t(header.size())));
+    data[0] = 'V'; data[1] = 'A'; data[2] = 'G'; data[3] = 'p';
+    CHECK(!b.parse(header.data(), uint32_t(header.size())));
 }
 
 TEST(vag_header_is_not_uploaded) {
@@ -111,8 +117,9 @@ TEST(handles_keep_scene_indices_and_refuse_stale_ones) {
     int h = handle(7, 3);
     CHECK_EQ(handleSlot(h), 7);
     CHECK_EQ(handleGeneration(h), 3);
+    CHECK_EQ(handleGeneration(handle(127, 65535)), 65535);
     CHECK(h != handle(7, nextGeneration(3)));
-    CHECK_EQ(nextGeneration(255), 1);  // bank generations never wrap onto the scene's 0
+    CHECK_EQ(nextGeneration(65535), 1);  // bank generations never wrap onto the scene's 0
     CHECK_EQ(nextGeneration(0), 1);
 }
 
@@ -129,11 +136,12 @@ TEST(preload_list_after_the_scene_clips) {
     CHECK(p.parse(w.b.data(), uint32_t(w.b.size()), clipsEnd));
     CHECK_EQ(p.count, 0);
 
-    w.u8('B'); w.u8('K'); w.u8(2); w.u8(0);
+    w.u8('B'); w.u8('K'); w.u8(2); w.u8(7);
     w.str("music");
     w.str("forest");
     CHECK(p.parse(w.b.data(), uint32_t(w.b.size()), clipsEnd));
     CHECK_EQ(p.count, 2);
+    CHECK_EQ(p.reserve, 7);
     char name[kNameMax + 1];
     uint32_t at = p.at;
     p.next(at, name);

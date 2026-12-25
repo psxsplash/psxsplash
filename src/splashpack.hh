@@ -12,6 +12,7 @@
 #include "navregion.hh"
 #include "audiomanager.hh"
 #include "interactable.hh"
+#include "playeractions.hh"
 #include "cutscene.hh"
 #include "animation.hh"
 #include "skinmesh.hh"
@@ -28,10 +29,15 @@ struct SPLASHPACKCollider {
     int32_t minX, minY, minZ;
     int32_t maxX, maxY, maxZ;
     // Collision metadata (8 bytes)
+    // 1 = solid to the player. 0 = a hit box (hitbox.hh): layerMask and hits are
+    // its groups and the groups it hits, shape is its shape. An engine without
+    // hit boxes reads a 0 as a collider that does nothing.
     uint8_t collisionType;
     uint8_t layerMask;
     uint16_t gameObjectIndex;
-    uint32_t padding;
+    uint8_t hits;
+    uint8_t shape;
+    uint16_t padding;
 };
 static_assert(sizeof(SPLASHPACKCollider) == 32, "SPLASHPACKCollider must be 32 bytes");
 
@@ -40,7 +46,7 @@ struct SPLASHPACKTriggerBox {
     int32_t maxX, maxY, maxZ;
     int16_t luaFileIndex;
     uint8_t reverbPreset;  // reverb.hh preset id while the player is inside, 0 = not a reverb zone (was padding)
-    uint8_t padding;
+    uint8_t shape;  // triggershape.hh, 0 = the box itself (was padding)
     // GameObject index + 1 of the entity the box moves with, 0 = fixed in the
     // world (was padding, so older packs read 0). The bounds are still written
     // in world space; the engine keeps them as an offset from where the entity
@@ -136,6 +142,8 @@ struct SplashpackSceneSetup {
         uint32_t sizeBytes;
         uint16_t sampleRate;
         bool loop;
+        uint16_t nearRaw;   // Audio.PlayAt's distances, 20.12; both 0 = the engine's
+        uint16_t farRaw;
         const char* name;   // Points into splashpack data (null-terminated)
     };
     eastl::vector<AudioClipSetup> audioClips;
@@ -176,13 +184,19 @@ struct SplashpackSceneSetup {
 
     psyqo::FixedPoint<12, uint16_t> moveSpeed;       // Per-frame speed constant (fp12)
     psyqo::FixedPoint<12, uint16_t> sprintSpeed;     // Per-frame sprint constant (fp12)
+    // v33: 0 in all three means the engine default.
+    int32_t turnSpeed = 0;                           // fp12 pi-units per frame at full stick
+    playeractions::SprintMode sprintMode = playeractions::SprintMode::Hold;
+    uint8_t stickThreshold = 0;                      // stick deflection that presses a direction
     psyqo::FixedPoint<12, uint16_t> jumpVelocity;    // Per-second initial velocity (fp12)
     psyqo::FixedPoint<12, uint16_t> gravity;          // Per-second^2 acceleration (fp12)
     psyqo::FixedPoint<12, uint16_t> playerRadius;    // Collision radius (fp12)
 
 #if PSXSPLASH_FEATURE_CUTSCENE
-    Cutscene loadedCutscenes[MAX_CUTSCENES];
-    Animation loadedAnimations[MAX_ANIMATIONS];
+    /// MAX_CUTSCENES and MAX_ANIMATIONS entries to load into, owned by the
+    /// caller like loadedSkinAnimSets below.
+    Cutscene* loadedCutscenes = nullptr;
+    Animation* loadedAnimations = nullptr;
 #endif
     int cutsceneCount = 0;
     int animationCount = 0;
@@ -225,7 +239,7 @@ struct SplashpackSceneSetup {
     uint32_t streamTableOffset = 0;
 
     // --- v28 ---
-    /// The shadow table (shadowmath.hh: u16 count, u16 pad, ShadowRecords),
+    /// The shadow table (shadowmath.hh: u16 count, the sun's slopes, ShadowRecords),
     /// or nullptr when the scene has no shadows.
     const uint8_t* shadowTable = nullptr;
 
@@ -240,6 +254,10 @@ struct SplashpackSceneSetup {
     // --- v32 ---
     // Particle emitter table (v32+, particlemath.hh), or nullptr.
     const uint8_t* particleTable = nullptr;
+
+    // --- v35 ---
+    // Spawn pool table (v35+, spawnpool.hh), validated, or nullptr.
+    const uint8_t* spawnPoolTable = nullptr;
 };
 
 class SplashPackLoader {

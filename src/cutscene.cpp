@@ -12,8 +12,81 @@
 #include "skinmesh.hh"
 #include "controls.hh"
 #include "screenfx.hh"
+#include "particleevent.hh"
+#include "particlesystem.hh"
 
 namespace psxsplash {
+
+void fireSkinEvents(const CutsceneSkinAnimEvent* events, uint8_t count, uint8_t& next, uint16_t frame,
+                    SceneManager* sceneMgr) {
+    for (; next < count && events[next].frame <= frame; next++) {
+#if PSXSPLASH_FEATURE_SKIN
+        const CutsceneSkinAnimEvent& evt = events[next];
+        if (!sceneMgr || evt.skinMeshIndex >= sceneMgr->getSkinnedMeshCount()) continue;
+        // A clip the skin does not have (past what this engine keeps) is ignored.
+        if (evt.clipIndex >= sceneMgr->getSkinAnimSet(evt.skinMeshIndex).clipCount) continue;
+        SkinAnimState& state = sceneMgr->getSkinAnimState(evt.skinMeshIndex);
+        state.currentClip  = evt.clipIndex;
+        state.currentFrame = 0;
+        state.subFrame     = 0;
+        state.playing      = true;
+        state.paused       = false;
+        state.loop         = (evt.loop != 0);
+        state.fadeLength   = 0;  // events snap; drop any Lua crossfade
+#endif
+    }
+}
+
+void fireCommandTrack(const CutsceneTrack& track, uint16_t from, uint16_t to, SceneManager* sceneMgr) {
+    if (!sceneMgr) return;
+    switch (track.trackType) {
+        case TrackType::ParticleEvent: {
+#if PSXSPLASH_FEATURE_PARTICLES
+            ParticleSystem* ps = sceneMgr->getParticleSystem();
+            const int emitter = track.uiHandle;  // out of range (0xFF unresolved) is ignored by ParticleSystem
+            fireParticleKeys(track.keyframes, track.keyframeCount, from, to, [&](ParticleAction action, uint32_t n) {
+                switch (action) {
+                    case ParticleAction::Stop:  ps->stop(emitter); break;
+                    case ParticleAction::Play:  ps->play(emitter); break;
+                    case ParticleAction::Burst: ps->burst(emitter, n); break;
+                    case ParticleAction::Clear: ps->clear(emitter); break;
+                }
+            });
+#endif
+            break;
+        }
+        case TrackType::RoomVisible:
+            // What Room.SetVisible does; a room out of range is ignored as there.
+            fireRoomKeys(track.keyframes, track.keyframeCount, from, to, sceneMgr->roomCount(),
+                         [&](int room, bool visible, bool force) { sceneMgr->setRoomVisible(room, visible, force); });
+            break;
+        default:
+            break;
+    }
+}
+
+void deliverLuaEvents(const CutsceneTrack* tracks, uint8_t count, uint16_t from, uint16_t to, SceneManager* sceneMgr) {
+    if (!sceneMgr || !tracks || from > to) return;
+    for (uint8_t i = 0; i < count; i++) {
+        if (tracks[i].trackType != TrackType::LuaEvent) continue;
+        fireLuaEventKeys(tracks[i].keyframes, tracks[i].keyframeCount, from, to,
+                         [&](int id, int arg) { sceneMgr->getLua().OnTimelineEvent(id, arg); });
+    }
+}
+
+void callLuaOnce(lua_State* luaState, int ref) {
+    if (ref == LUA_NOREF || !luaState) return;
+    psyqo::Lua L(luaState);
+    L.rawGetI(LUA_REGISTRYINDEX, ref);
+    if (L.isFunction(-1)) {
+        if (L.pcall(0, 0) != LUA_OK) {
+            L.pop();
+        }
+    } else {
+        L.pop();
+    }
+    luaL_unref(luaState, LUA_REGISTRYINDEX, ref);
+}
 
 void CutscenePlayer::init(Cutscene* cutscenes, int count, Camera* camera, AudioManager* audio,
                           UISystem* uiSystem, SceneManager* sceneMgr, Controls* controls) {
@@ -35,15 +108,17 @@ void CutscenePlayer::init(Cutscene* cutscenes, int count, Camera* camera, AudioM
 
 bool CutscenePlayer::play(const char* name, bool loop) {
     if (!name || !m_cutscenes) return false;
-    m_loop = loop;
 
     for (int i = 0; i < m_count; i++) {
         if (m_cutscenes[i].name && streq(m_cutscenes[i].name, name)) {
             m_active    = &m_cutscenes[i];
+            m_loop      = loop;
+            m_paused    = false;
             m_frame     = 0;
             m_subFrame  = 0;
             m_nextAudio = 0;
             m_nextSkinAnim = 0;
+            m_commandFrom = 0;
 
             // Capture initial state for pre-first-keyframe blending
             for (uint8_t ti = 0; ti < m_active->trackCount; ti++) {
@@ -113,10 +188,25 @@ bool CutscenePlayer::hasCameraTracks() const {
     return false;
 }
 
-void CutscenePlayer::tick(int32_t dt12) {
-    if (!m_active) return;
+void CutscenePlayer::setPaused(bool paused) {
+    const bool held = m_paused;
+    m_paused = paused;
+    if (!m_active || !paused || held) return;
+    // Its tracks set both again once it goes on.
+    if (m_controls) m_controls->stopMotors();
+    ScreenFx::get().state().stopDrivenShake();
+}
 
+void CutscenePlayer::tick(int32_t dt12) {
+    if (!m_active || m_paused) return;
+
+    // Lua event keys reached this tick: [luaFrom, luaTo] of `seq`, delivered at
+    // the end, once this player's state for the tick is settled.
+    const Cutscene* seq = m_active;
+    const uint16_t luaFrom = m_commandFrom;
     applyFrame();
+    uint16_t luaTo = m_frame;
+    int completeRef = LUA_NOREF;
 
     // Advance frame using dt12
     uint32_t accum = (uint32_t)m_subFrame + (uint32_t)dt12;
@@ -130,6 +220,7 @@ void CutscenePlayer::tick(int32_t dt12) {
             m_subFrame = 0;
             m_nextAudio = 0;
             m_nextSkinAnim = 0;
+            m_commandFrom = 0;
         } else {
             // A tick can step over the last frame (dt12 is wall-clock, more
             // than one frame when the game runs slow), which would drop the
@@ -137,6 +228,7 @@ void CutscenePlayer::tick(int32_t dt12) {
             m_frame = m_active->totalFrames;
             m_subFrame = 0;
             applyFrame();
+            luaTo = m_frame;
             // Stop vibration when cutscene ends naturally
             if (m_controls) {
                 m_controls->stopMotors();
@@ -145,15 +237,27 @@ void CutscenePlayer::tick(int32_t dt12) {
             // out stays faded until a FadeIn); nothing is put back later.
             ScreenFx::get().state().driven = 0;
             m_active = nullptr;
-            fireOnComplete();
+            // Detached before the events run: a Cutscene.Play from one of them
+            // installs its own callback and must not free this one.
+            completeRef = m_onCompleteRef;
+            m_onCompleteRef = LUA_NOREF;
         }
     }
+
+    // The events first, then onComplete: the last frame's events come before
+    // the end. A callback may play or stop cutscenes; nothing below reads the
+    // player's state.
+    deliverLuaEvents(seq->tracks, seq->trackCount, luaFrom, luaTo, m_sceneMgr);
+    if (completeRef != LUA_NOREF) callLuaOnce(m_luaState, completeRef);
 }
 
 void CutscenePlayer::applyFrame() {
     for (uint8_t i = 0; i < m_active->trackCount; i++) {
         applyTrack(m_active->tracks[i]);
+        if (isCommandTrackType(m_active->tracks[i].trackType))
+            fireCommandTrack(m_active->tracks[i], m_commandFrom, m_frame, m_sceneMgr);
     }
+    m_commandFrom = m_frame + 1;
 
     while (m_nextAudio < m_active->audioEventCount) {
         CutsceneAudioEvent& evt = m_active->audioEvents[m_nextAudio];
@@ -167,32 +271,7 @@ void CutscenePlayer::applyFrame() {
         }
     }
 
-    // Process skin animation events
-    while (m_nextSkinAnim < m_active->skinAnimEventCount) {
-        CutsceneSkinAnimEvent& evt = m_active->skinAnimEvents[m_nextSkinAnim];
-        if (evt.frame <= m_frame) {
-#if PSXSPLASH_FEATURE_SKIN
-            if (m_sceneMgr) {
-                int skinIdx = (int)evt.skinMeshIndex;
-                if (skinIdx < m_sceneMgr->getSkinnedMeshCount()) {
-                    SkinAnimState& state = m_sceneMgr->getSkinAnimState(skinIdx);
-                    // A clip the skin does not have (past what this engine keeps) is ignored.
-                    if (evt.clipIndex < m_sceneMgr->getSkinAnimSet(skinIdx).clipCount) {
-                        state.currentClip  = evt.clipIndex;
-                        state.currentFrame = 0;
-                        state.subFrame     = 0;
-                        state.playing      = true;
-                        state.loop         = (evt.loop != 0);
-                        state.fadeLength   = 0;  // events snap; drop any Lua crossfade
-                    }
-                }
-            }
-#endif
-            m_nextSkinAnim++;
-        } else {
-            break;
-        }
-    }
+    fireSkinEvents(m_active->skinAnimEvents, m_active->skinAnimEventCount, m_nextSkinAnim, m_frame, m_sceneMgr);
 }
 
 void CutscenePlayer::fireOnComplete() {
@@ -202,16 +281,7 @@ void CutscenePlayer::fireOnComplete() {
     // here (Cutscene.Play would also free this ref as the "old" one).
     int ref = m_onCompleteRef;
     m_onCompleteRef = LUA_NOREF;
-    psyqo::Lua L(m_luaState);
-    L.rawGetI(LUA_REGISTRYINDEX, ref);
-    if (L.isFunction(-1)) {
-        if (L.pcall(0, 0) != LUA_OK) {
-            L.pop();
-        }
-    } else {
-        L.pop();
-    }
-    luaL_unref(m_luaState, LUA_REGISTRYINDEX, ref);
+    callLuaOnce(m_luaState, ref);
 }
 
 void CutscenePlayer::applyTrack(CutsceneTrack& track) {
@@ -222,22 +292,29 @@ void CutscenePlayer::applyTrack(CutsceneTrack& track) {
     switch (track.trackType) {
         case TrackType::CameraPosition: {
             if (!m_camera) return;
-            psxsplash::lerpKeyframesSub(track.keyframes, track.keyframeCount, m_frame, m_subFrame, track.initialValues, out);
+            const psyqo::Vec3& pos = m_camera->GetPosition();
+            const int32_t current[3] = {pos.x.value, pos.y.value, pos.z.value};
+            int32_t to[3];
+            psxsplash::transformTrackSub(track.keyframes, track.keyframeCount, m_frame, m_subFrame, track.axisFlags,
+                                         false, track.initialValues, current, to);
             psyqo::FixedPoint<12> x, y, z;
-            x.value = (int32_t)out[0];
-            y.value = (int32_t)out[1];
-            z.value = (int32_t)out[2];
+            x.value = to[0];
+            y.value = to[1];
+            z.value = to[2];
             m_camera->SetPosition(x, y, z);
             break;
         }
 
         case TrackType::CameraRotation: {
             if (!m_camera) return;
-            psxsplash::lerpCameraRotationSub(track.keyframes, track.keyframeCount, m_frame, m_subFrame, track.initialValues, out);
+            const int32_t current[3] = {m_camera->GetAngleX(), m_camera->GetAngleY(), m_camera->GetAngleZ()};
+            int32_t to[3];
+            psxsplash::transformTrackSub(track.keyframes, track.keyframeCount, m_frame, m_subFrame, track.axisFlags,
+                                         true, track.initialValues, current, to);
             psyqo::Angle rx, ry, rz;
-            rx.value = (int32_t)out[0];
-            ry.value = (int32_t)out[1];
-            rz.value = (int32_t)out[2];
+            rx.value = to[0];
+            ry.value = to[1];
+            rz.value = to[2];
             m_camera->SetRotation(rx, ry, rz);
             break;
         }
@@ -346,14 +423,18 @@ void applySharedTrack(CutsceneTrack& track, uint16_t frame, uint16_t subFrame, U
     switch (track.trackType) {
         case TrackType::ObjectPosition: {
             if (!track.target) return;
-            psxsplash::lerpKeyframesSub(track.keyframes, track.keyframeCount, frame, subFrame, track.initialValues, out);
+            auto& pos = track.target->position;
+            const int32_t current[3] = {pos.x.value, pos.y.value, pos.z.value};
+            int32_t to[3];
+            psxsplash::transformTrackSub(track.keyframes, track.keyframeCount, frame, subFrame, track.axisFlags,
+                                         false, track.initialValues, current, to);
             // Compute delta and shift AABB for frustum culling
-            int32_t dx = (int32_t)out[0] - track.target->position.x.value;
-            int32_t dy = (int32_t)out[1] - track.target->position.y.value;
-            int32_t dz = (int32_t)out[2] - track.target->position.z.value;
-            track.target->position.x.value = (int32_t)out[0];
-            track.target->position.y.value = (int32_t)out[1];
-            track.target->position.z.value = (int32_t)out[2];
+            int32_t dx = to[0] - pos.x.value;
+            int32_t dy = to[1] - pos.y.value;
+            int32_t dz = to[2] - pos.z.value;
+            pos.x.value = to[0];
+            pos.y.value = to[1];
+            pos.z.value = to[2];
             track.target->aabbMinX += dx; track.target->aabbMaxX += dx;
             track.target->aabbMinY += dy; track.target->aabbMaxY += dy;
             track.target->aabbMinZ += dz; track.target->aabbMaxZ += dz;

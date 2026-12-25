@@ -150,6 +150,18 @@ bool psxsplash::Controls::s_analogForced = false;
 uint32_t psxsplash::Controls::s_padInitCount = 0;
 bool psxsplash::Controls::s_shieldBeginInstalled = false;
 bool psxsplash::Controls::s_shieldEndInstalled = false;
+uint8_t psxsplash::Controls::s_stickThreshold = psxsplash::playeractions::DEFAULT_THRESHOLD;
+
+namespace {
+using B = psyqo::AdvancedPad::Button;
+namespace pb = psxsplash::playeractions::button;
+static_assert(pb::Select == B::Select && pb::L3 == B::L3 && pb::R3 == B::R3 && pb::Start == B::Start &&
+                  pb::Up == B::Up && pb::Right == B::Right && pb::Down == B::Down && pb::Left == B::Left &&
+                  pb::L2 == B::L2 && pb::R2 == B::R2 && pb::L1 == B::L1 && pb::R1 == B::R1 &&
+                  pb::Triangle == B::Triangle && pb::Circle == B::Circle && pb::Cross == B::Cross &&
+                  pb::Square == B::Square,
+              "playeractions::button must match psyqo::AdvancedPad::Button");
+}  // namespace
 
 // The two halves of the pad-poll bracket. Registration order is execution order
 // (Kernel::Internal::beginFrame walks its list front to back), so these must be
@@ -305,11 +317,13 @@ void psxsplash::Controls::UpdateButtonStates() {
     inputmap::Device d = device();
     m_currentButtons = inputmap::heldMask(d, s_input.getHalfword(m_pad, 1));
 
+    // The stick directions as inputs 16..23, with hysteresis against last frame.
+    updateSticks(d);
+    m_currentButtons |= playeractions::stickButtons(m_rawSticks, s_stickThreshold, m_previousButtons);
+
     // Calculate pressed and released buttons
     m_buttonsPressed = m_currentButtons & ~m_previousButtons;
     m_buttonsReleased = m_previousButtons & ~m_currentButtons;
-
-    updateSticks(d);
 
     unsigned slot = static_cast<unsigned>(m_pad);
     s_mouseMotion[slot].latch(m_mouseDX, m_mouseDY);
@@ -317,7 +331,9 @@ void psxsplash::Controls::UpdateButtonStates() {
 }
 
 void psxsplash::Controls::SettleButtons() {
-    m_currentButtons = m_previousButtons = liveButtons();
+    updateSticks(device());
+    m_currentButtons = liveButtons() | playeractions::stickButtons(m_rawSticks, s_stickThreshold, m_currentButtons);
+    m_previousButtons = m_currentButtons;
     m_buttonsPressed = m_buttonsReleased = 0;
     // Mouse motion summed while the game did not tick is no motion now either.
     int32_t dx, dy;
@@ -327,6 +343,7 @@ void psxsplash::Controls::SettleButtons() {
 
 void psxsplash::Controls::updateSticks(inputmap::Device d) {
     int16_t rightXOffset = 0, rightYOffset = 0, leftXOffset = 0, leftYOffset = 0;
+    m_rawSticks = playeractions::Sticks{};
 
     if (d == inputmap::Device::Mouse) {
         // A mouse's motion sits where the right stick would be; it is not a stick.
@@ -349,6 +366,7 @@ void psxsplash::Controls::updateSticks(inputmap::Device d) {
         rightYOffset = (int16_t)rightY - 0x80;
         leftXOffset = (int16_t)leftX - 0x80;
         leftYOffset = (int16_t)leftY - 0x80;
+        m_rawSticks = {leftXOffset, leftYOffset, rightXOffset, rightYOffset};
 
         // On analog pad, also check D-pad as fallback (when sticks are centered)
         if (__builtin_abs(leftXOffset) < m_stickDeadzone && __builtin_abs(leftYOffset) < m_stickDeadzone) {
@@ -369,59 +387,62 @@ void psxsplash::Controls::updateSticks(inputmap::Device d) {
 
 void psxsplash::Controls::HandleControls(psyqo::Vec3 &playerPosition, psyqo::Angle &playerRotationX,
                                          psyqo::Angle &playerRotationY, psyqo::Angle &playerRotationZ, bool freecam,
-                                         int32_t dt12) {
+                                         int32_t dt12, const playeractions::Bindings &bindings,
+                                         const psyqo::Angle *moveYaw) {
+    using namespace playeractions;
+    m_walkX = m_walkY = 0;
     inputmap::Device d = device();
     // A mouse moves nothing: its buttons are where L1/R1 are, which would turn.
     if (d == inputmap::Device::Mouse) {
-        m_sprinting = false;
+        m_sprinting = m_wasMoving = false;
         return;
     }
-    bool digital = !inputmap::hasSticks(d);
+    bool analog = inputmap::hasSticks(d);
 
-    // Sticks (or the D-pad standing in for them) as UpdateButtonStates read them.
-    int16_t leftXOffset = m_leftStickX, leftYOffset = m_leftStickY;
-    int16_t rightXOffset = m_rightStickX, rightYOffset = m_rightStickY;
+    // Every action as a strength, from its binding: the D-pad and stick
+    // directions of the default bindings reproduce the sticks GetAnalog reads.
+    uint32_t pad = m_currentButtons & 0xffffu;
+    auto axis = [&](Action neg, Action pos, int32_t buttonValue) {
+        return strength(bindings.get(pos, analog), pad, m_rawSticks, buttonValue) -
+               strength(bindings.get(neg, analog), pad, m_rawSticks, buttonValue);
+    };
+    int32_t walkX = axis(StrafeLeft, StrafeRight, STICK_FULL);
+    int32_t walkY = axis(Forward, Back, STICK_FULL);
+    int32_t turnX = axis(TurnLeft, TurnRight, BUTTON_TURN);
+    int32_t lookY = axis(LookUp, LookDown, BUTTON_TURN);
 
-    // Sprint toggle (L3 for analog, Square for digital)
-    if (__builtin_abs(leftXOffset) < m_stickDeadzone && __builtin_abs(leftYOffset) < m_stickDeadzone) {
-        m_sprinting = false;
-    }
-
-    if (digital) {
-        if (held(psyqo::AdvancedPad::Button::Square)) {
-            m_sprinting = true;
-        }
-    } else {
-        if (held(psyqo::AdvancedPad::Button::L3)) {
-            m_sprinting = true;
-        }
-    }
+    m_walkX = walkX;
+    m_walkY = walkY;
+    bool moving = walkX != 0 || walkY != 0;
+    uint32_t sprintBinding = bindings.get(Sprint, analog);
+    m_sprinting = sprintStep(m_sprintMode, m_sprinting, (sprintBinding & m_buttonsPressed) != 0,
+                             (sprintBinding & m_currentButtons) != 0, moving, m_wasMoving);
+    m_wasMoving = moving;
 
     psyqo::FixedPoint<12> speed = m_sprinting ? m_sprintSpeed : m_moveSpeed;
 
     // dt12 is 4.12 fixed-point: 4096 = one 30fps frame.
     // All motion scaling uses (expr * dt12) >> 12 to replace the old integer multiply.
 
-    // Rotation (right stick or L1/R1)
-    if (__builtin_abs(rightXOffset) > m_stickDeadzone) {
-        playerRotationY.value += movemath::turn(rightXOffset, rotSpeed.value, dt12, m_yawCarry);
+    // Turning and looking (right stick or L1/R1 by default)
+    if (turnX != 0) {
+        playerRotationY.value += movemath::turnFine(turnX, m_turnSpeed, dt12, m_yawCarry);
     } else {
         m_yawCarry = 0;
     }
-    if (__builtin_abs(rightYOffset) > m_stickDeadzone) {
-        playerRotationX.value -= movemath::turn(rightYOffset, rotSpeed.value, dt12, m_pitchCarry);
+    if (lookY != 0) {
+        playerRotationX.value -= movemath::turnFine(lookY, m_turnSpeed, dt12, m_pitchCarry);
         playerRotationX = eastl::clamp(playerRotationX, -0.5_pi, 0.5_pi);
     } else {
         m_pitchCarry = 0;
     }
 
-    // Movement (left stick or D-pad)
-    int32_t walkX = __builtin_abs(leftXOffset) > m_stickDeadzone ? leftXOffset : 0;
-    int32_t walkY = __builtin_abs(leftYOffset) > m_stickDeadzone ? leftYOffset : 0;
-    if (walkX != 0 || walkY != 0) {
+    // Movement (left stick or D-pad by default)
+    if (moving) {
         int32_t dx, dz;
-        movemath::walk(walkX, walkY, speed.value, dt12, s_trig.sin(playerRotationY).value,
-                       s_trig.cos(playerRotationY).value, m_walkCarry, dx, dz);
+        const psyqo::Angle yaw = moveYaw ? *moveYaw : playerRotationY;
+        movemath::walk(walkX, walkY, speed.value, dt12, s_trig.sin(yaw).value, s_trig.cos(yaw).value, m_walkCarry, dx,
+                       dz);
         playerPosition.x.value += dx;
         playerPosition.z.value += dz;
     } else {

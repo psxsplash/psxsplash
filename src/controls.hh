@@ -7,6 +7,7 @@
 
 #include "inputmap.hh"
 #include "movemath.hh"
+#include "playeractions.hh"
 
 namespace psxsplash {
 
@@ -78,9 +79,23 @@ class Controls {
     void setPlayer(int player);
     int player() const { return m_player; }
 
-    /// Movement/look handling for this instance's player. A mouse moves nothing.
+    /// Movement/look handling for this instance's player, through the action
+    /// table `bindings` (playeractions.hh). A mouse moves nothing. moveYaw is
+    /// the way Forward walks, nullptr for the way the player faces.
     void HandleControls(psyqo::Vec3 &playerPosition, psyqo::Angle &playerRotationX, psyqo::Angle &playerRotationY,
-                        psyqo::Angle &playerRotationZ, bool freecam, int32_t dt12);
+                        psyqo::Angle &playerRotationZ, bool freecam, int32_t dt12,
+                        const playeractions::Bindings &bindings, const psyqo::Angle *moveYaw = nullptr);
+
+    /// What the last HandleControls walked by, as movemath::walk takes it:
+    /// x > 0 to the right, y < 0 forward, 0 and 0 standing.
+    int32_t walkX() const { return m_walkX; }
+    int32_t walkY() const { return m_walkY; }
+
+    /// Whether an action's binding was pressed this frame (any of its inputs,
+    /// stick directions included).
+    bool actionPressed(const playeractions::Bindings &bindings, playeractions::Action a) const {
+        return (bindings.get(a, isAnalog()) & m_buttonsPressed) != 0;
+    }
 
     /// Update button state tracking, the sticks and the mouse motion - call once
     /// per frame, before HandleControls.
@@ -101,29 +116,43 @@ class Controls {
     /// Set movement speeds from splashpack data (call once after scene load)
     void setMoveSpeed(psyqo::FixedPoint<12, uint16_t> speed) { m_moveSpeed.value = speed.value; }
     void setSprintSpeed(psyqo::FixedPoint<12, uint16_t> speed) { m_sprintSpeed.value = speed.value; }
+    psyqo::FixedPoint<12> moveSpeed() const { return m_moveSpeed; }
+    psyqo::FixedPoint<12> sprintSpeed() const { return m_sprintSpeed; }
+
+    /// Turn and look speed at full stick, in fp12 pi-units per 30fps frame;
+    /// 0 restores the default.
+    void setTurnSpeed(int32_t speed12) { m_turnSpeed = speed12 > 0 ? speed12 : kDefaultTurnSpeed; }
+    int32_t turnSpeed() const { return m_turnSpeed; }
+    void setSprintMode(playeractions::SprintMode mode) { m_sprintMode = mode; }
+    playeractions::SprintMode sprintMode() const { return m_sprintMode; }
+
+    /// Deflection (1..127) at which a stick direction becomes a button press, for
+    /// every player; 0 restores the default.
+    static void setStickThreshold(uint8_t t) { s_stickThreshold = t ? t : playeractions::DEFAULT_THRESHOLD; }
+    static uint8_t stickThreshold() { return s_stickThreshold; }
     
-    /// Check if a button was just pressed this frame
-    bool wasButtonPressed(psyqo::AdvancedPad::Button button) const {
-        uint16_t mask = 1u << static_cast<uint16_t>(button);
-        return (m_currentButtons & mask) && !(m_previousButtons & mask);
-    }
-    
-    /// Check if a button was just released this frame
-    bool wasButtonReleased(psyqo::AdvancedPad::Button button) const {
-        uint16_t mask = 1u << static_cast<uint16_t>(button);
-        return !(m_currentButtons & mask) && (m_previousButtons & mask);
-    }
-    
-    /// Check if a button is currently held (the latest poll, not this frame's latch)
+    // Inputs 0..15 are the pad buttons, 16..23 the stick directions
+    // (playeractions::StickInput); anything else reads as never held.
+
+    /// Check if an input was just pressed this frame
+    bool wasButtonPressed(psyqo::AdvancedPad::Button button) const { return inputBit(m_buttonsPressed, button); }
+
+    /// Check if an input was just released this frame
+    bool wasButtonReleased(psyqo::AdvancedPad::Button button) const { return inputBit(m_buttonsReleased, button); }
+
+    /// Check if an input is currently held: a pad button at the latest poll, a
+    /// stick direction as of this frame's UpdateButtonStates.
     bool isButtonHeld(psyqo::AdvancedPad::Button button) const {
-        return (liveButtons() >> static_cast<uint16_t>(button)) & 1;
+        unsigned b = static_cast<unsigned>(button);
+        if (b < playeractions::BUTTON_COUNT) return (liveButtons() >> b) & 1;
+        return inputBit(m_currentButtons, button);
     }
-    
-    /// Get bitmask of buttons pressed this frame
-    uint16_t getButtonsPressed() const { return m_buttonsPressed; }
-    
-    /// Get bitmask of buttons released this frame
-    uint16_t getButtonsReleased() const { return m_buttonsReleased; }
+
+    /// Get bitmask of inputs pressed this frame (bits 16..23: stick directions)
+    uint32_t getButtonsPressed() const { return m_buttonsPressed; }
+
+    /// Get bitmask of inputs released this frame
+    uint32_t getButtonsReleased() const { return m_buttonsReleased; }
 
     /// Analog stick accessors (set during UpdateButtonStates). The D-pad stands in
     /// for the left stick on a pad without sticks; a mouse reads 0.
@@ -240,12 +269,27 @@ class Controls {
     /// Stick values from the latest poll, into m_leftStickX..m_rightStickY.
     void updateSticks(inputmap::Device d);
 
+    static bool inputBit(uint32_t mask, psyqo::AdvancedPad::Button button) {
+        unsigned b = static_cast<unsigned>(button);
+        return b < playeractions::INPUT_COUNT && ((mask >> b) & 1);
+    }
+    bool isAnalog() const { return inputmap::hasSticks(device()); }
+
     bool m_sprinting = false;
-    static constexpr uint8_t m_stickDeadzone = 0x30;
-    static constexpr psyqo::Angle rotSpeed = 0.02_pi;
+    bool m_wasMoving = false;
+    playeractions::SprintMode m_sprintMode = playeractions::SprintMode::Hold;
+    static constexpr uint8_t m_stickDeadzone = playeractions::MOVE_DEADZONE;
+    // 0.02_pi per frame, as fp12 pi-units: 20 angle units, times 4.
+    static constexpr int32_t kDefaultTurnSpeed = 80;
+    int32_t m_turnSpeed = kDefaultTurnSpeed;
+    static uint8_t s_stickThreshold;
+    /// The sticks as the ADC reads them, without the D-pad standing in; all 0 on
+    /// a pad without sticks. The stick-direction inputs come from these.
+    playeractions::Sticks m_rawSticks;
     
     // What each step left below one unit, carried to the next (movemath.hh).
     movemath::Carry m_walkCarry;
+    int32_t m_walkX = 0, m_walkY = 0;
     int64_t m_yawCarry = 0;
     int64_t m_pitchCarry = 0;
 
@@ -258,10 +302,10 @@ class Controls {
     uint8_t m_motorLargeCache = 0;
     
     // Button state tracking
-    uint16_t m_previousButtons = 0;
-    uint16_t m_currentButtons = 0;
-    uint16_t m_buttonsPressed = 0;
-    uint16_t m_buttonsReleased = 0;
+    uint32_t m_previousButtons = 0;
+    uint32_t m_currentButtons = 0;
+    uint32_t m_buttonsPressed = 0;
+    uint32_t m_buttonsReleased = 0;
     
     // Analog stick values (centered at 0, range -127 to +127)
     int16_t m_leftStickX = 0;

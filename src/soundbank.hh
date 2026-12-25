@@ -15,7 +15,9 @@
 // reservation bits the .SPU uses are ignored (the scene's .SPU sets that).
 //
 // Preload list, optional, after the last clip record of a scene's .SPU:
-//   'B' 'K' count(u8) 0(u8), then count x { nameLen(u8) name[nameLen] }
+//   'B' 'K' count(u8) reserve(u8), then count x { nameLen(u8) name[nameLen] }
+// reserve is the largest reverb preset the scene uses, as in its clips' flags:
+// it keeps the work area free of banks in a scene with no clips of its own.
 // An engine that predates banks stops reading after the clips and never sees it.
 
 namespace psxsplash::soundbank {
@@ -28,11 +30,11 @@ constexpr uint8_t kVersion = 1;
 // had when the clip was loaded into it. Scene clips are generation 0, so a scene
 // clip's handle is its index, as before banks. A handle kept past an unload
 // names a slot whose generation moved on, and is refused.
-inline int handle(int slot, uint8_t generation) { return slot | (int(generation) << 8); }
+inline int handle(int slot, uint16_t generation) { return slot | (int(generation) << 8); }
 inline int handleSlot(int h) { return h & 0xFF; }
-inline uint8_t handleGeneration(int h) { return uint8_t((h >> 8) & 0xFF); }
-// Bank generations run 1-255 and skip 0, which is the scene's.
-inline uint8_t nextGeneration(uint8_t g) { return g == 255 ? 1 : uint8_t(g + 1); }
+inline uint16_t handleGeneration(int h) { return uint16_t((h >> 8) & 0xFFFF); }
+// Bank generations run 1-65535 and skip 0, which is the scene's.
+inline uint16_t nextGeneration(uint16_t g) { return g == 65535 ? 1 : uint16_t(g + 1); }
 
 // Letters, digits, '_' and '-', 1 to kNameMax of them: the name is part of a
 // file name on the disc, and '/' separates a bank from a clip in Audio.Play.
@@ -127,7 +129,7 @@ struct Bank {
         for (uint16_t i = 0; i < clipCount; i++) {
             if (o + 8 > n) return false;
             uint32_t sz = le32(f + o);
-            if (sz == 0 || sz > n - o - 8) return false;
+            if (sz == 0 || sz > n - o - 8 || spuBytes(f + o + 8, sz) == 0) return false;
             spuTotal += spuBytes(f + o + 8, sz);
             o = align4(o + 8 + sz);
         }
@@ -162,11 +164,13 @@ struct Preloads {
     const uint8_t* file = nullptr;
     uint32_t at = 0;
     uint8_t count = 0;
+    uint8_t reserve = 0;
 
     // `afterClips` is the offset just past the last clip record (aligned 4).
     bool parse(const uint8_t* f, uint32_t n, uint32_t afterClips) {
         file = f;
         count = 0;
+        reserve = 0;
         if (afterClips + 4 > n || f[afterClips] != 'B' || f[afterClips + 1] != 'K') return true;
         uint8_t c = f[afterClips + 2];
         uint32_t o = afterClips + 4;
@@ -178,6 +182,7 @@ struct Preloads {
         }
         at = afterClips + 4;
         count = c;
+        reserve = f[afterClips + 3];
         return true;
     }
     // Copies the name at offset o (start at `at`) into out[kNameMax + 1] and

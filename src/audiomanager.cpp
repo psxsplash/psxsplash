@@ -2,12 +2,24 @@
 
 #include "common/hardware/dma.h"
 #include "common/hardware/spu.h"
+#include <psyqo/gpu.hh>
 #include <psyqo/kernel.hh>
 #include <psyqo/spu.hh>
 #include <psyqo/alloc.h>
 #include <psyqo/xprintf.h>
 
+#include "camera.hh"
+#include "keyon.hh"
+
 namespace psxsplash {
+
+AudioManager::Place AudioManager::s_places[MAX_VOICES];
+uint32_t AudioManager::s_placed = 0;
+uint32_t AudioManager::s_following = 0;
+
+static uint8_t clampVolume(int v) {
+  return static_cast<uint8_t>(v < 0 ? 0 : (v > 128 ? 128 : v));
+}
 
 uint16_t AudioManager::volToHw(int v) {
   if (v <= 0)
@@ -34,11 +46,20 @@ void AudioManager::initHardware() {
 }
 
 void AudioManager::init() {
-  initHardware();
+  // The SPU is running a song: only the other voices start over.
+  if (m_songAddr) {
+    stopAll();
+    SPU_REVERB_EN_LOW = 0;
+    SPU_REVERB_EN_HIGH = 0;
+  } else {
+    initHardware();
+  }
 
   m_nextAddr = SPU_RAM_START;
-  m_ramEnd = SPU_RAM_END;
-  m_reverbSend = 0;  // initHardware cleared EON
+  reserveTop(0);
+  m_reverbSend = 0;
+  s_placed = 0;
+  s_following = 0;
 
   freeBanks();
   for (int i = 0; i < MAX_AUDIO_CLIPS; i++) {
@@ -68,10 +89,34 @@ void AudioManager::reset() {
     m_clips[i].loaded = false;
   }
   m_nextAddr = SPU_RAM_START;
-  m_ramEnd = SPU_RAM_END;
+  reserveTop(0);
   m_reverbSend = 0;
   SPU_REVERB_EN_LOW = 0;
   SPU_REVERB_EN_HIGH = 0;
+}
+
+uint32_t AudioManager::reserveSong(unsigned voices, uint32_t bytes) {
+  if (voices > MAX_VOICES || bytes > SONG_CEILING - SPU_RAM_START) return 0;
+  const uint32_t addr = (SONG_CEILING - bytes) & ~63u;
+  if (addr < getClipsEnd()) return 0;
+  m_songAddr = addr;
+  m_songVoices = voices;
+  if (m_ramEnd > addr) m_ramEnd = addr;
+  s_placed &= ownVoices();
+  s_following &= ownVoices();
+  m_stopped &= ownVoices();
+  // Clips on these voices are cut, and their reverb send with them.
+  m_reverbSend &= ownVoices();
+  SPU_REVERB_EN_LOW = static_cast<uint16_t>(m_reverbSend);
+  SPU_REVERB_EN_HIGH = static_cast<uint16_t>(m_reverbSend >> 16);
+  return addr;
+}
+
+void AudioManager::releaseSong() {
+  if (!m_songAddr) return;
+  silence(0x00FFFFFFu & ~ownVoices());
+  m_songAddr = 0;
+  m_songVoices = 0;
 }
 
 bool AudioManager::loadClip(int clipIndex, const uint8_t *adpcmData,
@@ -93,8 +138,8 @@ bool AudioManager::loadClip(int clipIndex, const uint8_t *adpcmData,
   if (addr + alignedSize > m_ramEnd) {
     return false;
   }
-  // A slot a bank holds is not the scene's to take (banks load after it).
-  if (m_clips[clipIndex].loaded && m_clips[clipIndex].bank != NO_BANK) {
+  // The scene's clips come first: from here on banks may sit above them.
+  if (getClipsEnd() != m_nextAddr) {
     return false;
   }
 
@@ -106,6 +151,8 @@ bool AudioManager::loadClip(int clipIndex, const uint8_t *adpcmData,
   m_clips[clipIndex].loop = loop;
   m_clips[clipIndex].loaded = true;
   m_clips[clipIndex].reverbSend = reverbSend;
+  m_clips[clipIndex].nearRaw = DEFAULT_NEAR;
+  m_clips[clipIndex].farRaw = DEFAULT_FAR;
   m_clips[clipIndex].bank = NO_BANK;
   m_clips[clipIndex].generation = 0;
   m_clips[clipIndex].name = nullptr;
@@ -252,6 +299,8 @@ AudioManager::BankResult AudioManager::loadBank(const char *name, const uint8_t 
     c.loop = clip.loop;
     c.loaded = true;
     c.reverbSend = (clip.flags & 1) != 0;
+    c.nearRaw = DEFAULT_NEAR;
+    c.farRaw = DEFAULT_FAR;
     c.bank = static_cast<uint8_t>(b);
     c.generation = m_generation;
     c.name = nameOut;
@@ -276,7 +325,9 @@ bool AudioManager::unloadBank(const char *name) {
       m_voiceSlot[ch] = 0xFF;
     }
   }
-  if (voices) psyqo::SPU::silenceChannels(voices);
+  // A voice a song took since is the song's.
+  voices &= ownVoices();
+  if (voices) silence(voices);
   for (int i = 0; i < MAX_AUDIO_CLIPS; i++) {
     if (m_clips[i].bank == b) {
       m_clips[i].loaded = false;
@@ -290,17 +341,6 @@ bool AudioManager::unloadBank(const char *name) {
 }
 
 int AudioManager::play(int handle, int volume, int pan) {
-  if (!clipIsLoaded(handle)) {
-    return -1;
-  }
-  int clipIndex = soundbank::handleSlot(handle);
-
-  uint32_t ch = psyqo::SPU::getNextFreeChannel();
-  if (ch == psyqo::SPU::NO_FREE_CHANNEL)
-    return -1;
-
-  const AudioClip &clip = m_clips[clipIndex];
-
   uint16_t vol = volToHw(volume);
   uint16_t leftVol = vol;
   uint16_t rightVol = vol;
@@ -309,13 +349,44 @@ int AudioManager::play(int handle, int volume, int pan) {
     leftVol = (uint16_t)((uint32_t)vol * (127 - p) / 127);
     rightVol = (uint16_t)((uint32_t)vol * p / 127);
   }
+  return start(handle, leftVol, rightVol);
+}
+
+// A voice started a moment ago still reads 0: ENVX takes up to 7 samples to
+// leave it. The line counter wraps every 4 seconds, the frame counter does not.
+uint32_t AudioManager::justStarted() {
+  if (psyqoFrameCounter - m_startedFrame > 1 ||
+      static_cast<uint16_t>(KeyOnTurn::hblanks() - m_startedLine) >= STARTED_LINES)
+    m_started = 0;
+  return m_started;
+}
+
+int AudioManager::start(int handle, uint16_t leftVol, uint16_t rightVol) {
+  if (!clipIsLoaded(handle)) {
+    return -1;
+  }
+  const int clipIndex = soundbank::handleSlot(handle);
+
+  const uint32_t started = justStarted();
+  // From the top: a song takes its voices from 0 up, and one asked for in the
+  // same script starts after this clip.
+  int ch = MAX_VOICES - 1;
+  while (ch >= static_cast<int>(m_songVoices) &&
+         ((started >> ch & 1) ||
+          (!(m_stopped >> ch & 1) && SPU_VOICES[ch].currentVolume != 0)))
+    ch--;
+  if (ch < static_cast<int>(m_songVoices))
+    return -1;
+
+  const AudioClip &clip = m_clips[clipIndex];
+
+  // Whatever played here before is over.
+  s_placed &= ~(1u << ch);
+  s_following &= ~(1u << ch);
 
   constexpr uint16_t DUMMY_SPU_ADDR = 0x1000;
-  if (clip.loop) {
-    SPU_VOICES[ch].sampleRepeatAddr = static_cast<uint16_t>(clip.spuAddr / 8);
-  } else {
-    SPU_VOICES[ch].sampleRepeatAddr = DUMMY_SPU_ADDR / 8;
-  }
+  const uint16_t repeatAddr =
+      static_cast<uint16_t>((clip.loop ? clip.spuAddr : DUMMY_SPU_ADDR) / 8);
 
   psyqo::SPU::ChannelPlaybackConfig config;
   config.sampleRate.value =
@@ -324,19 +395,6 @@ int AudioManager::play(int handle, int volume, int pan) {
   config.volumeRight = rightVol;
   config.adsr = DEFAULT_ADSR;
 
-  if (ch > 15) {
-    SPU_KEY_OFF_HIGH = 1 << (ch - 16);
-  } else {
-    SPU_KEY_OFF_LOW = 1 << ch;
-  }
-
-  SPU_VOICES[ch].volumeLeft = config.volumeLeft;
-  SPU_VOICES[ch].volumeRight = config.volumeRight;
-  SPU_VOICES[ch].sampleRate = config.sampleRate.value;
-  SPU_VOICES[ch].sampleStartAddr = static_cast<uint16_t>(clip.spuAddr / 8);
-  SPU_VOICES[ch].adsrLo = config.adsr & 0xFFFF;
-  SPU_VOICES[ch].adsrHi = (config.adsr >> 16) & 0xFFFF;
-
   // Reverb send per voice, from the clip it plays (EON, kept in a shadow
   // rather than read back from the register).
   if (clip.reverbSend) m_reverbSend |= 1u << ch;
@@ -344,27 +402,59 @@ int AudioManager::play(int handle, int volume, int pan) {
   SPU_REVERB_EN_LOW = static_cast<uint16_t>(m_reverbSend);
   SPU_REVERB_EN_HIGH = static_cast<uint16_t>(m_reverbSend >> 16);
 
-  if (ch > 15) {
-    SPU_KEY_ON_HIGH = 1 << (ch - 16);
+  // playADPCM keeps key-ons in a row from replacing each other. It does not
+  // know about the ones of a song.
+  const auto start = [ch, repeatAddr, &clip, &config]() {
+    SPU_VOICES[ch].sampleRepeatAddr = repeatAddr;
+    psyqo::SPU::playADPCM(ch, clip.spuAddr, config, true);
+    // Again: a voice stopped a moment ago may not have read its silent block
+    // before, whose loop start flag sets the address too. playADPCM waits for
+    // that. The first write is for an interrupt that comes in between.
+    SPU_VOICES[ch].sampleRepeatAddr = repeatAddr;
+  };
+  if (m_songAddr) {
+    KeyOnTurn::run(start);
   } else {
-    SPU_KEY_ON_LOW = 1 << ch;
+    start();
   }
   m_voiceSlot[ch] = static_cast<uint8_t>(clipIndex);
+  m_stopped &= ~(1u << ch);
+  m_started |= 1u << ch;
+  m_startedLine = KeyOnTurn::hblanks();
+  m_startedFrame = psyqoFrameCounter;
 
-  return static_cast<int>(ch);
+  return ch;
 }
 
 void AudioManager::stopVoice(int channel) {
-  if (channel < 0 || channel >= MAX_VOICES)
+  if (!isOwnVoice(channel))
     return;
-  psyqo::SPU::silenceChannels(1u << channel);
+  silence(1u << channel);
 }
 
-void AudioManager::stopAll() { psyqo::SPU::silenceChannels(0x00FFFFFFu); }
+void AudioManager::stopAll() { silence(ownVoices()); }
+
+// silenceChannels keys the voices on, on a silent block.
+void AudioManager::silence(uint32_t voices) {
+  m_started &= ~voices;
+  s_placed &= ~voices;
+  s_following &= ~voices;
+  m_stopped |= voices;
+  if (m_songAddr) {
+    KeyOnTurn::run([voices]() { psyqo::SPU::silenceChannels(voices); });
+  } else {
+    psyqo::SPU::silenceChannels(voices);
+  }
+}
 
 void AudioManager::setVoiceVolume(int channel, int volume, int pan) {
-  if (channel < 0 || channel >= MAX_VOICES)
+  if (!isOwnVoice(channel))
     return;
+  if (s_placed >> channel & 1) {
+    s_places[channel].volume = clampVolume(volume);
+    if (s_following >> channel & 1)
+      return;
+  }
   uint16_t vol = volToHw(volume);
   if (pan == 64) {
     SPU_VOICES[channel].volumeLeft = vol;
@@ -374,6 +464,90 @@ void AudioManager::setVoiceVolume(int channel, int volume, int pan) {
     SPU_VOICES[channel].volumeLeft =
         (uint16_t)((uint32_t)vol * (127 - p) / 127);
     SPU_VOICES[channel].volumeRight = (uint16_t)((uint32_t)vol * p / 127);
+  }
+}
+
+static soundmath::Listener listenerOf(Camera &camera) {
+  const psyqo::Vec3 &at = camera.GetPosition();
+  // Row 0 of the world to view rotation is the camera's right.
+  const auto &right = camera.GetRotation().vs[0];
+  return {{at.x.raw(), at.y.raw(), at.z.raw()},
+          {static_cast<int16_t>(right.x.raw()), static_cast<int16_t>(right.y.raw()),
+           static_cast<int16_t>(right.z.raw())}};
+}
+
+int AudioManager::playAt(int handle, const psyqo::Vec3 &at, bool follow,
+                         const PlaceParams &params, Camera &camera) {
+  if (!clipIsLoaded(handle))
+    return -1;
+  Place place;
+  place.from(at, follow);
+  place.range = soundmath::makeRange(params.nearRaw, params.farRaw);
+  place.volume = clampVolume(params.volume);
+  place.squared = params.squared;
+  place.pan = params.pan;
+
+  uint16_t leftVol, rightVol;
+  if (!placeVolumes(place, listenerOf(camera), leftVol, rightVol) && !m_clips[soundbank::handleSlot(handle)].loop)
+    return -1;
+  const int ch = start(handle, leftVol, rightVol);
+  if (ch < 0)
+    return -1;
+  s_places[ch] = place;
+  s_placed |= 1u << ch;
+  s_following |= 1u << ch;
+  return ch;
+}
+
+void AudioManager::attach(int channel, const psyqo::Vec3 &at, bool follow) {
+  if (!isOwnVoice(channel) || !(s_placed >> channel & 1))
+    return;
+  s_places[channel].from(at, follow);
+  s_following |= 1u << channel;
+}
+
+void AudioManager::detach(int channel) {
+  if (isOwnVoice(channel))
+    s_following &= ~(1u << channel);
+}
+
+void AudioManager::stopFollowing(const psyqo::Vec3 &position) {
+  for (uint32_t left = s_following, ch = 0; left; left >>= 1, ch++) {
+    if ((left & 1) && s_places[ch].followed == &position)
+      s_places[ch].from(position, false);
+  }
+}
+
+bool AudioManager::placeVolumes(const Place &place, const soundmath::Listener &listener,
+                                uint16_t &leftVol, uint16_t &rightVol) {
+  const psyqo::Vec3 &from = place.followed ? *place.followed : place.at;
+  const int32_t source[3] = {from.x.raw(), from.y.raw(), from.z.raw()};
+  int32_t leftGain, rightGain;
+  const bool heard = soundmath::gains(source, listener, place.range, place.squared,
+                                      place.pan, leftGain, rightGain);
+  const int32_t vol = volToHw(place.volume);
+  leftVol = static_cast<uint16_t>((vol * leftGain) >> soundmath::ONE_BITS);
+  rightVol = static_cast<uint16_t>((vol * rightGain) >> soundmath::ONE_BITS);
+  return heard;
+}
+
+void AudioManager::updateFollowing(Camera &camera) {
+  const uint32_t started = justStarted();
+  const soundmath::Listener listener = listenerOf(camera);
+  for (uint32_t left = s_following, ch = 0; left; left >>= 1, ch++) {
+    if (!(left & 1))
+      continue;
+    // ENVX is the envelope, not the volume: 0 is the end of the clip, also for
+    // a loop too far away to hear.
+    if (!(started >> ch & 1) && SPU_VOICES[ch].currentVolume == 0) {
+      s_placed &= ~(1u << ch);
+      s_following &= ~(1u << ch);
+      continue;
+    }
+    uint16_t leftVol, rightVol;
+    placeVolumes(s_places[ch], listener, leftVol, rightVol);
+    SPU_VOICES[ch].volumeLeft = leftVol;
+    SPU_VOICES[ch].volumeRight = rightVol;
   }
 }
 

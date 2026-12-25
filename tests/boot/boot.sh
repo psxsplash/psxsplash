@@ -13,6 +13,7 @@ pid=
 work=$(mktemp -d)
 # BOOT_LOG=<file> keeps the emulator log. BOOT_DISC=1 boots the image as a disc (-iso) in place of
 # PCdrv, as movies need.
+# BOOT_DOFILE=<lua> runs a pcsx-redux Lua script beside it (pad/ holds the pad drivers).
 trap '[ -n "$pid" ] && kill $pid 2>/dev/null; [ -n "${BOOT_LOG:-}" ] && cp "$work/log.txt" "$BOOT_LOG"; rm -rf "$work"' EXIT
 version=$(od -An -tu2 -j2 -N2 "$fixture/scene_0.splashpack" | tr -d ' ')
 echo "fixture: splashpack v$version"
@@ -25,7 +26,9 @@ if [ -n "${BOOT_DISC:-}" ]; then
   media=(-iso "$work/img/psxsplash.bin")
   via="via the CD drive"
 fi
-"$redux" -cli -stdout -lua_stdout -bios "$bios" "${media[@]}" -loadexe "$exe" -run -fastboot \
+dofile=()
+[ -n "${BOOT_DOFILE:-}" ] && dofile=(-dofile "$(realpath "$BOOT_DOFILE")")
+"$redux" -cli -stdout -lua_stdout -bios "$bios" "${media[@]}" -loadexe "$exe" -run -fastboot "${dofile[@]}" \
   > "$work/log.txt" 2>&1 &
 pid=$!
 for _ in $(seq "$limit"); do

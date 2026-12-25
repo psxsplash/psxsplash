@@ -38,6 +38,7 @@
 #include "tilesystem.hh"
 #include "backgroundsystem.hh"
 #include "particlesystem.hh"
+#include "spawnpool.hh"
 #include "uisystem.hh"
 #include "movieplayer.hh"
 #include "movietexture.hh"
@@ -50,6 +51,12 @@ namespace psxsplash {
 
     // Forward-declare; full definition in loadingscreen.hh
     class LoadingScreen;
+
+    // A speed or a range as an agent keeps it, unsigned 4.12 in 16 bits: from
+    // 16 up it stays at the largest, where a cast would wrap 16.0 to 0.
+    constexpr uint16_t toUFixed16(psyqo::FixedPoint<12> v) {
+        return v.value < 0 ? 0 : v.value > 0xFFFF ? 0xFFFF : static_cast<uint16_t>(v.value);
+    }
 
     class SceneManager {
     public:
@@ -79,6 +86,11 @@ namespace psxsplash {
         // Trigger event callbacks (called by CollisionSystem for trigger boxes)
         void fireTriggerEnter(int16_t luaFileIndex, uint16_t triggerIndex);
         void fireTriggerExit(int16_t luaFileIndex, uint16_t triggerIndex);
+
+        // Hit box events (called by CollisionSystem): onCollision when the two
+        // start to touch, onCollisionEnd when they stop, onCollideWithPlayer.
+        void fireCollision(uint16_t self, uint16_t other, bool begins);
+        void fireCollideWithPlayer(uint16_t self);
 
         // Get game object by index (for collision callbacks)
         GameObject* getGameObject(uint16_t index) {
@@ -144,6 +156,7 @@ namespace psxsplash {
             outPosition = go->position;
             return true;
         }
+        const psyqo::Vec3& getPlayerActorPosition() const { return m_playerPosition; }
         bool setActorPosition(uint16_t actorId, const psyqo::Vec3& position) {
             if (actorId == PLAYER_ACTOR_ID) {
                 setPlayerPosition(position.x, position.y, position.z);
@@ -337,7 +350,7 @@ namespace psxsplash {
             auto* agent = ensureAgent(actorId);
             if (!agent) return false;
             agent->flags |= AGENT_FLAG_REGISTERED;
-            agent->moveSpeed.value = speed.value > 0 ? static_cast<uint16_t>(speed.value) : 0;
+            agent->moveSpeed.value = toUFixed16(speed);
             return true;
         }
         psyqo::FixedPoint<12> getActorMoveSpeed(uint16_t actorId) const {
@@ -367,7 +380,7 @@ namespace psxsplash {
         void setActorVisionRange(uint16_t actorId, psyqo::FixedPoint<12> range) {
             auto* ag = ensureAgent(actorId);
             if (!ag) return;
-            ag->visionRange.value = static_cast<uint16_t>(range.value > 0 ? range.value : 0);
+            ag->visionRange.value = toUFixed16(range);
             if (ag->visionRange.value > 0) ag->flags |= AGENT_FLAG_HAS_VISION;
             else ag->flags &= ~AGENT_FLAG_HAS_VISION;
         }
@@ -382,7 +395,7 @@ namespace psxsplash {
         void setActorHearingRange(uint16_t actorId, psyqo::FixedPoint<12> range) {
             auto* ag = ensureAgent(actorId);
             if (!ag) return;
-            ag->hearingRange.value = static_cast<uint16_t>(range.value > 0 ? range.value : 0);
+            ag->hearingRange.value = toUFixed16(range);
             if (ag->hearingRange.value > 0) ag->flags |= AGENT_FLAG_HAS_HEARING;
             else ag->flags &= ~AGENT_FLAG_HAS_HEARING;
         }
@@ -403,8 +416,7 @@ namespace psxsplash {
         bool getActorLastKnownPos(uint16_t actorId, psyqo::Vec3& outPos) const {
             auto* ag = findAgent(actorId);
             if (!ag) return false;
-            // Only valid if target was ever seen
-            if ((ag->flags & AGENT_FLAG_HAS_VISION) == 0) return false;
+            if (!ag->lastKnownValid) return false;
             outPos = ag->lastKnownPos;
             return true;
         }
@@ -461,6 +473,7 @@ namespace psxsplash {
 #if PSXSPLASH_FEATURE_SKIN
         // Skinned mesh accessors (for Lua API and renderer)
         int findSkinAnimByObjectName(const char* name) const;
+        int skinAnimOfObject(uint16_t objectIndex) const;  // -1 when it is not skinned
         SkinAnimSet& getSkinAnimSet(int index) { return m_skinAnimSets[index]; }
         SkinAnimState& getSkinAnimState(int index) { return m_skinAnimStates[index]; }
         int getSkinnedMeshCount() const { return m_skinnedMeshCount; }
@@ -471,6 +484,9 @@ namespace psxsplash {
         // one up (Light.*, light tracks) gets nullptr and skips it.
 #if PSXSPLASH_FEATURE_LIGHTS
         int findPointLight(const char* name) const;
+#endif
+#if PSXSPLASH_FEATURE_PARTICLES
+        ParticleSystem* getParticleSystem() { return &m_particleSystem; }
 #endif
         PointLight* getPointLight(int index) {
 #if PSXSPLASH_FEATURE_LIGHTS
@@ -487,6 +503,12 @@ namespace psxsplash {
 
         // GameObject state control with events
         void setObjectActive(GameObject* go, bool active);
+
+        // Spawn pools (v35+). Always built: the table is a few bytes and the
+        // Lua functions answer nil / false / 0, 0 when a scene has none.
+        const SpawnPools& spawnPools() const { return m_spawnPools; }
+        // Index of `go` in the object table, or -1 for a pointer that is not one of its objects.
+        int objectIndexOf(const GameObject* go) const;
 
         // Public accessors for Lua API
 #if PSXSPLASH_FEATURE_MOVIE
@@ -523,6 +545,38 @@ namespace psxsplash {
         Lua& getLua() { return L; }
         AudioManager& getAudio() { return m_audio; }
         MusicManager& getMusic() { return m_music; }
+
+        // The Player's action table (Player.SetAction). Controllers driving
+        // another actor keep the built-in bindings.
+        playeractions::Bindings& playerBindings() { return m_playerBindings; }
+
+        // Jump launch speed (units per second) and gravity (units per second^2),
+        // as the scene loaded them or Player.SetProperty set them.
+        int32_t getPlayerJumpVelocity() const { return m_jumpVelocityPerSec; }
+        int32_t getPlayerGravity() const { return m_gravityPerSec2; }
+        void setPlayerJump(int32_t velocityPerSec, int32_t gravityPerSec2) {
+            m_jumpVelocityPerSec = velocityPerSec;
+            m_gravityPerSec2 = gravityPerSec2;
+            m_terminalVelocity = jumpmath::terminalVelocity(m_gravityPerSec2, m_jumpVelocityPerSec);
+        }
+
+        // Player.SetMoveYaw: the way Forward walks, instead of the way the player
+        // faces, until cleared or the next scene.
+        void setPlayerMoveYaw(psyqo::Angle yaw) {
+            m_moveYaw = yaw;
+            m_hasMoveYaw = true;
+        }
+        void clearPlayerMoveYaw() { m_hasMoveYaw = false; }
+
+        // The way the player walked in the last frame. False when standing.
+        bool getPlayerMoveDirection(psyqo::Angle& yaw) const;
+
+        // m_isGrounded is what a jump needs, and stays true for a moment past a
+        // ledge. This is false there.
+        bool isPlayerGrounded() const;
+        // Units (raw 20.12) per second, up positive. 0 on the ground.
+        int32_t getPlayerVerticalSpeed() const { return isPlayerGrounded() ? 0 : -m_vertical.velocity; }
+        void setPlayerVerticalSpeed(int32_t upPerSec);
 
         // Controls enable/disable (Lua-driven)
         void setControlsEnabledPlayer1(bool enabled) { m_controlsEnabled[0] = enabled; }
@@ -568,6 +622,13 @@ namespace psxsplash {
             if (index < m_interactables.size()) return m_interactables[index];
             return nullptr;
         }
+
+        // The interactable a press of the interact button uses now, or nullptr.
+        Interactable* getInteractTarget() const { return m_interactTarget; }
+
+#if PSXSPLASH_FEATURE_COLLISION
+        CollisionSystem& collisionSystem() { return m_collisionSystem; }
+#endif
 
         // Player
         psyqo::Vec3& getPlayerPosition();
@@ -620,6 +681,10 @@ namespace psxsplash {
         MovieTexture m_movieTexture;
         // The scene's video mode while a movie plays in its place at 320x240.
         uint8_t m_movieSceneVideoMode = VIDEO_MODE_320x240;
+#endif
+#if PSXSPLASH_FEATURE_MUSIC
+        // Does what Music.Play or Music.Stop asked for since the last frame.
+        void serviceSong(psyqo::GPU& gpu);
 #endif
         void settleDrive(psyqo::GPU& gpu);
 
@@ -691,6 +756,8 @@ namespace psxsplash {
 
         // Component arrays
         eastl::vector<Interactable*> m_interactables;
+        Interactable* m_interactTarget = nullptr;
+        bool m_anyLeaveWalkable = false;  // some object's script has onLeaveWalkable
         eastl::vector<Interactable> m_legacyInteractables;  // pre-v27 packs only
 
         // Audio system
@@ -739,6 +806,7 @@ namespace psxsplash {
 #if PSXSPLASH_FEATURE_PARTICLES
         ParticleSystem m_particleSystem;
 #endif
+        SpawnPools m_spawnPools;
         uint32_t m_authoredSceneHash = 0;
 
 #if PSXSPLASH_FEATURE_LIGHTS
@@ -771,6 +839,10 @@ namespace psxsplash {
         int32_t m_playerRadius;
         // Splashpack units: velocities per second, gravity per second^2 (see jumpmath.hh).
         jumpmath::VerticalMotion m_vertical;
+        psyqo::Angle m_moveYaw;
+        bool m_hasMoveYaw = false;
+        int32_t m_playerWalkX = 0, m_playerWalkY = 0;  // Controls::walkX, walkY of the last frame
+        psyqo::Angle m_playerWalkYaw;                  // and the yaw they went by
         int32_t m_gravityPerSec2;
         int32_t m_jumpVelocityPerSec;
         int32_t m_terminalVelocity;
@@ -782,6 +854,7 @@ namespace psxsplash {
 
         bool freecam = false;
         bool m_controlsEnabled[2] = { true, true };    // Lua can disable all player input
+        playeractions::Bindings m_playerBindings;      // reset on scene load
         // actor each controller drives
         uint16_t m_controlBoundActor[inputmap::MAX_PLAYERS] = {
             PLAYER_ACTOR_ID, PLAYER_ACTOR_ID, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF};
@@ -836,6 +909,7 @@ namespace psxsplash {
             uint8_t  visionCheckCounter = 0;
             // ---- IDs ----
             uint16_t targetActorId    = 0xFFFF;
+            uint16_t sensedActorId    = 0xFFFF;  // whom the alert state below is about
             // ---- Timers ----
             uint16_t stateTimer       = 0;   // frames in current state
             uint16_t alertCountdown   = 0;   // frames until onTargetLost fires
@@ -846,9 +920,11 @@ namespace psxsplash {
             psyqo::FixedPoint<12, uint16_t> visionRange  = 0;  // 0 = disabled
             int16_t  visionCosAngle   = 0;   // fp12 dot threshold (4096=0 deg, 0=90 deg, -4096=180 deg)
             psyqo::FixedPoint<12, uint16_t> hearingRange = 0;  // 0 = disabled
-            uint16_t alertTimeoutFrames = 0;
+            uint16_t alertTimeoutFrames = 90;  // the editor's default, for an agent made by a script
             uint8_t  visionRegionDepth = 0;  // max nav region BFS hops for LOS
             bool     targetArrived    = false;  // onTargetReached fired for the followed actor (agentmath)
+            bool     seenFired        = false;  // onTargetSeen fired since the target was last lost
+            bool     lastKnownValid   = false;  // lastKnownPos was set
             // ---- Per-state animation clips ----
             uint8_t  stateAnimClip[AGENT_STATE_COUNT] = {};  // 0xFF = none
             // ---- Positions ----
@@ -871,12 +947,15 @@ namespace psxsplash {
         // System update methods (called from GameTick)
         void updateInteractionSystem();
         void processEnableDisableEvents();
+        void checkLeaveWalkable();
         // Drive a non-player actor's transform from a controller (actor-parented input).
         void driveActorWithController(int controllerIndex, uint16_t actorId);
         void initializeAgentStates(const SplashpackSceneSetup& sceneSetup);
         void tickAgents();
         void tickAgentStateMachine(uint16_t actorId, AgentRuntimeState& agent);
         void tickAgentVisionHearing(uint16_t actorId, AgentRuntimeState& agent);
+        // Sets the agent going to its last known position, if it has one.
+        static void walkToLastKnown(AgentRuntimeState& agent);
         void fireAgentEvent(uint16_t actorId, const char* eventName);
         void fireAgentEventWithArg(uint16_t actorId, const char* eventName, uint16_t argActorId);
         void fireAgentEventWithIndex(uint16_t actorId, const char* eventName, int argInt);

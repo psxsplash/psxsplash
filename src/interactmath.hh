@@ -32,6 +32,16 @@ inline bool inRange(uint64_t distSq, int32_t radiusSquared) {
     return (distSq >> 12) <= (uint64_t)radiusSquared;
 }
 
+// A coordinate minus the closest one in min..max, 0 inside.
+inline int32_t gapToRange(int32_t p, int32_t min, int32_t max) { return p < min ? p - min : p > max ? p - max : 0; }
+
+// The box shape: the object's bounds grown by the radius on every side. dx, dy
+// and dz are the gaps to the bounds.
+inline bool inBoxRange(int32_t dx, int32_t dy, int32_t dz, int32_t radiusSquared) {
+    return inRange(distanceSquared(dx, 0, 0), radiusSquared) && inRange(distanceSquared(0, dy, 0), radiusSquared) &&
+           inRange(distanceSquared(0, 0, dz), radiusSquared);
+}
+
 // Radius (raw fp12) -> squared radius (raw fp12). Negative radii count as 0,
 // radii past kMaxRadiusRaw are clamped.
 inline int32_t radiusSquaredFromRadius(int32_t radius) {

@@ -42,6 +42,12 @@ void psxsplash::Camera::SetRotation(psyqo::Angle x, psyqo::Angle y, psyqo::Angle
 
 psyqo::Matrix33& psxsplash::Camera::GetRotation() { return m_rotationMatrix; }
 
+void psxsplash::Camera::GetHeading(psyqo::Matrix33* out) const {
+    psyqo::Angle y;
+    y.value = m_angleY;
+    *out = psyqo::SoftMath::generateRotationMatrix33(y, psyqo::SoftMath::Axis::Y, m_trig);
+}
+
 void psxsplash::Camera::ExtractFrustum(Frustum& frustum) const {
 
     // In screen pixels: the planes only depend on H against the half sizes,

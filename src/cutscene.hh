@@ -55,7 +55,26 @@ enum class TrackType : uint8_t {
     Letterbox       = 21,  // bar height in pixels, interpolated
     Shake           = 22,  // amplitude in pixels, interpolated
     Trail           = 23,  // 0 off, 1 on, step
+    // Particle emitter commands (particleevent.hh): the emitter's index is in
+    // CutsceneTrack::uiHandle, each keyframe fires once.
+    ParticleEvent   = 24,
+    // Room visibility commands (commandkeys.hh): no target, each keyframe
+    // fires once: room index, visible, force (Room.SetVisible).
+    RoomVisible     = 25,
+    // Scene script events (commandkeys.hh): no target, each keyframe fires
+    // once: onTimelineEvent(id, arg).
+    LuaEvent        = 26,
 };
+
+/// Helper: true if a TrackType fires particle emitter commands.
+inline bool isParticleTrackType(TrackType t) { return t == TrackType::ParticleEvent; }
+
+/// Helper: true if a TrackType's keyframes are one-shot commands fired once
+/// each (commandkeys.hh) rather than values along a curve.
+inline bool isCommandTrackType(TrackType t) {
+    uint8_t v = static_cast<uint8_t>(t);
+    return v >= 24 && v <= 26;
+}
 
 /// Helper: true if a TrackType drives a screen effect.
 inline bool isScreenTrackType(TrackType t) {
@@ -74,6 +93,17 @@ inline bool isUITrackType(TrackType t) {
 inline bool isLightTrackType(TrackType t) {
     uint8_t v = static_cast<uint8_t>(t);
     return v >= 14 && v <= 18;
+}
+
+/// Helper: true if a TrackType's target is an index carried in the track
+/// record's pad byte (light tracks, particle tracks) rather than a name.
+inline bool isIndexedTrackType(TrackType t) { return isLightTrackType(t) || isParticleTrackType(t); }
+
+/// Helper: true if a TrackType takes TrackAxisFlags in the track record's pad
+/// byte. Object rotation does not: an object keeps no angles to start from, so
+/// the exporter works its keys out from the object's rotation in the scene.
+inline bool isTransformTrackType(TrackType t) {
+    return t == TrackType::CameraPosition || t == TrackType::CameraRotation || t == TrackType::ObjectPosition;
 }
 
 /// Helper: true if a TrackType drives a vibration motor.
@@ -106,10 +136,12 @@ static_assert(sizeof(CutsceneSkinAnimEvent) == 8, "CutsceneSkinAnimEvent must be
 struct CutsceneTrack {
     TrackType         trackType;
     uint8_t           keyframeCount;
-    uint8_t           pad[2];
+    uint8_t           axisFlags;  // TrackAxisFlags, transform tracks only
+    uint8_t           pad;
     CutsceneKeyframe* keyframes;  
     GameObject*       target; 
-    int16_t uiHandle;   // UI canvas/element handle, or point light index for light tracks
+    int16_t uiHandle;   // UI canvas/element handle, point light index for light tracks,
+                        // particle emitter index for particle tracks
     int16_t initialValues[3];
 };
 
@@ -139,6 +171,28 @@ void captureSharedTrack(CutsceneTrack& track, UISystem* ui, SceneManager* sceneM
 void applySharedTrack(CutsceneTrack& track, uint16_t frame, uint16_t subFrame, UISystem* ui,
                       Controls* controls, SceneManager* sceneMgr, const psyqo::Trig<>& trig);
 
+/// Command tracks, shared by cutscenes and animations: fires the keys with a
+/// frame in [from, to] of a particle or room track (on the track's emitter, on
+/// the key's room). Lua event tracks are left to deliverLuaEvents. sceneMgr may
+/// be null.
+void fireCommandTrack(const CutsceneTrack& track, uint16_t from, uint16_t to, SceneManager* sceneMgr);
+
+/// Starts the clips of the skin events due by `frame`, shared by cutscenes and
+/// animations; `next` is the first event that has not fired.
+void fireSkinEvents(const CutsceneSkinAnimEvent* events, uint8_t count, uint8_t& next, uint16_t frame,
+                    SceneManager* sceneMgr);
+
+/// Calls the scene script's onTimelineEvent(id, arg) for the keys with a frame
+/// in [from, to] of every Lua event track in tracks[0..count), track by track.
+/// The players call it once per tick after their own state for the tick is
+/// settled, so a callback that plays or stops a cutscene or an animation does
+/// not pull the player out from under a loop. The keys live in the splashpack
+/// (scene loads are deferred), so they outlive anything the callback does.
+void deliverLuaEvents(const CutsceneTrack* tracks, uint8_t count, uint16_t from, uint16_t to, SceneManager* sceneMgr);
+
+/// Runs the Lua function behind a registry ref, if there is one, and frees the ref.
+void callLuaOnce(lua_State* luaState, int ref);
+
 /// Screen effect tracks (cutscenes only). Capture reads the current effect
 /// state into initialValues; apply writes the state at frame/subFrame.
 namespace screenfx { struct State; }
@@ -159,7 +213,12 @@ public:
     /// Stop the current cutscene immediately.
     void stop();
 
-    /// True if a cutscene is currently active.
+    /// Hold the running cutscene where it is, and let it go on. It keeps its
+    /// callback and loop, and the camera stays with it.
+    void setPaused(bool paused);
+    bool isPaused() const { return m_active != nullptr && m_paused; }
+
+    /// True if a cutscene is currently active, held or not.
     bool isPlaying() const { return m_active != nullptr; }
 
     /// True if the active cutscene has camera tracks (position or rotation).
@@ -187,7 +246,9 @@ private:
     uint16_t       m_subFrame   = 0;       // 0..4095 (0.12 fp fraction within frame)
     uint8_t        m_nextAudio  = 0;
     uint8_t        m_nextSkinAnim = 0;
+    uint16_t       m_commandFrom = 0;      // First frame whose command keys have not fired
     bool           m_loop       = false;
+    bool           m_paused     = false;
     Camera*        m_camera     = nullptr;
     AudioManager*  m_audio      = nullptr;
     UISystem*      m_uiSystem   = nullptr;

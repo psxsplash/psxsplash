@@ -53,5 +53,13 @@ inline int32_t turn(int32_t stick, int32_t turnSpeed, int32_t dt12, int64_t& car
     return takeWhole(carry, TURN_SHIFT);
 }
 
+/// turn() with the speed in fp12 pi-units (4 per angle unit), so a turn speed
+/// set from Lua or the editor is not rounded to whole angle units. 80 turns
+/// exactly as turn() does at 20.
+inline int32_t turnFine(int32_t stick, int32_t turnSpeed12, int32_t dt12, int64_t& carry) {
+    carry += (int64_t)stick * turnSpeed12 * dt12;
+    return takeWhole(carry, TURN_SHIFT + 2);
+}
+
 }  // namespace movemath
 }  // namespace psxsplash

@@ -18,6 +18,7 @@
 #include "memorycardmanager.hh"
 #include "backgroundmath.hh"
 #include "shadowmath.hh"
+#include "spawnpool.hh"
 #include "splashpackversion.hh"
 
 namespace psxsplash {
@@ -132,6 +133,14 @@ struct SPLASHPACKFileHeader {
     // --- v32 (appended; the header grows from 168 to 172) ---
     // Offset to the particle emitter table, or 0 if none.
     uint32_t particleTableOffset;
+    // --- v33 (appended; the header grows from 172 to 176) ---
+    // Player controls; 0 in each means the engine default.
+    uint16_t turnSpeed;       // fp12 pi-units per 30fps frame at full stick
+    uint8_t sprintMode;       // playeractions::SprintMode
+    uint8_t stickThreshold;   // stick deflection (1..127) that presses a direction
+    // --- v35 (appended; the header grows from 176 to 180) ---
+    // Offset to the spawn pool table (spawnpool.hh), or 0 if none.
+    uint32_t spawnPoolTableOffset;
 };
 static_assert(sizeof(SPLASHPACKFileHeader) == splashpackHeaderSize(kSplashpackNewestVersion),
               "SPLASHPACKFileHeader must be the newest version's header size");
@@ -162,6 +171,58 @@ struct SPLASHPACKTextureAtlas {
 #define PSXSPLASH_STR2(x) #x
 #define PSXSPLASH_STR(x) PSXSPLASH_STR2(x)
 
+#if PSXSPLASH_FEATURE_CUTSCENE
+// The track table of a cutscene or an animation: count entries of 12 bytes (SPLASHPACKCutsceneTrack)
+// at tracksOff. The slots after them are cleared.
+static void loadTracks(uint8_t* data, uint32_t tracksOff, CutsceneTrack* tracks, int count, int slots,
+                       const SplashpackSceneSetup& setup) {
+    uint8_t* trackPtr = data + tracksOff;
+    for (int ti = 0; ti < count; ti++) {
+        CutsceneTrack& track = tracks[ti];
+
+        track.trackType     = static_cast<TrackType>(*trackPtr++);
+        track.keyframeCount = *trackPtr++;
+        uint8_t objNameLen  = *trackPtr++;
+        uint8_t lightIndex  = *trackPtr++;  // light tracks; TrackAxisFlags on transform tracks
+        uint32_t objNameOff = *reinterpret_cast<uint32_t*>(trackPtr); trackPtr += 4;
+        uint32_t kfOff      = *reinterpret_cast<uint32_t*>(trackPtr); trackPtr += 4;
+
+        track.keyframes = (track.keyframeCount > 0 && kfOff != 0)
+                          ? reinterpret_cast<CutsceneKeyframe*>(data + kfOff)
+                          : nullptr;
+
+        track.axisFlags = isTransformTrackType(track.trackType) ? lightIndex : 0;
+        track.target = nullptr;
+        track.uiHandle = isIndexedTrackType(track.trackType) ? lightIndex : -1;
+        if (objNameLen == 0 || objNameOff == 0 || isIndexedTrackType(track.trackType)) continue;
+
+        const char* objName = reinterpret_cast<const char*>(data + objNameOff);
+        if (isUITrackType(track.trackType)) {
+            // The name goes in target for now; scenemanager turns it into uiHandle later.
+            track.target = reinterpret_cast<GameObject*>(const_cast<char*>(objName));
+            continue;
+        }
+        // A name that isn't found leaves target null, and the track is skipped at run time.
+        for (size_t oi = 0; oi < setup.objectNames.size(); oi++) {
+            if (setup.objectNames[oi] && streq(setup.objectNames[oi], objName)) {
+                track.target = setup.objects[oi];
+                break;
+            }
+        }
+    }
+
+    for (int ti = count; ti < slots; ti++) {
+        tracks[ti].keyframeCount = 0;
+        tracks[ti].keyframes = nullptr;
+        tracks[ti].target = nullptr;
+        tracks[ti].uiHandle = -1;
+        tracks[ti].initialValues[0] = 0;
+        tracks[ti].initialValues[1] = 0;
+        tracks[ti].initialValues[2] = 0;
+    }
+}
+#endif
+
 void SplashPackLoader::LoadSplashpack(uint8_t *data, SplashpackSceneSetup &setup) {
     psyqo::Kernel::assert(data != nullptr, "Splashpack loading data pointer is null");
     psxsplash::SPLASHPACKFileHeader *header = reinterpret_cast<psxsplash::SPLASHPACKFileHeader *>(data);
@@ -180,6 +241,11 @@ void SplashPackLoader::LoadSplashpack(uint8_t *data, SplashpackSceneSetup &setup
     
     setup.moveSpeed.value = header->moveSpeed;
     setup.sprintSpeed.value = header->sprintSpeed;
+    if (header->version >= 33) {
+        setup.turnSpeed = header->turnSpeed;
+        setup.sprintMode = header->sprintMode == 1 ? playeractions::SprintMode::Toggle : playeractions::SprintMode::Hold;
+        setup.stickThreshold = header->stickThreshold;
+    }
     setup.jumpVelocity.value = header->jumpVelocity;
     setup.gravity.value = header->gravity;
     setup.playerRadius.value = header->playerRadius;
@@ -365,18 +431,21 @@ void SplashPackLoader::LoadSplashpack(uint8_t *data, SplashpackSceneSetup &setup
         setup.audioClips.reserve(header->audioClipCount);
         setup.audioClipNames.reserve(header->audioClipCount);
         for (uint16_t i = 0; i < header->audioClipCount; i++) {
-            uint32_t dataOff   = *reinterpret_cast<uint32_t*>(audioTable); audioTable += 4;
+            uint16_t nearRaw   = *reinterpret_cast<uint16_t*>(audioTable); audioTable += 2;
+            uint16_t farRaw    = *reinterpret_cast<uint16_t*>(audioTable); audioTable += 2;
             uint32_t size      = *reinterpret_cast<uint32_t*>(audioTable); audioTable += 4;
             uint16_t rate      = *reinterpret_cast<uint16_t*>(audioTable); audioTable += 2;
             uint8_t  loop      = *audioTable++;
             uint8_t  nameLen   = *audioTable++;
             uint32_t nameOff   = *reinterpret_cast<uint32_t*>(audioTable); audioTable += 4;
             SplashpackSceneSetup::AudioClipSetup clip;
-            // v20: ADPCM data is in a separate .spu file; dataOff is 0.
+            // The ADPCM data is in a separate .spu file.
             clip.adpcmData = nullptr;
             clip.sizeBytes = size;
             clip.sampleRate = rate;
             clip.loop = (loop != 0);
+            clip.nearRaw = nearRaw;
+            clip.farRaw = farRaw;
             clip.name = (nameLen > 0 && nameOff != 0) ? reinterpret_cast<const char*>(data + nameOff) : nullptr;
             setup.audioClips.push_back(clip);
             setup.audioClipNames.push_back(clip.name);
@@ -400,6 +469,7 @@ void SplashPackLoader::LoadSplashpack(uint8_t *data, SplashpackSceneSetup &setup
     skipCompiledOut(header->animationTableOffset ? header->animationCount : 0, "animations", "cutscene");
 #else
     if (header->cutsceneCount > 0 && header->cutsceneTableOffset != 0) {
+        psyqo::Kernel::assert(setup.loadedCutscenes != nullptr, "Cutscenes loaded with no storage");
         setup.cutsceneCount = 0;
         uint8_t* tablePtr = data + header->cutsceneTableOffset;
         int csCount = header->cutsceneCount;
@@ -447,57 +517,7 @@ void SplashPackLoader::LoadSplashpack(uint8_t *data, SplashpackSceneSetup &setup
                              ? reinterpret_cast<CutsceneAudioEvent*>(data + audioOff)
                              : nullptr;
 
-            // Parse tracks
-            uint8_t* trackPtr = data + tracksOff;
-            for (uint8_t ti = 0; ti < cs.trackCount; ti++) {
-                CutsceneTrack& track = cs.tracks[ti];
-
-                // SPLASHPACKCutsceneTrack: 12 bytes
-                track.trackType     = static_cast<TrackType>(*trackPtr++);
-                track.keyframeCount = *trackPtr++;
-                uint8_t objNameLen  = *trackPtr++;
-                uint8_t lightIndex  = *trackPtr++;  // light tracks only; pad otherwise
-                uint32_t objNameOff = *reinterpret_cast<uint32_t*>(trackPtr); trackPtr += 4;
-                uint32_t kfOff      = *reinterpret_cast<uint32_t*>(trackPtr); trackPtr += 4;
-
-                // Resolve keyframes pointer
-                track.keyframes = (track.keyframeCount > 0 && kfOff != 0)
-                                  ? reinterpret_cast<CutsceneKeyframe*>(data + kfOff)
-                                  : nullptr;
-
-                // Resolve target object by name (or store UI name for later resolution)
-                track.target = nullptr;
-                track.uiHandle = isLightTrackType(track.trackType) ? lightIndex : -1;
-                if (objNameLen > 0 && objNameOff != 0 && !isLightTrackType(track.trackType)) {
-                    const char* objName = reinterpret_cast<const char*>(data + objNameOff);
-                    bool isUI = isUITrackType(track.trackType);
-                    if (isUI) {
-                        // Store the raw name pointer temporarily in target
-                        // (will be resolved to uiHandle later by scenemanager)
-                        track.target = reinterpret_cast<GameObject*>(const_cast<char*>(objName));
-                    } else {
-                        for (size_t oi = 0; oi < setup.objectNames.size(); oi++) {
-                            if (setup.objectNames[oi] &&
-                                streq(setup.objectNames[oi], objName)) {
-                                track.target = setup.objects[oi];
-                                break;
-                            }
-                        }
-                    }
-                    // If not found, target stays nullptr - track will be skipped at runtime
-                }
-            }
-
-            // Zero out unused track slots
-            for (uint8_t ti = cs.trackCount; ti < MAX_TRACKS; ti++) {
-                cs.tracks[ti].keyframeCount = 0;
-                cs.tracks[ti].keyframes = nullptr;
-                cs.tracks[ti].target = nullptr;
-                cs.tracks[ti].uiHandle = -1;
-                cs.tracks[ti].initialValues[0] = 0;
-                cs.tracks[ti].initialValues[1] = 0;
-                cs.tracks[ti].initialValues[2] = 0;
-            }
+            loadTracks(data, tracksOff, cs.tracks, cs.trackCount, MAX_TRACKS, setup);
 
             setup.cutsceneCount++;
         }
@@ -520,6 +540,7 @@ void SplashPackLoader::LoadSplashpack(uint8_t *data, SplashpackSceneSetup &setup
 #if PSXSPLASH_FEATURE_CUTSCENE
     // Animation loading (v17+)
     if (header->animationCount > 0 && header->animationTableOffset != 0) {
+        psyqo::Kernel::assert(setup.loadedAnimations != nullptr, "Animations loaded with no storage");
         setup.animationCount = 0;
         uint8_t* tablePtr = data + header->animationTableOffset;
         int anCount = header->animationCount;
@@ -560,51 +581,7 @@ void SplashPackLoader::LoadSplashpack(uint8_t *data, SplashpackSceneSetup &setup
 
             if (an.trackCount > MAX_ANIM_TRACKS) an.trackCount = MAX_ANIM_TRACKS;
 
-            // Parse tracks (same format as cutscene tracks)
-            uint8_t* trackPtr = data + tracksOff;
-            for (uint8_t ti = 0; ti < an.trackCount; ti++) {
-                CutsceneTrack& track = an.tracks[ti];
-
-                track.trackType     = static_cast<TrackType>(*trackPtr++);
-                track.keyframeCount = *trackPtr++;
-                uint8_t objNameLen  = *trackPtr++;
-                uint8_t lightIndex  = *trackPtr++;  // light tracks only; pad otherwise
-                uint32_t objNameOff = *reinterpret_cast<uint32_t*>(trackPtr); trackPtr += 4;
-                uint32_t kfOff      = *reinterpret_cast<uint32_t*>(trackPtr); trackPtr += 4;
-
-                track.keyframes = (track.keyframeCount > 0 && kfOff != 0)
-                                  ? reinterpret_cast<CutsceneKeyframe*>(data + kfOff)
-                                  : nullptr;
-
-                track.target = nullptr;
-                track.uiHandle = isLightTrackType(track.trackType) ? lightIndex : -1;
-                if (objNameLen > 0 && objNameOff != 0 && !isLightTrackType(track.trackType)) {
-                    const char* objName = reinterpret_cast<const char*>(data + objNameOff);
-                    bool isUI = isUITrackType(track.trackType);
-                    if (isUI) {
-                        track.target = reinterpret_cast<GameObject*>(const_cast<char*>(objName));
-                    } else {
-                        for (size_t oi = 0; oi < setup.objectNames.size(); oi++) {
-                            if (setup.objectNames[oi] &&
-                                streq(setup.objectNames[oi], objName)) {
-                                track.target = setup.objects[oi];
-                                break;
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Zero unused track slots
-            for (uint8_t ti = an.trackCount; ti < MAX_ANIM_TRACKS; ti++) {
-                an.tracks[ti].keyframeCount = 0;
-                an.tracks[ti].keyframes = nullptr;
-                an.tracks[ti].target = nullptr;
-                an.tracks[ti].uiHandle = -1;
-                an.tracks[ti].initialValues[0] = 0;
-                an.tracks[ti].initialValues[1] = 0;
-                an.tracks[ti].initialValues[2] = 0;
-            }
+            loadTracks(data, tracksOff, an.tracks, an.trackCount, MAX_ANIM_TRACKS, setup);
 
             setup.animationCount++;
         }
@@ -809,6 +786,16 @@ void SplashPackLoader::LoadSplashpack(uint8_t *data, SplashpackSceneSetup &setup
 #else
         skipCompiledOut(table[0] | (table[1] << 8), "particle emitters", "particles");
 #endif
+    }
+
+    // Spawn pools (v35+). The word does not exist in older headers, which parse
+    // as having none. A bad table is a broken pack, not something to guess at.
+    if (header->version >= 35 && header->spawnPoolTableOffset != 0) {
+        psyqo::Kernel::assert((header->spawnPoolTableOffset & 3) == 0, "Spawn pool table is not 4-byte aligned");
+        const uint8_t* table = data + header->spawnPoolTableOffset;
+        const char* problem = spawnpool::validateTable(table, header->gameObjectCount);
+        psyqo::Kernel::assert(problem == nullptr, problem ? problem : "");
+        setup.spawnPoolTable = table;
     }
 
     // Streamed world geometry. This word was reserved and written as 0 since v21.

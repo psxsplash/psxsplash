@@ -3,6 +3,12 @@
 local frames = 0
 local failed = false
 local old = nil
+local songAt = nil
+
+local function position()
+    local order, row = Music.Position()
+    return order and order * 256 + row
+end
 
 local function check(ok, what)
     if not ok then
@@ -48,6 +54,20 @@ function onUpdate(self, dt)
         check(v >= 0, "swap/tone plays again")
         Debug.Log("BANKS: swap/tone again on voice " .. tostring(v))
     elseif frames == 280 then
+        -- With a place in the scene, by handle and by name.
+        local v = Audio.PlayAt("swap/tone", self.position, { far = 1000, volume = 100 })
+        check(v >= 0, "swap/tone plays from a place")
+        check(Audio.PlayAt(old, self.position, { far = 1000 }) == -1, "an old handle plays from no place")
+        check(Music.Play("song"), "a song is asked for")
+    elseif frames == 300 then
+        -- A song (fixture-music's) beside the banks.
+        check(Music.IsPlaying("song"), "the song plays")
+        check(Audio.UnloadBank("swap"), "swap unloads under the song")
+        check(Audio.LoadBank("swap"), "and loads again")
+        check(Audio.Play("swap/tone") >= 0, "swap/tone plays beside the song")
+        songAt = position()
+    elseif frames == 340 then
+        check(Music.IsPlaying("song") and position() ~= songAt, "the song goes on")
         if not failed then Debug.Log("BOOT OK: banks") end
     end
 end

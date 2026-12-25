@@ -1,4 +1,5 @@
 #include "reverb.hh"
+#include "triggershape.hh"
 
 #include <psyqo/xprintf.h>
 
@@ -55,24 +56,32 @@ void ReverbSystem::begin(uint8_t sceneDefault, bool cdReverb, uint32_t clipsEnd)
 }
 
 void ReverbSystem::addZone(int32_t minX, int32_t minY, int32_t minZ,
-                           int32_t maxX, int32_t maxY, int32_t maxZ, uint8_t preset) {
+                           int32_t maxX, int32_t maxY, int32_t maxZ, uint8_t preset, uint8_t box, uint8_t shape) {
     if (preset == reverb::kOff || !reverb::valid(preset) || m_zoneCount >= kMaxZones) return;
     Zone& z = m_zones[m_zoneCount++];
     z.minX = minX; z.minY = minY; z.minZ = minZ;
     z.maxX = maxX; z.maxY = maxY; z.maxZ = maxZ;
     z.size = reverb::zoneSize(minX, minY, minZ, maxX, maxY, maxZ);
     z.preset = preset;
+    z.box = box;
+    z.shape = shape;
 }
 
 uint8_t ReverbSystem::zoneAt(int32_t minX, int32_t minY, int32_t minZ,
-                             int32_t maxX, int32_t maxY, int32_t maxZ) const {
+                             int32_t maxX, int32_t maxY, int32_t maxZ, uint32_t disabledBoxes) const {
     uint8_t best = reverb::kOff;
     uint32_t bestSize = 0xFFFFFFFFu;
     for (int i = 0; i < m_zoneCount; i++) {
         const Zone& z = m_zones[i];
+        if (z.box < 32 && (disabledBoxes >> z.box & 1)) continue;
         // The test detectTriggers uses, so a zone switches with its onTriggerEnter.
         if (minX > z.maxX || maxX < z.minX || minY > z.maxY || maxY < z.minY ||
             minZ > z.maxZ || maxZ < z.minZ) continue;
+        if (z.shape != triggershape::BOX) {
+            const int32_t min[3] = {z.minX, z.minY, z.minZ}, max[3] = {z.maxX, z.maxY, z.maxZ};
+            const int32_t lo[3] = {minX, minY, minZ}, hi[3] = {maxX, maxY, maxZ};
+            if (!triggershape::touches(z.shape, min, max, lo, hi)) continue;
+        }
         if (z.size < bestSize) { bestSize = z.size; best = z.preset; }
     }
     return best;

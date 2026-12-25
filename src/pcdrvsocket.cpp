@@ -49,6 +49,11 @@ void PcdrvSocket::close() {
     m_tx.clear();
 }
 
+void PcdrvSocket::finish() {
+    if (m_fd < 0) return;
+    if (pollTx(true)) close();
+}
+
 void PcdrvSocket::poll() {
     if (m_fd < 0) return;
     const uint16_t start = now();

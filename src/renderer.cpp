@@ -1,4 +1,5 @@
 #include "renderer.hh"
+#include "facing.hh"
 
 #if PSXSPLASH_FEATURE_PARTICLES
 #include "particlesystem.hh"
@@ -26,7 +27,9 @@
 #include <psyqo/soft-math.hh>
 #include <psyqo/trigonometry.hh>
 #include <psyqo/vector.hh>
+#include <psyqo/xprintf.h>
 
+#include "common/hardware/pcsxhw.h"
 #include "common/syscalls/syscalls.h"
 
 #include "gtemath.hh"
@@ -282,6 +285,21 @@ void psxsplash::Renderer::ReserveVisibleTriangles(uint32_t count) {
     m_visibleCapacity = count;
 }
 
+// A line through the kernel's putchar can take longer than a frame, about 7000
+// cycles a character in OpenBIOS. PCSX-Redux has a port for characters.
+static void report(const char* format, ...) {
+    char line[256];
+    va_list args;
+    va_start(args, format);
+    vsnprintf(line, sizeof(line), format, args);
+    va_end(args);
+    if (pcsx_present()) {
+        for (const char* c = line; *c; c++) pcsx_putc(*c);
+    } else {
+        ramsyscall_printf("%s", line);
+    }
+}
+
 void psxsplash::Renderer::reportPeaks() {
     // Run over PCdrv, the engine tells the editor what a scene really used, at
     // most once a second and only when a peak grew. A disc prints nothing.
@@ -290,7 +308,7 @@ void psxsplash::Renderer::reportPeaks() {
     // The clip, split, threshold, refused and full fields go last, so parsers of the fields before them keep working.
     if (m_lost.ot || m_lost.skinNear || m_lost.leaf || m_lost.clamp || m_lost.clip || m_lost.split || m_lost.refused ||
         m_lost.full)
-        ramsyscall_printf(
+        report(
             "psxsplash: render lost ot %u skinnear %u leaf %u clamp %u of %u tris clip %u split %u eq %u %u refused %u full %u\n",
             m_lost.ot, m_lost.skinNear, m_lost.leaf, m_lost.clamp, m_lost.tris, m_lost.clip, m_lost.split, m_lost.eqLo,
             m_lost.eqHi, m_lost.refused, m_lost.full);
@@ -298,8 +316,7 @@ void psxsplash::Renderer::reportPeaks() {
     if (m_peakZ == m_reportedZ && m_peakBump == m_reportedBump) return;
     m_reportedZ = m_peakZ;
     m_reportedBump = m_peakBump;
-    ramsyscall_printf("psxsplash: render peak depth %d of %u, bump %u of %u\n", (int)m_peakZ, m_otSize,
-                      m_peakBump, m_bumpSize);
+    report("psxsplash: render peak depth %d of %u, bump %u of %u\n", (int)m_peakZ, m_otSize, m_peakBump, m_bumpSize);
 }
 
 void psxsplash::Renderer::SetCamera(psxsplash::Camera& camera) {
@@ -333,7 +350,32 @@ psyqo::Vec3 psxsplash::Renderer::computeCameraViewPos() {
     writeSafe<PseudoRegister::Rotation>(m_currentCamera->GetRotation());
     writeSafe<PseudoRegister::V0>(-m_currentCamera->GetPosition());
     Kernels::mvmva<Kernels::MX::RT, Kernels::MV::V0, Kernels::TV::TR>();
-    return readSafe<PseudoRegister::SV>();
+    const psyqo::Vec3 position = readSafe<PseudoRegister::SV>();
+    prepareFacing();
+    return position;
+}
+
+// Once a frame: the turn and the view matrix of each facing mode.
+void psxsplash::Renderer::prepareFacing() {
+    static_assert(sizeof(psyqo::Matrix33) == 9 * sizeof(int32_t));
+    const psyqo::Matrix33& view = m_currentCamera->GetRotation();
+    psyqo::Matrix33 heading;
+    m_currentCamera->GetHeading(&heading);
+    // The heading matrix is world to view: its last row is where the camera looks.
+    facing::uprightTurn(heading.vs[2].x.raw(), heading.vs[2].z.raw(), &m_facingTurn[0].vs[0].x.value);
+    facing::fullTurn(&view.vs[0].x.value, &m_facingTurn[1].vs[0].x.value);
+    for (int i = 0; i < 2; i++) psyqo::GteMath::multiplyMatrix33(m_facingTurn[i], view, &m_facingView[i]);
+}
+
+// turn * the object's rotation without its heading. RT, V0, IR and MAC are clobbered.
+__attribute__((noinline)) void psxsplash::Renderer::composeFacing(const GameObject* obj, const psyqo::Matrix33& turn,
+                                                                  psyqo::Matrix33* out) {
+    psyqo::Matrix33 own;
+    if (facing::withoutHeading(&obj->rotation.vs[0].x.value, &own.vs[0].x.value)) {
+        psyqo::GteMath::multiplyMatrix33(own, turn, out);
+    } else {
+        *out = turn;
+    }
 }
 
 void psxsplash::Renderer::setupObjectTransform(
@@ -353,7 +395,24 @@ void psxsplash::Renderer::setupObjectTransform(
     // its FIRST argument into RT and so computed matA * matB, while GteMath
     // computes out = m2 * m1. Same clobber set (RT, V0, IR1-3, MAC1-3), and RT
     // is rewritten immediately below either way.
-    psyqo::GteMath::multiplyMatrix33(obj->rotation, m_currentCamera->GetRotation(), &finalMatrix);
+#if PSXSPLASH_FEATURE_LIGHTS
+    const psyqo::Matrix33* drawnRotation = &obj->rotation;
+    psyqo::Matrix33 faced;
+#endif
+    const uint32_t facingMode = obj->facing();
+    if (facingMode == facing::OFF) {
+        psyqo::GteMath::multiplyMatrix33(obj->rotation, m_currentCamera->GetRotation(), &finalMatrix);
+    } else {
+        const int k = facingMode != facing::UPRIGHT;
+        composeFacing(obj, m_facingView[k], &finalMatrix);
+#if PSXSPLASH_FEATURE_LIGHTS
+        // The lights are moved into the space of the mesh as drawn. Here, before RT is loaded.
+        if (m_lightCount > 0 && obj->isDynamicLit()) {
+            composeFacing(obj, m_facingTurn[k], &faced);
+            drawnRotation = &faced;
+        }
+#endif
+    }
     writeSafe<PseudoRegister::Translation>(objectPosition);
     writeSafe<PseudoRegister::Rotation>(finalMatrix);
 #if PSXSPLASH_FEATURE_SHADOWS
@@ -362,7 +421,7 @@ void psxsplash::Renderer::setupObjectTransform(
 
 #if PSXSPLASH_FEATURE_LIGHTS
     m_objLights.count = 0;
-    if (m_lightCount > 0 && obj->isDynamicLit()) prepareObjectLights(obj);
+    if (m_lightCount > 0 && obj->isDynamicLit()) prepareObjectLights(obj, *drawnRotation);
 #endif
 #if PSXSPLASH_FEATURE_SHINE
     m_objShine = nullptr;
@@ -381,6 +440,14 @@ void psxsplash::Renderer::setupObjectTransform(
         }
     }
 #endif
+}
+
+__attribute__((noinline)) void psxsplash::Renderer::insertBlend(psyqo::Prim::TPageAttr::SemiTrans mode, OT& ot,
+                                                                Balloc& balloc, int32_t zIndex) {
+    auto& page = balloc.allocateFragment<psyqo::Prim::TPage>();
+    page.primitive.attr.setDithering(true);
+    page.primitive.attr.set(mode);
+    ot.insert(page, zIndex);
 }
 
 #if PSXSPLASH_FEATURE_SHINE
@@ -416,7 +483,7 @@ __attribute__((noinline)) void psxsplash::Renderer::insertShinePass(const psyqo:
                                                                     const psyqo::Vertex& c, const EnvUV& env,
                                                                     const int32_t fogIR[3], bool fogPass, OT& ot,
                                                                     Balloc& balloc, int32_t zIndex) {
-    if (fogPass && m_shineHalf) insertBlendRestore(ot, balloc, zIndex);
+    if (fogPass && m_shineHalf) insertBlend(psyqo::Prim::TPageAttr::FullBackAndFullFront, ot, balloc, zIndex);
     auto& p = balloc.allocateFragment<psyqo::Prim::GouraudTexturedTriangle>();
     p.primitive.pointA = a; p.primitive.pointB = b; p.primitive.pointC = c;
     p.primitive.uvA.u = env.u[0]; p.primitive.uvA.v = env.v[0];
@@ -438,28 +505,21 @@ __attribute__((noinline)) void psxsplash::Renderer::insertShinePass(const psyqo:
     ot.insert(p, zIndex);
 }
 
-__attribute__((noinline)) void psxsplash::Renderer::insertBlendRestore(OT& ot, Balloc& balloc, int32_t zIndex) {
-    auto& restore = balloc.allocateFragment<psyqo::Prim::TPage>();
-    restore.primitive.attr.setDithering(true);
-    restore.primitive.attr.set(psyqo::Prim::TPageAttr::FullBackAndFullFront);
-    ot.insert(restore, zIndex);
-}
-
 // Once a frame, in a scene where something shines: the additive blend back
 // after the last world bucket, for whatever 2D draws after a half overlay.
 void psxsplash::Renderer::beginShineFrame(OT& ot, Balloc& balloc) {
-    if (m_shineByObject) insertBlendRestore(ot, balloc, WORLD_DEPTH_MIN - 1);
+    if (m_shineByObject) insertBlend(psyqo::Prim::TPageAttr::FullBackAndFullFront, ot, balloc, WORLD_DEPTH_MIN - 1);
 }
 #endif
 
 #if PSXSPLASH_FEATURE_LIGHTS
-void psxsplash::Renderer::prepareObjectLights(const GameObject* obj) {
+void psxsplash::Renderer::prepareObjectLights(const GameObject* obj, const psyqo::Matrix33& drawn) {
     const int32_t pos[3] = {obj->position.x.raw(), obj->position.y.raw(), obj->position.z.raw()};
     int32_t rot[3][3];
     for (int i = 0; i < 3; i++) {
-        rot[i][0] = obj->rotation.vs[i].x.raw();
-        rot[i][1] = obj->rotation.vs[i].y.raw();
-        rot[i][2] = obj->rotation.vs[i].z.raw();
+        rot[i][0] = drawn.vs[i].x.raw();
+        rot[i][1] = drawn.vs[i].y.raw();
+        rot[i][2] = drawn.vs[i].z.raw();
     }
     const int32_t aabbMin[3] = {obj->aabbMinX, obj->aabbMinY, obj->aabbMinZ};
     const int32_t aabbMax[3] = {obj->aabbMaxX, obj->aabbMaxY, obj->aabbMaxZ};
@@ -541,13 +601,18 @@ static inline psyqo::Color fogMaskTint(psyqo::Color c) {
 // holes are skipped, and every other entry is white with STP set, so the
 // additive blend applies to every texel the texture drew. Otherwise (16bpp,
 // opaque textures, packs without mask CLUTs) it is an untextured triangle
-// over the whole triangle.
+// over the whole triangle. shift 1 adds half the fog, over a triangle blended
+// half and half: the background behind it has its own fog.
 void psxsplash::Renderer::insertFogPass(const Tri& tri, const psyqo::Vertex& a, const psyqo::Vertex& b,
                                         const psyqo::Vertex& c, psyqo::PrimPieces::UVCoords uvOffset,
-                                        const int32_t fogIR[3], OT& ot, Balloc& balloc, int32_t zIndex) {
+                                        const int32_t fogIR[3], int shift, OT& ot, Balloc& balloc, int32_t zIndex) {
     psyqo::Color fogA = fogBaseColor(fogIR[0], m_fog.color);
     psyqo::Color fogB = fogBaseColor(fogIR[1], m_fog.color);
     psyqo::Color fogC = fogBaseColor(fogIR[2], m_fog.color);
+
+    for (psyqo::Color* c : {&fogA, &fogB, &fogC}) {
+        c->r >>= shift; c->g >>= shift; c->b >>= shift;
+    }
 
     uint16_t mask = 0;
     if (tri.flags & CUTOUT_FLAG) {
@@ -920,12 +985,12 @@ void psxsplash::Renderer::emitTriangle(const Tri& tri, const psyqo::Vertex& p0, 
                                        const psyqo::Vertex& p2, const int32_t sz[3], int32_t zIndex,
                                        int32_t fogFarSZ, OT& ot, Balloc& balloc,
                                        psyqo::PrimPieces::UVCoords uvOffset, const EnvUV* env) {
-    // The most one triangle allocates: fog pass, blend restore, shine pass and
+    // The most one triangle allocates: fog pass, two blend modes, shine pass and
     // the triangle, with the capture tags of the fog pass and the triangle.
     // Below that plus the reserve splitTriangle keeps for what draws after
     // the world, the triangle is not drawn and counted in `full`.
     constexpr size_t kMaxTriangleBytes = 3 * sizeof(psyqo::Fragments::SimpleFragment<psyqo::Prim::GouraudTexturedTriangle>) +
-                                         sizeof(psyqo::Fragments::SimpleFragment<psyqo::Prim::TPage>) +
+                                         2 * sizeof(psyqo::Fragments::SimpleFragment<psyqo::Prim::TPage>) +
                                          2 * sizeof(CaptureTagWords);
     if (__builtin_expect(balloc.remaining() < kMaxTriangleBytes + (m_bumpSize >> 3), 0)) {
         RENDER_LOST(m_lost.full++);
@@ -948,61 +1013,83 @@ void psxsplash::Renderer::emitTriangle(const Tri& tri, const psyqo::Vertex& p0, 
     }
 #endif
     bool hasFog = fogIR[0] > 0 || fogIR[1] > 0 || fogIR[2] > 0;
+    // A blended triangle leaves the additive blend behind it as every other
+    // does. In the fog, one that is added or subtracted fades to nothing.
+    using Blend = psyqo::Prim::TPageAttr::SemiTrans;
+    const bool blended = tri.flags & BLEND_FLAG;
+    const Blend blend = blended ? tri.blendMode() : Blend::FullBackAndFullFront;
+    const bool restore = blend != Blend::FullBackAndFullFront;
+    const bool mixed = tri.flags & BLEND_MIXED_FLAG;
+    const bool fades = blended && !mixed && blend != Blend::HalfBackAndHalfFront;
 
+    // What draws after the triangle is inserted first, and so allocated first:
+    // a capture tag has to follow its primitive in memory.
     if (tri.isUntextured()) {
-        if (hasFog) {
+        if (hasFog && fades) {
+            cA = fogTexColor(cA, fogIR[0]);
+            cB = fogTexColor(cB, fogIR[1]);
+            cC = fogTexColor(cC, fogIR[2]);
+        } else if (hasFog) {
             cA = fogBlend(cA, fogIR[0], m_fog.color);
             cB = fogBlend(cB, fogIR[1], m_fog.color);
             cC = fogBlend(cC, fogIR[2], m_fog.color);
         }
-        auto& p = balloc.allocateFragment<psyqo::Prim::GouraudTriangle>();
-        p.primitive.pointA = p0; p.primitive.pointB = p1; p.primitive.pointC = p2;
-        p.primitive.setColorA(cA); p.primitive.setColorB(cB); p.primitive.setColorC(cC);
-        p.primitive.setOpaque();
 #if PSXSPLASH_FEATURE_SHINE
         if (env) insertShinePass(p0, p1, p2, *env, fogIR, false, ot, balloc, zIndex);
 #endif
+        if (restore) insertBlend(Blend::FullBackAndFullFront, ot, balloc, zIndex);
+        auto& p = balloc.allocateFragment<psyqo::Prim::GouraudTriangle>();
+        p.primitive.pointA = p0; p.primitive.pointB = p1; p.primitive.pointC = p2;
+        p.primitive.setColorA(cA); p.primitive.setColorB(cB); p.primitive.setColorC(cC);
+        if (blended) p.primitive.setSemiTrans();
+        else p.primitive.setOpaque();
         ot.insert(p, zIndex);
         if (m_tagOn) appendCaptureTag(p, sizeof(p), tri, zIndex, kCaptureTagMain, balloc);
+        // Drawn before it: an untextured primitive has no blend mode of its own.
+        if (blended) insertBlend(blend, ot, balloc, zIndex);
     } else if (hasFog) {
         psyqo::Color texA = fogTexColor(cA, fogIR[0]);
         psyqo::Color texB = fogTexColor(cB, fogIR[1]);
         psyqo::Color texC = fogTexColor(cC, fogIR[2]);
 
-        insertFogPass(tri, p0, p1, p2, uvOffset, fogIR, ot, balloc, zIndex);
+        if (!fades) insertFogPass(tri, p0, p1, p2, uvOffset, fogIR, blended && !mixed ? 1 : 0, ot, balloc, zIndex);
 
+#if PSXSPLASH_FEATURE_SHINE
+        if (env) insertShinePass(p0, p1, p2, *env, fogIR, !fades, ot, balloc, zIndex);
+#endif
+        if (restore) insertBlend(Blend::FullBackAndFullFront, ot, balloc, zIndex);
         auto& texP = balloc.allocateFragment<psyqo::Prim::GouraudTexturedTriangle>();
         texP.primitive.pointA = p0; texP.primitive.pointB = p1; texP.primitive.pointC = p2;
         texP.primitive.uvA.u = tri.uvA.u + uvOffset.u; texP.primitive.uvA.v = tri.uvA.v + uvOffset.v;
         texP.primitive.uvB.u = tri.uvB.u + uvOffset.u; texP.primitive.uvB.v = tri.uvB.v + uvOffset.v;
         texP.primitive.uvC.u = tri.uvC.u + uvOffset.u; texP.primitive.uvC.v = tri.uvC.v + uvOffset.v;
         texP.primitive.tpage = tri.tpage;
-        texP.primitive.tpage.set(psyqo::Prim::TPageAttr::FullBackAndFullFront);
+        texP.primitive.tpage.set(blend);
         psyqo::PrimPieces::ClutIndex clut(tri.clutX, tri.clutY);
         texP.primitive.clutIndex = clut;
         texP.primitive.setColorA(texA); texP.primitive.setColorB(texB); texP.primitive.setColorC(texC);
-        texP.primitive.setOpaque();
-#if PSXSPLASH_FEATURE_SHINE
-        if (env) insertShinePass(p0, p1, p2, *env, fogIR, true, ot, balloc, zIndex);
-#endif
+        if (blended) texP.primitive.setSemiTrans();
+        else texP.primitive.setOpaque();
         ot.insert(texP, zIndex);
         if (m_tagOn) appendCaptureTag(texP, sizeof(texP), tri, zIndex, kCaptureTagMain, balloc);
     } else {
 
+#if PSXSPLASH_FEATURE_SHINE
+        if (env) insertShinePass(p0, p1, p2, *env, fogIR, false, ot, balloc, zIndex);
+#endif
+        if (restore) insertBlend(Blend::FullBackAndFullFront, ot, balloc, zIndex);
         auto& p = balloc.allocateFragment<psyqo::Prim::GouraudTexturedTriangle>();
         p.primitive.pointA = p0; p.primitive.pointB = p1; p.primitive.pointC = p2;
         p.primitive.uvA.u = tri.uvA.u + uvOffset.u; p.primitive.uvA.v = tri.uvA.v + uvOffset.v;
         p.primitive.uvB.u = tri.uvB.u + uvOffset.u; p.primitive.uvB.v = tri.uvB.v + uvOffset.v;
         p.primitive.uvC.u = tri.uvC.u + uvOffset.u; p.primitive.uvC.v = tri.uvC.v + uvOffset.v;
         p.primitive.tpage = tri.tpage;
-        p.primitive.tpage.set(psyqo::Prim::TPageAttr::FullBackAndFullFront);
+        p.primitive.tpage.set(blend);
         psyqo::PrimPieces::ClutIndex clut(tri.clutX, tri.clutY);
         p.primitive.clutIndex = clut;
         p.primitive.setColorA(cA); p.primitive.setColorB(cB); p.primitive.setColorC(cC);
-        p.primitive.setOpaque();
-#if PSXSPLASH_FEATURE_SHINE
-        if (env) insertShinePass(p0, p1, p2, *env, fogIR, false, ot, balloc, zIndex);
-#endif
+        if (blended) p.primitive.setSemiTrans();
+        else p.primitive.setOpaque();
         ot.insert(p, zIndex);
         if (m_tagOn) appendCaptureTag(p, sizeof(p), tri, zIndex, kCaptureTagMain, balloc);
     }
@@ -2192,6 +2279,10 @@ void psxsplash::Renderer::RenderWithRooms(eastl::vector<GameObject*>& objects,
 // Skinned mesh rendering - per-vertex bone transforms via rtps()
 // ============================================================================
 
+psyqo::Matrix33 psxsplash::Renderer::s_composedRots[SKINMESH_MAX_BONES];
+psyqo::Vec3 psxsplash::Renderer::s_composedTrans[SKINMESH_MAX_BONES];
+psxsplash::BakedBoneMatrix psxsplash::Renderer::s_lerpedBones[SKINMESH_MAX_BONES];
+
 void psxsplash::Renderer::renderSkinnedObjects(
     eastl::vector<GameObject*>& objects,
     const psyqo::Vec3& cameraPosition,
@@ -2217,9 +2308,9 @@ void psxsplash::Renderer::renderSkinnedObjects(
     psyqo::Matrix33 identity = {};
     identity.vs[0].x.value = identity.vs[1].y.value = identity.vs[2].z.value = 4096;
 
-    static psyqo::Matrix33 composedRots[SKINMESH_MAX_BONES];
-    static psyqo::Vec3 composedTrans[SKINMESH_MAX_BONES];
-    static BakedBoneMatrix lerpedBones[SKINMESH_MAX_BONES];
+    psyqo::Matrix33* composedRots = s_composedRots;
+    psyqo::Vec3* composedTrans = s_composedTrans;
+    BakedBoneMatrix* lerpedBones = s_lerpedBones;
 
     for (int si = 0; si < m_skinCount; si++) {
         const SkinAnimSet& animSet = m_skinSets[si];

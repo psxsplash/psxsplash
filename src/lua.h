@@ -46,6 +46,11 @@ enum EventMask : uint32_t {
     EVENT_ON_TARGET_REACHED = 1 << 15,
     EVENT_ON_PATROL_POINT   = 1 << 16,
     EVENT_ON_PATH_BLOCKED   = 1 << 17,
+    EVENT_ON_INTERACT_ENTER = 1 << 18,
+    EVENT_ON_INTERACT_EXIT  = 1 << 19,
+    EVENT_ON_HIT            = 1 << 20,  // onCollision
+    EVENT_ON_HIT_END        = 1 << 21,  // onCollisionEnd
+    EVENT_ON_LEAVE_WALKABLE = 1 << 22,
 };
 
 class Lua {
@@ -92,6 +97,13 @@ class Lua {
     void OnNetEvent(int eventId, int arg) {
         onNetEventFunctionWrapper.callFunction(*this, eventId, arg);
     }
+    // A Lua event key of a cutscene or animation (TrackType::LuaEvent) was
+    // reached: the scene script's onTimelineEvent(id, arg). Called by the
+    // players from their tick (SceneManager::GameTick), after their own state
+    // for the tick is settled.
+    void OnTimelineEvent(int eventId, int arg) {
+        onTimelineEventFunctionWrapper.callFunction(*this, eventId, arg);
+    }
     // Reliable opaque application payload delivered to the scene script as a
     // binary string. The engine assigns it no meaning; games layer their own
     // protocol (lobbies, room lists, roles, votes) on top.
@@ -102,8 +114,13 @@ class Lua {
     // Event dispatchers - these check the bitmask before calling Lua    
     void OnCollideWithPlayer(GameObject* self);
     void OnInteract(GameObject* self);
+    void OnInteractEnter(GameObject* self);
+    void OnInteractExit(GameObject* self);
     void OnTriggerEnter(GameObject* trigger, GameObject* other);
     void OnTriggerExit(GameObject* trigger, GameObject* other);
+    void OnCollision(GameObject* self, GameObject* other);
+    void OnCollisionEnd(GameObject* self, GameObject* other);
+    void OnLeaveWalkable(GameObject* self);
     void OnTriggerEnterScript(int luaFileIndex, int triggerIndex);
     void OnTriggerExitScript(int luaFileIndex, int triggerIndex);
     void OnUpdate(GameObject* go, int32_t dt12);  // Per-object update (4.12 fp, 4096 = 1 frame)
@@ -223,6 +240,7 @@ class Lua {
     [[no_unique_address]] FunctionWrapper<3, typestring_is("onNetEvent")> onNetEventFunctionWrapper;
     [[no_unique_address]] FunctionWrapper<4, typestring_is("onNetData")> onNetDataFunctionWrapper;
     [[no_unique_address]] FunctionWrapper<5, typestring_is("onRoomChange")> onRoomChangeFunctionWrapper;
+    [[no_unique_address]] FunctionWrapper<6, typestring_is("onTimelineEvent")> onTimelineEventFunctionWrapper;
     
     // Object-level events
     [[no_unique_address]] FunctionWrapper<100, typestring_is("onCreate")> onCreateMethodWrapper;
@@ -236,6 +254,11 @@ class Lua {
     [[no_unique_address]] FunctionWrapper<108, typestring_is("onDisable")> onDisableMethodWrapper;
     [[no_unique_address]] FunctionWrapper<109, typestring_is("onButtonPress")> onButtonPressMethodWrapper;
     [[no_unique_address]] FunctionWrapper<110, typestring_is("onButtonRelease")> onButtonReleaseMethodWrapper;
+    [[no_unique_address]] FunctionWrapper<111, typestring_is("onInteractEnter")> onInteractEnterMethodWrapper;
+    [[no_unique_address]] FunctionWrapper<112, typestring_is("onInteractExit")> onInteractExitMethodWrapper;
+    [[no_unique_address]] FunctionWrapper<113, typestring_is("onCollision")> onCollisionMethodWrapper;
+    [[no_unique_address]] FunctionWrapper<114, typestring_is("onCollisionEnd")> onCollisionEndMethodWrapper;
+    [[no_unique_address]] FunctionWrapper<115, typestring_is("onLeaveWalkable")> onLeaveWalkableMethodWrapper;
     // Agent state-machine event wrappers (IDs 200-206)
     [[no_unique_address]] FunctionWrapper<200, typestring_is("onStateEnter")>    onStateEnterMethodWrapper;
     [[no_unique_address]] FunctionWrapper<201, typestring_is("onStateExit")>     onStateExitMethodWrapper;

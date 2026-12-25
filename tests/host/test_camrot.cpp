@@ -115,4 +115,64 @@ TEST(camrot_no_wrap_case_is_unchanged) {
     }
 }
 
+// transformTrackSub: the camera and object transform tracks' axis flags.
+
+const int16_t kStart[3] = {100, -200, 300};
+const int32_t kNow[3] = {40000, -50000, 60000};  // beyond int16: a kept axis passes through whole
+
+TEST(axes_no_flags_is_the_plain_blend) {
+    CutsceneKeyframe kf[2] = {key(10, 400, 0, -400), key(30, 800, 90, -100)};
+    for (uint16_t f = 0; f <= 31; f++) {
+        for (int angles = 0; angles < 2; angles++) {
+            int16_t want[3];
+            int32_t got[3];
+            if (angles) lerpCameraRotationSub(kf, 2, f, 512, kStart, want);
+            else lerpKeyframesSub(kf, 2, f, 512, kStart, want);
+            transformTrackSub(kf, 2, f, 512, 0, angles, kStart, kNow, got);
+            for (int i = 0; i < 3; i++) CHECK_EQ(got[i], (int32_t)want[i]);
+        }
+    }
+}
+
+TEST(axes_kept_axis_is_the_current_value) {
+    CutsceneKeyframe kf[1] = {key(0, 1, 2, 3)};
+    int32_t out[3];
+    transformTrackSub(kf, 1, 5, 0, TRACK_KEEP_X | TRACK_KEEP_Z, false, kStart, kNow, out);
+    CHECK_EQ(out[0], 40000);
+    CHECK_EQ(out[1], 2);
+    CHECK_EQ(out[2], 60000);
+}
+
+TEST(axes_relative_keys_add_to_the_start) {
+    CutsceneKeyframe kf[2] = {key(0, 0, 0, 0), key(20, 1000, -40, 32000)};
+    int32_t out[3];
+    transformTrackSub(kf, 2, 0, 0, TRACK_RELATIVE, false, kStart, kNow, out);
+    CHECK_EQ(out[0], 100);
+    CHECK_EQ(out[1], -200);
+    transformTrackSub(kf, 2, 10, 0, TRACK_RELATIVE, false, kStart, kNow, out);
+    CHECK_EQ(out[0], 600);
+    CHECK_EQ(out[1], -220);
+    transformTrackSub(kf, 2, 20, 0, TRACK_RELATIVE | TRACK_KEEP_Y, false, kStart, kNow, out);
+    CHECK_EQ(out[0], 1100);
+    CHECK_EQ(out[1], -50000);
+    CHECK_EQ(out[2], 32300);
+}
+
+TEST(axes_relative_late_first_key_leaves_from_the_start) {
+    CutsceneKeyframe kf[1] = {key(20, 200, 0, 0)};
+    int32_t out[3];
+    transformTrackSub(kf, 1, 0, 0, TRACK_RELATIVE, false, kStart, kNow, out);
+    CHECK_EQ(out[0], 100);
+    transformTrackSub(kf, 1, 10, 0, TRACK_RELATIVE, false, kStart, kNow, out);
+    CHECK_EQ(out[0], 200);
+}
+
+TEST(axes_relative_angle_turns_the_whole_way) {
+    // 270 deg of yaw is three quarters of a turn, not 90 back.
+    CutsceneKeyframe kf[2] = {key(0, 0, 0, 0), key(30, 0, deg(270), 0)};
+    int32_t out[3];
+    transformTrackSub(kf, 2, 15, 0, TRACK_RELATIVE, true, kStart, kNow, out);
+    CHECK_EQ(out[1], -200 + deg(135));
+}
+
 int main() { return psxsplash::test::runAll(); }
