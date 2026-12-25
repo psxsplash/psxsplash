@@ -146,7 +146,6 @@ bool AudioManager::loadClip(int clipIndex, const uint8_t *adpcmData,
   upload(addr, adpcmData, sizeBytes);
 
   m_clips[clipIndex].spuAddr = addr;
-  m_clips[clipIndex].size = sizeBytes;
   m_clips[clipIndex].sampleRate = sampleRate;
   m_clips[clipIndex].loop = loop;
   m_clips[clipIndex].loaded = true;
@@ -294,7 +293,6 @@ AudioManager::BankResult AudioManager::loadBank(const char *name, const uint8_t 
 
     AudioClip &c = m_clips[slot];
     c.spuAddr = addr;
-    c.size = bytes;
     c.sampleRate = clip.sampleRate;
     c.loop = clip.loop;
     c.loaded = true;

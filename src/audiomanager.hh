@@ -33,17 +33,17 @@ static constexpr uint16_t DEFAULT_FAR = 492;
 
 struct AudioClip {
   uint32_t spuAddr;
-  uint32_t size;
+  const char *name;  // a bank clip's, in its bank's name block
   uint16_t sampleRate;
-  bool loop;
-  bool loaded;
-  bool reverbSend;  // voices playing this clip feed the reverb (EON)
   uint16_t nearRaw;  // Audio.PlayAt's distances, 20.12
   uint16_t farRaw;
-  uint8_t bank;     // NO_BANK for a scene clip
   uint16_t generation;  // 0 for a scene clip (soundbank.hh, handles)
-  const char *name;    // a bank clip's, in its bank's name block
+  uint8_t bank;         // NO_BANK for a scene clip
+  bool loop : 1;
+  bool loaded : 1;
+  bool reverbSend : 1;  // voices playing this clip feed the reverb (EON)
 };
+static_assert(sizeof(void *) != 4 || sizeof(AudioClip) == 20, "MAX_AUDIO_CLIPS of these stay in RAM");
 
 struct SoundBank {
   char name[soundbank::kNameMax + 1];
