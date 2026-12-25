@@ -14,17 +14,8 @@ constexpr int32_t wholeToFp12(lua_Number n) {
 
 /**
  * Whether the value at idx is a FixedPoint, for any kind of value.
- *
- * psyqo::Lua::isFixedPoint() used to pop two values it had not pushed when a
- * table had no metatable. The metatable is checked here first, so it does not
- * matter which psyqo-lua this is built with.
  */
-inline bool IsFixedPointSafe(psyqo::Lua& lua, int idx) {
-    if (!lua.isTable(idx)) return false;
-    if (lua.getMetatable(idx) == 0) return false;  // no metatable -> not a FixedPoint
-    lua.pop(1);                                     // drop the metatable pushed by the probe
-    return lua.isFixedPoint(idx);
-}
+inline bool IsFixedPointSafe(psyqo::Lua& lua, int idx) { return lua.isFixedPoint(idx); }
 
 class SceneManager;  // Forward declaration
 class CutscenePlayer;  // Forward declaration
