@@ -2067,7 +2067,7 @@ int LuaAPI::Entity_SetParent(lua_State* L)
 
 void LuaAPI::PushVec3(psyqo::Lua& L, psyqo::FixedPoint<12> x,
                       psyqo::FixedPoint<12> y, psyqo::FixedPoint<12> z) {
-    L.newTable();
+    L.createTable(0, 3);
     L.push(x);
     L.setField(-2, "x");
     L.push(y);
@@ -3115,7 +3115,7 @@ void LuaAPI::ResetFrameCount() {
 }
 
 void LuaAPI::PushActor(psyqo::Lua& L, uint16_t actorId) {
-    L.newTable();
+    L.createTable(0, 1);
     L.pushNumber(actorId);
     L.setField(-2, "__actor_id");
 }
