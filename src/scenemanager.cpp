@@ -334,6 +334,18 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
     Renderer::GetInstance().SetShadowFloor(&m_navRegions);
 #endif
 
+#if PSXSPLASH_FEATURE_TERRAIN
+    m_terrainCount = 0;
+    if (sceneSetup.terrainTableOffset) {
+        const char* problem = terrain::validateTable(splashpackData, sceneSetup.terrainTableOffset, m_currentSceneSize,
+                                                     uint16_t(m_gameObjects.size()));
+        psyqo::Kernel::assert(problem == nullptr, problem ? problem : "");
+        m_terrainCount = terrain::load(splashpackData, sceneSetup.terrainTableOffset, m_terrains);
+    }
+    Renderer::GetInstance().SetTerrains(m_terrains, m_terrainCount);
+    m_navRegions.setTerrains(m_terrains, m_terrainCount, m_gameObjects.data());
+#endif
+
 #if PSXSPLASH_FEATURE_SHINE
     // Shine (v30+): the renderer finds an object's record by its index.
     {
@@ -2550,6 +2562,10 @@ void psxsplash::SceneManager::clearScene() {
 #if PSXSPLASH_FEATURE_SHADOWS
     m_shadowCount = 0;
     Renderer::GetInstance().SetShadows(nullptr, 0);
+#endif
+#if PSXSPLASH_FEATURE_TERRAIN
+    Renderer::GetInstance().SetTerrains(nullptr, 0);
+    m_terrainCount = 0;
 #endif
 #if PSXSPLASH_FEATURE_SHINE
     Renderer::GetInstance().SetShine(nullptr, nullptr, 0);

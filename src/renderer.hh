@@ -25,6 +25,7 @@
 #include "shadowmath.hh"
 #include "shinemath.hh"
 #include "skinmesh.hh"
+#include "terrain.hh"
 #include "triclip.hh"
 
 namespace psxsplash {
@@ -207,6 +208,11 @@ class Renderer final {
     /// The floor shadows land on. nullptr (or nav not loaded) puts each blob
     /// flat under its object's bounds.
     void SetShadowFloor(const NavRegionSystem* nav) { m_shadowNav = nav; }
+#endif
+
+#if PSXSPLASH_FEATURE_TERRAIN
+    /// The scene's heightmap terrains (terrain.hh). nullptr / 0 draws none.
+    void SetTerrains(const Terrain* terrains, int count) { m_terrains = terrains; m_terrainCount = count; }
 #endif
 
 #if PSXSPLASH_FEATURE_SHINE
@@ -396,6 +402,29 @@ class Renderer final {
     void prepareShadows(eastl::vector<GameObject*>& objects, const psyqo::Vec3& cameraPosition, int32_t fogFarSZ);
     // After the meshes: the blobs prepareShadows kept.
     void renderShadows(OT& ot, Balloc& balloc);
+#endif
+
+#if PSXSPLASH_FEATURE_TERRAIN
+    const Terrain* m_terrains = nullptr;
+    int m_terrainCount = 0;
+    static constexpr int kMaxTerrainPatches = 128;
+    TerrainPatch m_terrainPatches[kMaxTerrainPatches];
+    void renderTerrains(eastl::vector<GameObject*>& objects, const Frustum& frustum, int32_t fogFarSZ, OT& ot,
+                        Balloc& balloc);
+    // baseX, baseZ: what the GTE's translation stands for, from the grid's corner.
+    void renderTerrainPatch(const Terrain& t, const TerrainPatch& patch, int32_t baseX, int32_t baseZ,
+                            psyqo::PrimPieces::UVCoords scroll, int32_t fogFarSZ, OT& ot, Balloc& balloc);
+    // A quad processTriangle draws: its corners in drawing order.
+    struct SlowQuad {
+        const TerrainLayer* layer;
+        uint32_t rgb[4];
+        int16_t x[4], y[4], z[4];
+        uint8_t u[4], v[4];
+        uint8_t id[4];  // equal for corners a coarse side folded together
+    };
+    __attribute__((noinline)) void drawSlowTerrainQuad(const SlowQuad& q, int32_t fogFarSZ, OT& ot, Balloc& balloc);
+    __attribute__((noinline)) void tagTerrainQuad(psyqo::Fragments::ChainEntry& frag, unsigned bytes, int quad, int32_t zIndex,
+                                                  Balloc& balloc, int kind = kCaptureTagMain);
 #endif
 
 #if PSXSPLASH_FEATURE_SHINE

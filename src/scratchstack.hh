@@ -37,4 +37,25 @@ static inline void callOnStack(uintptr_t top, F&& f) {
     psxsplash_callOnStack(&callOnStackThunk<T>, &f, top);
 }
 
+// Where the RAM stack was when the scratchpad run started.
+inline uintptr_t s_ramSp;
+
+// f() with the stack in the scratchpad.
+template <typename F>
+inline void onScratchpadStack(F&& f) {
+    if (onScratchpad()) {
+        f();
+        return;
+    }
+    s_ramSp = (currentSp() - 64) & ~uintptr_t(7);
+    callOnStack(SCRATCHPAD_TOP, f);
+}
+
+// f() back on the RAM stack, for the paths too deep for the scratchpad.
+template <typename F>
+inline void offScratchpad(F&& f) {
+    if (onScratchpad()) callOnStack(s_ramSp, f);
+    else f();
+}
+
 }  // namespace psxsplash

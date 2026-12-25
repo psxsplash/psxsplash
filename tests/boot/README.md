@@ -100,6 +100,14 @@ from the start and the red one only after that. Build it with
 
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-rooms 'BOOT OK: rooms'
 
+`fixture-terrain/` (splashpack v36) has a player on a 32 x 32 cell heightmap terrain with a slab over
+it. A script puts the player down on eight spots of the ground and on the slab, moves the terrain and
+does the eight again, and prints `BOOT OK: terrain` when the player stood on the grid's triangles
+every time, within 5 cm. Build it with `splashpack-cli build tests/boot/scene/terrain.scene -o <dir>`
+and copy the three files:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-terrain 'BOOT OK: terrain'
+
 A fourth, `fixture-movie/`, plays `CLIP` with `Movie.Play`, then `TV` on a crate with
 `Movie.PlayOn`, and prints `BOOT OK: movies`. Movies stream off the drive (over PCdrv, off a disc of movies in it, as SplashEdit's Play mounts), and
 the engine finds `MOVIES/CLIP.STR` as a stream entry of the archive (raw Form 2 sectors, so its
