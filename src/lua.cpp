@@ -43,7 +43,7 @@ static int gameobjectGetPosition(psyqo::Lua L) {
 
     auto go = L.toUserdata<psxsplash::GameObject>(1);
 
-    L.newTable();
+    L.createTable(0, 3);
     L.push(go->position.x);
     L.setField(2, "x");
     L.push(go->position.y);
@@ -103,7 +103,7 @@ static int gameobjectGetRotation(psyqo::Lua L) {
     int32_t sinZ = -go->rotation.vs[0].y.raw();
     int32_t cosZ = go->rotation.vs[0].x.raw();
 
-    L.newTable();
+    L.createTable(0, 3);
     L.push(psxsplash::LuaUtility::ToFp12(psyqo::atan2(sinX, cosX)));
     L.setField(2, "x");
     L.push(psxsplash::LuaUtility::ToFp12(psyqo::atan2(sinY, cosY)));
@@ -456,6 +456,9 @@ void psxsplash::Lua::RegisterGameObject(GameObject* go, uint16_t actorId) {
                 if (onButtonReleaseMethodWrapper.resolveGlobal(L))       eventMask |= EVENT_ON_BUTTON_RELEASE;
                 if (onInteractEnterMethodWrapper.resolveGlobal(L))       eventMask |= EVENT_ON_INTERACT_ENTER;
                 if (onInteractExitMethodWrapper.resolveGlobal(L))        eventMask |= EVENT_ON_INTERACT_EXIT;
+                if (onCollisionMethodWrapper.resolveGlobal(L))           eventMask |= EVENT_ON_HIT;
+                if (onCollisionEndMethodWrapper.resolveGlobal(L))        eventMask |= EVENT_ON_HIT_END;
+                if (onLeaveWalkableMethodWrapper.resolveGlobal(L))       eventMask |= EVENT_ON_LEAVE_WALKABLE;
                 // Agent events
                 if (onStateEnterMethodWrapper.resolveGlobal(L))     eventMask |= EVENT_ON_STATE_ENTER;
                 if (onStateExitMethodWrapper.resolveGlobal(L))      eventMask |= EVENT_ON_STATE_EXIT;
@@ -520,6 +523,21 @@ void psxsplash::Lua::OnTriggerEnter(GameObject* trigger, GameObject* other) {
 void psxsplash::Lua::OnTriggerExit(GameObject* trigger, GameObject* other) {
     if (!hasEvent(trigger, EVENT_ON_TRIGGER_EXIT)) return;
     onTriggerExitMethodWrapper.callMethod(*this, trigger, other);
+}
+
+void psxsplash::Lua::OnCollision(GameObject* self, GameObject* other) {
+    if (!hasEvent(self, EVENT_ON_HIT)) return;
+    onCollisionMethodWrapper.callMethod(*this, self, other);
+}
+
+void psxsplash::Lua::OnCollisionEnd(GameObject* self, GameObject* other) {
+    if (!hasEvent(self, EVENT_ON_HIT_END)) return;
+    onCollisionEndMethodWrapper.callMethod(*this, self, other);
+}
+
+void psxsplash::Lua::OnLeaveWalkable(GameObject* self) {
+    if (!hasEvent(self, EVENT_ON_LEAVE_WALKABLE)) return;
+    onLeaveWalkableMethodWrapper.callMethod(*this, self);
 }
 
 void psxsplash::Lua::OnTriggerEnterScript(int luaFileIndex, int triggerIndex) {

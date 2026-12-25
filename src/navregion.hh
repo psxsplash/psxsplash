@@ -18,6 +18,7 @@
 #include "features.hh"
 #include "gameobject.hh"
 #include "terrain.hh"
+#include "platformmath.hh"
 
 namespace psxsplash {
 
@@ -196,6 +197,16 @@ public:
     /// allowing the player to leave the region through those edges.
     void clampToRegionSelective(int32_t& x, int32_t& z, uint16_t regionIndex) const;
 
+    /// True if a player at (x, z), just past `regionIndex`'s outline, stays on
+    /// its storey: `below` is more than playerHeight lower and the edge there is
+    /// no walk-off. Two regions one over the other are at least that far apart.
+    /// Not if its feet are that far below already: then it is not on this one.
+    bool keepsStorey(int32_t x, int32_t z, int32_t feet, uint16_t regionIndex, uint16_t below, int32_t playerHeight) const;
+
+    /// platformmath::cross on this scene's regions. None in a scene without
+    /// platforms.
+    platformmath::Gap crossGap(platformmath::Step& step) const;
+
     /// True if the region has the platform flag set.
     bool isRegionPlatform(uint16_t regionIndex) const;
 
@@ -212,6 +223,7 @@ public:
     const Terrain* m_terrains = nullptr;
     int m_terrainCount = 0;
     const GameObject* const* m_objects = nullptr;
+    bool m_hasPlatforms = false;
 
     /// Point-in-convex-polygon test (XZ plane).
     /// Uses cross-product sign consistency (all edges same winding).

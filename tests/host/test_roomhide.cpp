@@ -78,4 +78,15 @@ TEST(set_room_state_keeps_counts) {
     CHECK_EQ(states[0], ROOM_NORMAL); CHECK_EQ(states[1], ROOM_NORMAL); CHECK_EQ(states[2], ROOM_NORMAL);
 }
 
+TEST(rooms_load_in_their_start_state) {
+    struct R { uint8_t startState; };
+    const R rooms[4] = {{ROOM_HIDDEN}, {ROOM_FORCED}, {ROOM_NORMAL}, {7}};  // 7: from a newer pack
+    uint8_t states[4] = {0, 0, 0, 0};
+    int hidden = 0, forced = 0;
+    loadRoomStates(rooms, 4, states, hidden, forced);
+    CHECK_EQ(states[0], ROOM_HIDDEN); CHECK_EQ(states[1], ROOM_FORCED);
+    CHECK_EQ(states[2], ROOM_NORMAL); CHECK_EQ(states[3], ROOM_NORMAL);
+    CHECK_EQ(hidden, 1); CHECK_EQ(forced, 1);
+}
+
 int main() { return psxsplash::test::runAll(); }

@@ -29,10 +29,15 @@ struct SPLASHPACKCollider {
     int32_t minX, minY, minZ;
     int32_t maxX, maxY, maxZ;
     // Collision metadata (8 bytes)
+    // 1 = solid to the player. 0 = a hit box (hitbox.hh): layerMask and hits are
+    // its groups and the groups it hits, shape is its shape. An engine without
+    // hit boxes reads a 0 as a collider that does nothing.
     uint8_t collisionType;
     uint8_t layerMask;
     uint16_t gameObjectIndex;
-    uint32_t padding;
+    uint8_t hits;
+    uint8_t shape;
+    uint16_t padding;
 };
 static_assert(sizeof(SPLASHPACKCollider) == 32, "SPLASHPACKCollider must be 32 bytes");
 
@@ -137,6 +142,8 @@ struct SplashpackSceneSetup {
         uint32_t sizeBytes;
         uint16_t sampleRate;
         bool loop;
+        uint16_t nearRaw;   // Audio.PlayAt's distances, 20.12; both 0 = the engine's
+        uint16_t farRaw;
         const char* name;   // Points into splashpack data (null-terminated)
     };
     eastl::vector<AudioClipSetup> audioClips;
@@ -232,7 +239,7 @@ struct SplashpackSceneSetup {
     uint32_t streamTableOffset = 0;
 
     // --- v28 ---
-    /// The shadow table (shadowmath.hh: u16 count, u16 pad, ShadowRecords),
+    /// The shadow table (shadowmath.hh: u16 count, the sun's slopes, ShadowRecords),
     /// or nullptr when the scene has no shadows.
     const uint8_t* shadowTable = nullptr;
 

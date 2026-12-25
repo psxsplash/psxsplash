@@ -67,6 +67,7 @@ struct SkinAnimState {
     uint16_t subFrame;             // 0..4095 (0.12 fixed-point) fraction between currentFrame and next
     uint8_t  currentClip;
     bool     playing;
+    bool     paused;               // held where it is, crossfade included (SkinnedAnim.Pause)
     bool     loop;                 // runtime loop override (set by Lua Play call)
     uint8_t  prevClip;             // crossfade source clip (valid while fadeLength > 0)
     int      luaCallbackRef;       // Lua registry reference, LUA_NOREF = none

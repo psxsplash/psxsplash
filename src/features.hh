@@ -63,6 +63,9 @@
 #ifndef PSXSPLASH_FEATURE_PARTICLES
 #define PSXSPLASH_FEATURE_PARTICLES 1  // billboard particle emitters: Particles.*
 #endif
+#ifndef PSXSPLASH_FEATURE_MUSIC
+#define PSXSPLASH_FEATURE_MUSIC 1      // XM songs on the SPU: Music.*
+#endif
 
 #if PSXSPLASH_FEATURE_PARTICLES && !PSXSPLASH_FEATURE_SPRITES
 #error "PSXSPLASH_FEATURE_PARTICLES needs PSXSPLASH_FEATURE_SPRITES: particles are cut from sprite sheets"
