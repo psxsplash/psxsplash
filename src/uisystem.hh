@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 #include "uiblend.hh"
+#include "uitriangle.hh"
 #include "renderer.hh"
 #include <psyqo/font.hh>
 #include <psyqo/gpu.hh>
@@ -33,6 +34,7 @@ enum class UIElementType : uint8_t {
     Text     = 2,
     Progress = 3,
     Line     = 4,
+    Triangle = 5,
 };
 
 /// A UI image is a rectangle of the VRAM atlas drawn at the element's rect.
@@ -69,6 +71,12 @@ struct UILineData {
     uint8_t colorR, colorG, colorB;
 };
 
+/// A Triangle: its record in the splashpack and the texels it is drawn with.
+struct UITriangleRef {
+    const UITriangleData* data;
+    uitriangle::Texels texels;
+};
+
 struct UIElement {
     UIElementType type;
     bool          visible;
@@ -78,9 +86,12 @@ struct UIElement {
     uint8_t anchorMinX, anchorMinY, anchorMaxX, anchorMaxY; // 8.8 fixed
     uint8_t colorR, colorG, colorB;
     UIBlend blend;             // every type but system-font Text; see uiblend.hh
-    union { UIImageData image; UIProgressData progress; UITextData textData; UILineData lineData;  };
+    union { UIImageData image; UIProgressData progress; UITextData textData; UILineData lineData;
+            UITriangleRef triangle; };
     char textBuf[UI_TEXT_BUF]; // UIText: mutable, starts with default
 };
+
+static_assert(sizeof(void*) != 4 || sizeof(UIElement) == 108, "UIElement size, budgeted per authored element");
 
 struct UICanvas {
     const char* name;
@@ -175,6 +186,10 @@ public:
 
     // Raw accessors for loading-screen direct rendering
     const UIImageData* getImageData(int handle) const;
+    /// A Triangle's record and its shape on screen; false for any other element
+    /// and for a triangle that cannot be drawn.
+    bool getTriangle(int handle, const UITriangleData*& data, uitriangle::Shape& shape);
+    UIBlend getBlend(int handle) const;
     const UIFontDesc* getFontDesc(int fontIdx) const; // fontIdx = 0-based custom font index
     uint8_t getTextFontIndex(int handle) const;
 
@@ -204,6 +219,9 @@ private:
     void resolveLayout(const UIElement& el,
                        int16_t& outX, int16_t& outY,
                        int16_t& outW, int16_t& outH) const;
+
+    /// A Triangle's shape in its resolved rect; false when it cannot be drawn.
+    bool resolveTriangle(UIElement& el, int16_t x, int16_t y, int16_t w, int16_t h, uitriangle::Shape& shape);
 
     void renderElement(UIElement& el,
                        Renderer::OT& ot,

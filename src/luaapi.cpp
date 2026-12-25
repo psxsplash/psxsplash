@@ -9,6 +9,7 @@
 #include "animation.hh"
 #include "skinmesh.hh"
 #include "sio1.hh"
+#include "songplayer.hh"
 #include "spritesystem.hh"
 #include "tilesystem.hh"
 #include "particlesystem.hh"
@@ -348,6 +349,12 @@ void LuaAPI::RegisterAll(psyqo::Lua& L, SceneManager* scene, CutscenePlayer* cut
     L.push(Entity_IsActive);
     L.setField(-2, "IsActive");
     
+    L.push(Entity_SetVisible);
+    L.setField(-2, "SetVisible");
+    
+    L.push(Entity_IsVisible);
+    L.setField(-2, "IsVisible");
+    
     L.push(Entity_GetPosition);
     L.setField(-2, "GetPosition");
     
@@ -610,6 +617,15 @@ void LuaAPI::RegisterAll(psyqo::Lua& L, SceneManager* scene, CutscenePlayer* cut
     L.push(Audio_Play);
     L.setField(-2, "Play");
     
+    L.push(Audio_PlayAt);
+    L.setField(-2, "PlayAt");
+    
+    L.push(Audio_Attach);
+    L.setField(-2, "Attach");
+    
+    L.push(Audio_Detach);
+    L.setField(-2, "Detach");
+    
     L.push(Audio_Find);
     L.setField(-2, "Find");
     
@@ -738,6 +754,15 @@ void LuaAPI::RegisterAll(psyqo::Lua& L, SceneManager* scene, CutscenePlayer* cut
     
     L.push(Scene_GetIndex);
     L.setField(-2, "GetIndex");
+
+    L.push(Scene_Spawn);
+    L.setField(-2, "Spawn");
+
+    L.push(Scene_Despawn);
+    L.setField(-2, "Despawn");
+
+    L.push(Scene_PoolCount);
+    L.setField(-2, "PoolCount");
     
     L.setGlobal("Scene");
 
@@ -819,10 +844,45 @@ void LuaAPI::RegisterAll(psyqo::Lua& L, SceneManager* scene, CutscenePlayer* cut
     
     L.push(Cutscene_IsPlaying);
     L.setField(-2, "IsPlaying");
+
+    L.push(Cutscene_Pause);
+    L.setField(-2, "Pause");
+
+    L.push(Cutscene_Resume);
+    L.setField(-2, "Resume");
+
+    L.push(Cutscene_IsPaused);
+    L.setField(-2, "IsPaused");
     
     L.setGlobal("Cutscene");
 #else
     RegisterCompiledOut(L, "Cutscene", "cutscene");
+#endif
+
+#if PSXSPLASH_FEATURE_MUSIC
+    // ========================================================================
+    // MUSIC API
+    // ========================================================================
+    L.newTable();
+
+    L.push(Music_Play);
+    L.setField(-2, "Play");
+
+    L.push(Music_Stop);
+    L.setField(-2, "Stop");
+
+    L.push(Music_SetVolume);
+    L.setField(-2, "SetVolume");
+
+    L.push(Music_IsPlaying);
+    L.setField(-2, "IsPlaying");
+
+    L.push(Music_Position);
+    L.setField(-2, "Position");
+
+    L.setGlobal("Music");
+#else
+    RegisterCompiledOut(L, "Music", "music");
 #endif
 
 #if PSXSPLASH_FEATURE_MOVIE
@@ -872,6 +932,15 @@ void LuaAPI::RegisterAll(psyqo::Lua& L, SceneManager* scene, CutscenePlayer* cut
     L.push(Animation_IsPlaying);
     L.setField(-2, "IsPlaying");
 
+    L.push(Animation_Pause);
+    L.setField(-2, "Pause");
+
+    L.push(Animation_Resume);
+    L.setField(-2, "Resume");
+
+    L.push(Animation_IsPaused);
+    L.setField(-2, "IsPaused");
+
     L.setGlobal("Animation");
 #else
     RegisterCompiledOut(L, "Animation", "cutscene");
@@ -891,6 +960,15 @@ void LuaAPI::RegisterAll(psyqo::Lua& L, SceneManager* scene, CutscenePlayer* cut
 
     L.push(SkinnedAnim_IsPlaying);
     L.setField(-2, "IsPlaying");
+
+    L.push(SkinnedAnim_Pause);
+    L.setField(-2, "Pause");
+
+    L.push(SkinnedAnim_Resume);
+    L.setField(-2, "Resume");
+
+    L.push(SkinnedAnim_IsPaused);
+    L.setField(-2, "IsPaused");
 
     L.push(SkinnedAnim_GetClip);
     L.setField(-2, "GetClip");
@@ -972,6 +1050,47 @@ void LuaAPI::RegisterAll(psyqo::Lua& L, SceneManager* scene, CutscenePlayer* cut
     L.setField(-2, "IsEnabled");
 
     L.setGlobal("Trigger");
+
+    // ========================================================================
+    // COLLISION API
+    // ========================================================================
+    L.newTable();
+
+    L.push(Collision_GetGroups);
+    L.setField(-2, "GetGroups");
+
+    L.push(Collision_SetGroups);
+    L.setField(-2, "SetGroups");
+
+    L.push(Collision_GetHits);
+    L.setField(-2, "GetHits");
+
+    L.push(Collision_SetHits);
+    L.setField(-2, "SetHits");
+
+    L.push(Collision_InGroup);
+    L.setField(-2, "InGroup");
+
+    L.push(Collision_IsTouching);
+    L.setField(-2, "IsTouching");
+
+    L.setGlobal("Collision");
+
+    {
+        static const struct {
+            const char* name;
+            uint8_t bit;
+        } kGroups[] = {
+            {"A", 0x01}, {"B", 0x02}, {"C", 0x04}, {"D", 0x08},
+            {"E", 0x10}, {"F", 0x20}, {"G", 0x40}, {"Player", HitBoxes::HITS_PLAYER},
+        };
+        L.newTable();
+        for (auto& g : kGroups) {
+            L.pushNumber(g.bit);
+            L.setField(-2, g.name);
+        }
+        L.setGlobal("CollisionGroup");
+    }
 #endif
 
 #if PSXSPLASH_FEATURE_UI
@@ -1229,6 +1348,17 @@ void LuaAPI::RegisterAll(psyqo::Lua& L, SceneManager* scene, CutscenePlayer* cut
     L.push(Player_GetRotation);
     L.setField(-2, "GetRotation");
 
+    L.push(Player_SetMoveYaw);
+    L.setField(-2, "SetMoveYaw");
+    L.push(Player_GetMoveDirection);
+    L.setField(-2, "GetMoveDirection");
+    L.push(Player_IsGrounded);
+    L.setField(-2, "IsGrounded");
+    L.push(Player_GetVerticalSpeed);
+    L.setField(-2, "GetVerticalSpeed");
+    L.push(Player_SetVerticalSpeed);
+    L.setField(-2, "SetVerticalSpeed");
+
     L.push(Player_SetAction);
     L.setField(-2, "SetAction");
     L.push(Player_GetAction);
@@ -1428,6 +1558,28 @@ int LuaAPI::Entity_IsActive(lua_State* L) {
     return 1;
 }
 
+int LuaAPI::Entity_SetVisible(lua_State* L) {
+    psyqo::Lua lua(L);
+    if (!lua.isTable(1)) return 0;
+    lua.getField(1, "__cpp_ptr");
+    auto go = lua.toUserdata<GameObject>(-1);
+    lua.pop();
+    if (go) go->setVisible(lua.toBoolean(2));
+    return 0;
+}
+
+int LuaAPI::Entity_IsVisible(lua_State* L) {
+    psyqo::Lua lua(L);
+    GameObject* go = nullptr;
+    if (lua.isTable(1)) {
+        lua.getField(1, "__cpp_ptr");
+        go = lua.toUserdata<GameObject>(-1);
+        lua.pop();
+    }
+    lua.push(go && go->isVisible());
+    return 1;
+}
+
 int LuaAPI::Entity_GetPosition(lua_State* L) {
     psyqo::Lua lua(L);
     
@@ -1492,6 +1644,15 @@ int LuaAPI::Entity_GetRotationY(lua_State* L) {
     return 1;
 }
 
+// Entity.SetRotationY and Scene.Spawn's rotation: the angle arrives in 20.12
+// and the matrix wants a FixedPoint<10> Angle.
+static void setRotationY(GameObject* go, psyqo::FixedPoint<12> fp12) {
+    psyqo::Angle angle;
+    angle.value = fp12.value >> 2;
+    go->rotation = psxsplash::transposeMatrix33(
+        psyqo::SoftMath::generateRotationMatrix33(angle, psyqo::SoftMath::Axis::Y, s_trig));
+}
+
 int LuaAPI::Entity_SetRotationY(lua_State* L) {
     psyqo::Lua lua(L);
 
@@ -1504,11 +1665,7 @@ int LuaAPI::Entity_SetRotationY(lua_State* L) {
     if (!go) return 0;
 
     // Accept FixedPoint or number, convert to Angle (FixedPoint<10>)
-    psyqo::FixedPoint<12> fp12 = readFP(lua, 2);
-    psyqo::Angle angle;
-    angle.value = fp12.value >> 2;
-    go->rotation = psxsplash::transposeMatrix33(
-        psyqo::SoftMath::generateRotationMatrix33(angle, psyqo::SoftMath::Axis::Y, s_trig));
+    setRotationY(go, readFP(lua, 2));
     return 0;
 }
 
@@ -1938,7 +2095,7 @@ int LuaAPI::Entity_SetParent(lua_State* L)
 
 void LuaAPI::PushVec3(psyqo::Lua& L, psyqo::FixedPoint<12> x,
                       psyqo::FixedPoint<12> y, psyqo::FixedPoint<12> z) {
-    L.newTable();
+    L.createTable(0, 3);
     L.push(x);
     L.setField(-2, "x");
     L.push(y);
@@ -2986,7 +3143,7 @@ void LuaAPI::ResetFrameCount() {
 }
 
 void LuaAPI::PushActor(psyqo::Lua& L, uint16_t actorId) {
-    L.newTable();
+    L.createTable(0, 1);
     L.pushNumber(actorId);
     L.setField(-2, "__actor_id");
 }
@@ -3093,9 +3250,8 @@ int LuaAPI::Actor_GetName(lua_State* L) {
 /// R3000 with no tuning.
 ///
 /// Every 2D caller then immediately did the same dance on the way out, reading
-/// `._raw` and shifting down 12 by hand because FixedPoint's :toNumber() is
-/// unreachable (the metatable sets no __index). This returns what they actually
-/// wanted in the first place: two numbers, no garbage.
+/// `._raw` and shifting down 12 by hand. This returns what they actually wanted
+/// in the first place: two numbers, no garbage.
 int LuaAPI::Actor_GetPositionXZ(lua_State* L) {
     psyqo::Lua lua(L);
     if (!s_sceneManager) {
@@ -3819,28 +3975,20 @@ int LuaAPI::Screen_IsFading(lua_State* L) {
 // AUDIO API IMPLEMENTATION
 // ============================================================================
 
+// The clip of argument 1, a number (index) or a string (name lookup) like Entity.Find, or -1.
+static int clipArg(psyqo::Lua& lua, psxsplash::SceneManager* scene) {
+    if (!scene) return -1;
+    // Check isNumber FIRST - in Lua, numbers pass isString too.
+    if (lua.isNumber(1)) return static_cast<int>(lua.toNumber(1));
+    if (lua.isString(1)) return scene->findAudioClipByName(lua.toString(1));
+    return -1;
+}
+
 int LuaAPI::Audio_Play(lua_State* L) {
     psyqo::Lua lua(L);
 
-    if (!s_sceneManager) {
-        lua.pushNumber(-1);
-        return 1;
-    }
-
-    int soundId = -1;
-
-    // Accept number (index) or string (name lookup) like Entity.Find
-    // Check isNumber FIRST - in Lua, numbers pass isString too.
-    if (lua.isNumber(1)) {
-        soundId = static_cast<int>(lua.toNumber(1));
-    } else if (lua.isString(1)) {
-        const char* name = lua.toString(1);
-        soundId = s_sceneManager->findAudioClipByName(name);
-        if (soundId < 0) {
-            lua.pushNumber(-1);
-            return 1;
-        }
-    } else {
+    const int soundId = clipArg(lua, s_sceneManager);
+    if (soundId < 0) {
         lua.pushNumber(-1);
         return 1;
     }
@@ -3851,6 +3999,100 @@ int LuaAPI::Audio_Play(lua_State* L) {
     int voice = s_sceneManager->getAudio().play(soundId, volume, pan);
     lua.pushNumber(voice);
     return 1;
+}
+
+static bool streq(const char* a, const char* b);
+
+// Where a sound comes from: an entity, the player, or the point of a Vec3, read into point. Null for
+// anything else.
+const psyqo::Vec3* LuaAPI::soundSourceArg(psyqo::Lua& lua, int idx, psyqo::Vec3& point, bool& follow) {
+    follow = false;
+    if (!s_sceneManager || !lua.isTable(idx)) return nullptr;
+    lua.getField(idx, "__cpp_ptr");
+    GameObject* go = lua.toUserdata<GameObject>(-1);
+    lua.pop();
+    // A handle of Actor.Find has only its id.
+    if (!go) {
+        const uint16_t actor = ReadActorId(lua, idx);
+        if (s_sceneManager->isPlayerActor(actor)) {
+            follow = true;
+            return &s_sceneManager->getPlayerActorPosition();
+        }
+        go = s_sceneManager->getActorGameObject(actor);
+    }
+    if (go) {
+        // One that is off may be somewhere else when it is on again.
+        follow = go->isActive();
+        return &go->position;
+    }
+    lua.getField(idx, "x");
+    const bool isPoint = lua.isNumber(-1) || IsFixedPointSafe(lua, -1);
+    lua.pop();
+    if (!isPoint) return nullptr;
+    ReadVec3(lua, idx, point.x, point.y, point.z);
+    return &point;
+}
+
+int LuaAPI::Audio_PlayAt(lua_State* L) {
+    psyqo::Lua lua(L);
+
+    const int soundId = clipArg(lua, s_sceneManager);
+    psyqo::Vec3 point;
+    bool follow;
+    const psyqo::Vec3* at = soundSourceArg(lua, 2, point, follow);
+    AudioManager::PlaceParams params = {.nearRaw = 0, .farRaw = 0, .volume = 100, .squared = false, .pan = true};
+    if (soundId < 0 || !at || !s_sceneManager->getAudio().getClipDistances(soundId, params.nearRaw, params.farRaw)) {
+        lua.pushNumber(-1);
+        return 1;
+    }
+
+    if (lua.isTable(3)) {
+        lua.getField(3, "near");
+        const bool hasNear = !lua.isNil(-1);
+        if (hasNear) params.nearRaw = readFP(lua, -1).value;
+        lua.pop();
+        lua.getField(3, "far");
+        const bool hasFar = !lua.isNil(-1);
+        if (hasFar) params.farRaw = readFP(lua, -1).value;
+        lua.pop();
+        // One that leaves no room for the clip's other one moves it: far is 6 times near.
+        if (params.nearRaw >= params.farRaw && hasNear != hasFar) {
+            if (hasFar) {
+                params.nearRaw = params.farRaw / 6;
+            } else {
+                params.farRaw = params.nearRaw > INT32_MAX / 6 ? INT32_MAX : params.nearRaw * 6;
+            }
+        }
+        lua.getField(3, "volume");
+        if (!lua.isNil(-1)) params.volume = static_cast<int>(toWhole(lua, -1));
+        lua.pop();
+        lua.getField(3, "falloff");
+        if (lua.isString(-1)) params.squared = streq(lua.toString(-1), "squared");
+        lua.pop();
+        lua.getField(3, "pan");
+        if (lua.isBoolean(-1)) params.pan = lua.toBoolean(-1);
+        lua.pop();
+    }
+
+    lua.pushNumber(s_sceneManager->getAudio().playAt(soundId, *at, follow, params, s_sceneManager->getCamera()));
+    return 1;
+}
+
+int LuaAPI::Audio_Attach(lua_State* L) {
+    psyqo::Lua lua(L);
+    psyqo::Vec3 point;
+    bool follow;
+    const psyqo::Vec3* at = soundSourceArg(lua, 2, point, follow);
+    if (!lua.isNumber(1) || !at) return 0;
+    s_sceneManager->getAudio().attach(static_cast<int>(lua.toNumber(1)), *at, follow);
+    return 0;
+}
+
+int LuaAPI::Audio_Detach(lua_State* L) {
+    psyqo::Lua lua(L);
+    if (!s_sceneManager || !lua.isNumber(1)) return 0;
+    s_sceneManager->getAudio().detach(static_cast<int>(lua.toNumber(1)));
+    return 0;
 }
 
 int LuaAPI::Audio_Find(lua_State* L) {
@@ -4383,6 +4625,98 @@ int LuaAPI::Scene_GetIndex(lua_State* L) {
     return 1;
 }
 
+int LuaAPI::Scene_Spawn(lua_State* L) {
+    psyqo::Lua lua(L);
+
+    if (!s_sceneManager || !lua.isString(1)) {
+        lua.push();
+        return 1;
+    }
+
+    const SpawnPools& pools = s_sceneManager->spawnPools();
+    const int pool = pools.find(lua.toString(1));
+    if (pool == SpawnPools::NONE) {
+        lua.push();
+        return 1;
+    }
+
+    const int index = pools.pickFree(pool, [](uint32_t i) {
+        GameObject* c = s_sceneManager->getGameObject(static_cast<uint16_t>(i));
+        return c && c->isActive();
+    });
+    GameObject* go = index >= 0 ? s_sceneManager->getGameObject(static_cast<uint16_t>(index)) : nullptr;
+    if (!go) {
+        lua.push();
+        return 1;
+    }
+
+    // The handle is checked first: a copy with no script handle is not handed
+    // out half set up. It is fetched again below, once onEnable has run, so the
+    // value returned is the top of the stack whatever that call left there.
+    lua.push(reinterpret_cast<uint8_t*>(go));
+    lua.rawGet(LUA_REGISTRYINDEX);
+    const bool hasHandle = lua.isTable(-1);
+    lua.pop();
+    if (!hasHandle) {
+        lua.push();
+        return 1;
+    }
+
+    // Placed like Entity.SetPosition, turned like Entity.SetRotationY, then
+    // activated by the path Entity.SetActive takes, so onEnable fires once.
+    LuaUtility::SetPosition(go, readFP(lua, 2), readFP(lua, 3), readFP(lua, 4));
+    if (lua.isNumber(5) || IsFixedPointSafe(lua, 5)) setRotationY(go, readFP(lua, 5));
+    s_sceneManager->setObjectActive(go, true);
+
+    lua.push(reinterpret_cast<uint8_t*>(go));
+    lua.rawGet(LUA_REGISTRYINDEX);
+    return 1;
+}
+
+int LuaAPI::Scene_Despawn(lua_State* L) {
+    psyqo::Lua lua(L);
+
+    GameObject* go = nullptr;
+    if (s_sceneManager && lua.isTable(1)) {
+        lua.getField(1, "__cpp_ptr");
+        go = lua.toUserdata<GameObject>(-1);
+        lua.pop();
+    }
+
+    bool despawned = false;
+    if (go) {
+        const int index = s_sceneManager->objectIndexOf(go);
+        if (index >= 0 && s_sceneManager->spawnPools().poolOf(static_cast<uint32_t>(index)) != SpawnPools::NONE &&
+            go->isActive()) {
+            s_sceneManager->setObjectActive(go, false);
+            despawned = true;
+        }
+    }
+
+    lua.push(despawned);
+    return 1;
+}
+
+int LuaAPI::Scene_PoolCount(lua_State* L) {
+    psyqo::Lua lua(L);
+
+    uint16_t active = 0, capacity = 0;
+    if (s_sceneManager && lua.isString(1)) {
+        const SpawnPools& pools = s_sceneManager->spawnPools();
+        const int pool = pools.find(lua.toString(1));
+        if (pool != SpawnPools::NONE) {
+            capacity = pools.capacity(pool);
+            active = pools.activeCount(pool, [](uint32_t i) {
+                GameObject* c = s_sceneManager->getGameObject(static_cast<uint16_t>(i));
+                return c && c->isActive();
+            });
+        }
+    }
+    lua.pushNumber(static_cast<lua_Number>(active));
+    lua.pushNumber(static_cast<lua_Number>(capacity));
+    return 2;
+}
+
 // ============================================================================
 // PERSIST API IMPLEMENTATION
 // ============================================================================
@@ -4634,9 +4968,9 @@ int LuaAPI::MemCard_FreeBlocks(lua_State* L) {
 }
 
 #endif
-#if PSXSPLASH_FEATURE_MOVIE
-// The disc holds MOVIES/<NAME>.STR, so a name is what an ISO 9660 file name can be.
-static bool copyMovieName(const char* name, char* out, size_t size) {
+#if PSXSPLASH_FEATURE_MOVIE || PSXSPLASH_FEATURE_MUSIC
+// The disc holds MOVIES/<NAME>.STR and MUSIC/<NAME>.XMP, so a name is what an ISO 9660 file name can be.
+static bool copyDiscName(const char* name, char* out, size_t size) {
     size_t i = 0;
     for (; name[i]; i++) {
         char c = name[i];
@@ -4647,12 +4981,63 @@ static bool copyMovieName(const char* name, char* out, size_t size) {
     out[i] = 0;
     return i > 0;
 }
+#endif
 
+#if PSXSPLASH_FEATURE_MUSIC
+int LuaAPI::Music_Play(lua_State* L) {
+    psyqo::Lua lua(L);
+    char name[SongPlayer::c_nameSize] = {};
+    const bool ok = lua.isString(1) && copyDiscName(lua.toString(1), name, sizeof name);
+    if (ok) SongPlayer::Get().request(name);
+    lua.push(ok);
+    return 1;
+}
+
+int LuaAPI::Music_Stop(lua_State* L) {
+    SongPlayer::Get().requestStop();
+    return 0;
+}
+
+int LuaAPI::Music_SetVolume(lua_State* L) {
+    psyqo::Lua lua(L);
+    SongPlayer::Get().setVolume(static_cast<int>(lua.toNumber(1)));
+    return 0;
+}
+
+int LuaAPI::Music_IsPlaying(lua_State* L) {
+    psyqo::Lua lua(L);
+    char name[SongPlayer::c_nameSize] = {};
+    const SongPlayer& player = SongPlayer::Get();
+    if (lua.isString(1)) {
+        lua.push(copyDiscName(lua.toString(1), name, sizeof name) && player.playing(name));
+    } else {
+        lua.push(player.playing());
+    }
+    return 1;
+}
+
+int LuaAPI::Music_Position(lua_State* L) {
+    psyqo::Lua lua(L);
+    const SongPlayer& player = SongPlayer::Get();
+    if (!player.playing()) return 0;
+    // The row can turn between the two reads.
+    unsigned order, row;
+    do {
+        order = player.order();
+        row = player.row();
+    } while (order != player.order());
+    lua.pushNumber(static_cast<lua_Number>(order));
+    lua.pushNumber(static_cast<lua_Number>(row));
+    return 2;
+}
+#endif
+
+#if PSXSPLASH_FEATURE_MOVIE
 int LuaAPI::Movie_Play(lua_State* L) {
     psyqo::Lua lua(L);
 
     MoviePlayer::Request request;
-    if (!s_sceneManager || !lua.isString(1) || !copyMovieName(lua.toString(1), request.name, sizeof request.name)) {
+    if (!s_sceneManager || !lua.isString(1) || !copyDiscName(lua.toString(1), request.name, sizeof request.name)) {
         lua.push(false);
         return 1;
     }
@@ -4768,7 +5153,7 @@ int LuaAPI::Movie_PlayOn(lua_State* L) {
     psyqo::Lua lua(L);
 
     char name[9];
-    if (!s_sceneManager || !lua.isString(2) || !copyMovieName(lua.toString(2), name, sizeof name)) {
+    if (!s_sceneManager || !lua.isString(2) || !copyDiscName(lua.toString(2), name, sizeof name)) {
         lua.push(false);
         return 1;
     }
@@ -4890,6 +5275,21 @@ int LuaAPI::Cutscene_IsPlaying(lua_State* L) {
     return 1;
 }
 
+int LuaAPI::Cutscene_Pause(lua_State* L) {
+    if (s_cutscenePlayer) s_cutscenePlayer->setPaused(true);
+    return 0;
+}
+
+int LuaAPI::Cutscene_Resume(lua_State* L) {
+    if (s_cutscenePlayer) s_cutscenePlayer->setPaused(false);
+    return 0;
+}
+
+int LuaAPI::Cutscene_IsPaused(lua_State* L) {
+    psyqo::Lua(L).push(s_cutscenePlayer && s_cutscenePlayer->isPaused());
+    return 1;
+}
+
 // ============================================================================
 // ANIMATION API IMPLEMENTATION
 // ============================================================================
@@ -4953,20 +5353,85 @@ int LuaAPI::Animation_IsPlaying(lua_State* L) {
     return 1;
 }
 
+// Animation.Pause and Resume: no name is every animation, a name that is not
+// a string is a mistake in the script and does nothing.
+static void pauseAnimations(lua_State* L, AnimationPlayer* player, bool paused) {
+    psyqo::Lua lua(L);
+    if (player && (lua.isNoneOrNil(1) || lua.isString(1))) player->setPaused(lua.toString(1), paused);
+}
+
+int LuaAPI::Animation_Pause(lua_State* L) {
+    pauseAnimations(L, s_animationPlayer, true);
+    return 0;
+}
+
+int LuaAPI::Animation_Resume(lua_State* L) {
+    pauseAnimations(L, s_animationPlayer, false);
+    return 0;
+}
+
+int LuaAPI::Animation_IsPaused(lua_State* L) {
+    psyqo::Lua lua(L);
+    lua.push(s_animationPlayer && lua.isString(1) && s_animationPlayer->isPaused(lua.toString(1)));
+    return 1;
+}
+
 #endif
 #if PSXSPLASH_FEATURE_SKIN
 // ============================================================================
 // SKINNED ANIMATION API IMPLEMENTATION
 // ============================================================================
 
+// The skinned object an argument stands for: its handle, or its name (the
+// first object with it, so a spawn pool's copies need the handle). -1 for none.
+int LuaAPI::ReadSkin(psyqo::Lua& lua, int idx) {
+    if (!s_sceneManager) return -1;
+    if (lua.isTable(idx)) {
+        const uint16_t actor = ReadActorId(lua, idx);
+        return actor != 0xFFFF && actor > 0 ? s_sceneManager->skinAnimOfObject(actor - 1) : -1;
+    }
+    return lua.isString(idx) ? s_sceneManager->findSkinAnimByObjectName(lua.toString(idx)) : -1;
+}
+
+// One object's clip, or every one in the scene without an argument.
+void LuaAPI::PauseSkins(psyqo::Lua lua, bool paused) {
+    if (!s_sceneManager) return;
+    auto set = [paused](int si) {
+        SkinAnimState& state = s_sceneManager->getSkinAnimState(si);
+        // Nothing to hold when its clip has ended, and any crossfade with it.
+        state.paused = paused && (state.playing || state.fadeLength > 0);
+    };
+    if (lua.isNoneOrNil(1)) {
+        for (int si = 0; si < s_sceneManager->getSkinnedMeshCount(); si++) set(si);
+    } else if (const int si = ReadSkin(lua, 1); si >= 0) {
+        set(si);
+    }
+}
+
+int LuaAPI::SkinnedAnim_Pause(lua_State* L) {
+    PauseSkins(L, true);
+    return 0;
+}
+
+int LuaAPI::SkinnedAnim_Resume(lua_State* L) {
+    PauseSkins(L, false);
+    return 0;
+}
+
+int LuaAPI::SkinnedAnim_IsPaused(lua_State* L) {
+    psyqo::Lua lua(L);
+    const int si = ReadSkin(lua, 1);
+    lua.push(si >= 0 && s_sceneManager->getSkinAnimState(si).paused);
+    return 1;
+}
+
 int LuaAPI::SkinnedAnim_Play(lua_State* L) {
     psyqo::Lua lua(L);
-    if (!s_sceneManager || !lua.isString(1) || !lua.isString(2)) return 0;
+    if (!lua.isString(2)) return 0;
 
-    const char* objectName = lua.toString(1);
     const char* clipName = lua.toString(2);
 
-    int si = s_sceneManager->findSkinAnimByObjectName(objectName);
+    int si = ReadSkin(lua, 1);
     if (si < 0) return 0;
 
     SkinAnimSet& animSet = s_sceneManager->getSkinAnimSet(si);
@@ -5013,6 +5478,7 @@ int LuaAPI::SkinnedAnim_Play(lua_State* L) {
     animState.currentFrame = 0;
     animState.subFrame = 0;
     animState.playing = true;
+    animState.paused = false;
     animState.loop = loop;
 
     // Release old callback if any
@@ -5026,13 +5492,12 @@ int LuaAPI::SkinnedAnim_Play(lua_State* L) {
 
 int LuaAPI::SkinnedAnim_Stop(lua_State* L) {
     psyqo::Lua lua(L);
-    if (!s_sceneManager || !lua.isString(1)) return 0;
-
-    int si = s_sceneManager->findSkinAnimByObjectName(lua.toString(1));
+    int si = ReadSkin(lua, 1);
     if (si < 0) return 0;
 
     SkinAnimState& animState = s_sceneManager->getSkinAnimState(si);
     animState.playing = false;
+    animState.paused = false;
     SkinPose_BeginFade(s_sceneManager->getSkinAnimSet(si), &animState, 0);  // freeze on the current clip
 
     // Release callback
@@ -5046,12 +5511,7 @@ int LuaAPI::SkinnedAnim_Stop(lua_State* L) {
 
 int LuaAPI::SkinnedAnim_IsPlaying(lua_State* L) {
     psyqo::Lua lua(L);
-    if (!s_sceneManager || !lua.isString(1)) {
-        lua.push(false);
-        return 1;
-    }
-
-    int si = s_sceneManager->findSkinAnimByObjectName(lua.toString(1));
+    int si = ReadSkin(lua, 1);
     if (si < 0) {
         lua.push(false);
         return 1;
@@ -5123,11 +5583,7 @@ static psyqo::Vec3 RotationToPiUnits(const psyqo::Matrix33& rot) {
 
 int LuaAPI::SkinnedAnim_GetBone(lua_State* L) {
     psyqo::Lua lua(L);
-    if (!s_sceneManager || !lua.isString(1)) {
-        lua.push();
-        return 1;
-    }
-    int si = s_sceneManager->findSkinAnimByObjectName(lua.toString(1));
+    int si = ReadSkin(lua, 1);
     if (si < 0) {
         lua.push();
         return 1;
@@ -5171,12 +5627,7 @@ int LuaAPI::SkinnedAnim_GetBone(lua_State* L) {
 
 int LuaAPI::SkinnedAnim_GetClip(lua_State* L) {
     psyqo::Lua lua(L);
-    if (!s_sceneManager || !lua.isString(1)) {
-        lua_pushnil(L);
-        return 1;
-    }
-
-    int si = s_sceneManager->findSkinAnimByObjectName(lua.toString(1));
+    int si = ReadSkin(lua, 1);
     if (si < 0) {
         lua_pushnil(L);
         return 1;
@@ -5401,6 +5852,67 @@ int LuaAPI::Trigger_SetEnabled(lua_State* L) {
 int LuaAPI::Trigger_IsEnabled(lua_State* L) {
     psyqo::Lua lua(L);
     lua.push(s_sceneManager && s_sceneManager->collisionSystem().isTriggerEnabled(triggerArg(lua, 1)));
+    return 1;
+}
+
+// ============================================================================
+// COLLISION API IMPLEMENTATION
+// ============================================================================
+
+// The hit box of the object at `idx`, -1 for none and for anything else.
+static int hitBoxArg(psyqo::Lua& lua, int idx, SceneManager* scene) {
+    if (!scene || !lua.isTable(idx)) return -1;
+    lua.getField(idx, "__cpp_ptr");
+    auto* go = lua.toUserdata<GameObject>(-1);
+    lua.pop();
+    return go ? scene->collisionSystem().hitBoxes().find(uint32_t(go - scene->getGameObject(0))) : -1;
+}
+
+int LuaAPI::Collision_GetGroups(lua_State* L) {
+    psyqo::Lua lua(L);
+    const int box = hitBoxArg(lua, 1, s_sceneManager);
+    lua.pushNumber(box < 0 ? 0 : s_sceneManager->collisionSystem().hitBoxes().box(box).groups);
+    return 1;
+}
+
+int LuaAPI::Collision_SetGroups(lua_State* L) {
+    psyqo::Lua lua(L);
+    const int box = hitBoxArg(lua, 1, s_sceneManager);
+    if (box < 0 || !lua.isNumber(2)) return 0;
+    auto& boxes = s_sceneManager->collisionSystem().hitBoxes();
+    boxes.setMasks(box, uint8_t(lua.toNumber(2)), boxes.box(box).hits);
+    return 0;
+}
+
+int LuaAPI::Collision_GetHits(lua_State* L) {
+    psyqo::Lua lua(L);
+    const int box = hitBoxArg(lua, 1, s_sceneManager);
+    lua.pushNumber(box < 0 ? 0 : s_sceneManager->collisionSystem().hitBoxes().box(box).hits);
+    return 1;
+}
+
+int LuaAPI::Collision_SetHits(lua_State* L) {
+    psyqo::Lua lua(L);
+    const int box = hitBoxArg(lua, 1, s_sceneManager);
+    if (box < 0 || !lua.isNumber(2)) return 0;
+    auto& boxes = s_sceneManager->collisionSystem().hitBoxes();
+    boxes.setMasks(box, boxes.box(box).groups, uint8_t(lua.toNumber(2)));
+    return 0;
+}
+
+int LuaAPI::Collision_InGroup(lua_State* L) {
+    psyqo::Lua lua(L);
+    const int box = hitBoxArg(lua, 1, s_sceneManager);
+    lua.push(box >= 0 && lua.isNumber(2) &&
+             (s_sceneManager->collisionSystem().hitBoxes().box(box).groups & uint32_t(lua.toNumber(2))) != 0);
+    return 1;
+}
+
+int LuaAPI::Collision_IsTouching(lua_State* L) {
+    psyqo::Lua lua(L);
+    const int a = hitBoxArg(lua, 1, s_sceneManager);
+    const int b = hitBoxArg(lua, 2, s_sceneManager);
+    lua.push(a >= 0 && b >= 0 && s_sceneManager->collisionSystem().hitBoxes().touching(a, b));
     return 1;
 }
 #endif
@@ -6061,6 +6573,49 @@ int LuaAPI::Player_GetRotation(lua_State* L) {
         PushVec3(lua, psyqo::FixedPoint<12>(0), psyqo::FixedPoint<12>(0), psyqo::FixedPoint<12>(0));
     }
     return 1;
+}
+
+int LuaAPI::Player_SetMoveYaw(lua_State* L) {
+    psyqo::Lua lua(L);
+    if (!s_sceneManager) return 0;
+    if (lua.isNumber(1) || IsFixedPointSafe(lua, 1)) {
+        s_sceneManager->setPlayerMoveYaw(psyqo::FixedPoint<10>(readFP(lua, 1)));
+    } else {
+        s_sceneManager->clearPlayerMoveYaw();
+    }
+    return 0;
+}
+
+int LuaAPI::Player_GetMoveDirection(lua_State* L) {
+    psyqo::Lua lua(L);
+    psyqo::Angle yaw;
+    if (s_sceneManager && s_sceneManager->getPlayerMoveDirection(yaw)) {
+        lua.push(LuaUtility::ToFp12(yaw));
+    } else {
+        lua.push();
+    }
+    return 1;
+}
+
+int LuaAPI::Player_IsGrounded(lua_State* L) {
+    psyqo::Lua lua(L);
+    lua.push(s_sceneManager && s_sceneManager->isPlayerGrounded());
+    return 1;
+}
+
+int LuaAPI::Player_GetVerticalSpeed(lua_State* L) {
+    psyqo::Lua lua(L);
+    lua.push(psyqo::FixedPoint<12>(s_sceneManager ? s_sceneManager->getPlayerVerticalSpeed() : 0,
+                                   psyqo::FixedPoint<12>::RAW));
+    return 1;
+}
+
+int LuaAPI::Player_SetVerticalSpeed(lua_State* L) {
+    psyqo::Lua lua(L);
+    if (s_sceneManager && (lua.isNumber(1) || IsFixedPointSafe(lua, 1))) {
+        s_sceneManager->setPlayerVerticalSpeed(readFP(lua, 1).value);
+    }
+    return 0;
 }
 
 // Player.SetAction(action, inputs): inputs is a list of Input constants, one

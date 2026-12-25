@@ -80,10 +80,16 @@ class Controls {
     int player() const { return m_player; }
 
     /// Movement/look handling for this instance's player, through the action
-    /// table `bindings` (playeractions.hh). A mouse moves nothing.
+    /// table `bindings` (playeractions.hh). A mouse moves nothing. moveYaw is
+    /// the way Forward walks, nullptr for the way the player faces.
     void HandleControls(psyqo::Vec3 &playerPosition, psyqo::Angle &playerRotationX, psyqo::Angle &playerRotationY,
                         psyqo::Angle &playerRotationZ, bool freecam, int32_t dt12,
-                        const playeractions::Bindings &bindings);
+                        const playeractions::Bindings &bindings, const psyqo::Angle *moveYaw = nullptr);
+
+    /// What the last HandleControls walked by, as movemath::walk takes it:
+    /// x > 0 to the right, y < 0 forward, 0 and 0 standing.
+    int32_t walkX() const { return m_walkX; }
+    int32_t walkY() const { return m_walkY; }
 
     /// Whether an action's binding was pressed this frame (any of its inputs,
     /// stick directions included).
@@ -283,6 +289,7 @@ class Controls {
     
     // What each step left below one unit, carried to the next (movemath.hh).
     movemath::Carry m_walkCarry;
+    int32_t m_walkX = 0, m_walkY = 0;
     int64_t m_yawCarry = 0;
     int64_t m_pitchCarry = 0;
 

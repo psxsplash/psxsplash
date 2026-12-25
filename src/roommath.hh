@@ -33,7 +33,8 @@ inline int roomContaining(const Room* rooms, int count, int32_t x, int32_t y, in
     return best;
 }
 
-// Per-room state set by Room.SetVisible(room, visible, force).
+// Per-room state: RoomData::startState when the scene loads, then what
+// Room.SetVisible(room, visible, force) sets.
 enum RoomState : uint8_t {
     ROOM_NORMAL = 0,  // drawn when the camera is in it or a portal leads there
     ROOM_HIDDEN = 1,  // never drawn, and no portal leads into it
@@ -57,6 +58,14 @@ inline void setRoomState(uint8_t* states, int& hiddenCount, int& forcedCount, in
     if (state == ROOM_HIDDEN) hiddenCount++;
     if (state == ROOM_FORCED) forcedCount++;
     states[room] = state;
+}
+
+// The states a scene loads with, from RoomData::startState. count excludes the
+// catch-all room; a value this engine does not know loads as ROOM_NORMAL.
+template <typename Room>
+inline void loadRoomStates(const Room* rooms, int count, uint8_t* states, int& hiddenCount, int& forcedCount) {
+    for (int r = 0; r < count; r++)
+        if (rooms[r].startState <= ROOM_FORCED) setRoomState(states, hiddenCount, forcedCount, r, rooms[r].startState);
 }
 
 // True when the point lies in a hidden room: the room roomContaining picks

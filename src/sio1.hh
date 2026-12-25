@@ -38,8 +38,9 @@ namespace psxsplash {
 ///   - Initializer order is correct: Kernel::Internal::prepare() runs the takeover
 ///     initializer before Application::prepare(), so every driver sees
 ///     isKernelTakenOver() == true when it picks its IRQ path.
-///   - Not PCdrv, which is incompatible but absent from this build: the Makefile
-///     defined PCDRV_SUPPORT only in the non-cdrom branch.
+///   - Not PCdrv: the build that faulted had none. Every build has it now, tried
+///     when there is no disc (FileLoaderArchive), and on a console its `break`
+///     calls need the exception handler of a monitor, which a takeover removes.
 ///   - Not a stale instruction cache: Kernel::flushCache() is psyqo's own rather
 ///     than the A0 syscall, so it still works after the vectors are replaced.
 ///   - Not a stray BIOS syscall: takeOverKernel's replacement stubs redirect
