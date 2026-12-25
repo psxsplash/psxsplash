@@ -38,6 +38,21 @@ using psxsplash::otdepth::kShadowDepthBias;  // otdepth.hh, next to the decal bi
 // object is there: its top within this of the caster's bottom.
 static constexpr int32_t kSupportTolerance = 2;
 
+// Loads the camera's rotation and gives the point in camera space.
+psyqo::Vec3 psxsplash::Renderer::loadCameraRotation(int32_t x, int32_t y, int32_t z, const psyqo::Vec3& cameraPosition) {
+    ::clear<Register::TRX, Safe>();
+    ::clear<Register::TRY, Safe>();
+    ::clear<Register::TRZ, Safe>();
+    writeSafe<PseudoRegister::Rotation>(m_currentCamera->GetRotation());
+    psyqo::Vec3 p;
+    p.x.value = x; p.y.value = y; p.z.value = z;
+    writeSafe<PseudoRegister::V0>(p);
+    Kernels::mvmva<Kernels::MX::RT, Kernels::MV::V0, Kernels::TV::TR>();
+    psyqo::Vec3 t = readSafe<PseudoRegister::SV>();
+    t.x += cameraPosition.x; t.y += cameraPosition.y; t.z += cameraPosition.z;
+    return t;
+}
+
 // Silhouettes: the caster's own triangles flattened onto the floor plane
 // under it along the light (shadowmath::LightMix), flat and untextured, drawn
 // with the GPU mask bit so that where triangles overlap a pixel is darkened
@@ -83,16 +98,8 @@ void psxsplash::Renderer::prepareSilhouette(const ShadowRecord& rec, GameObject*
         edge = shadowmath::edgeFade(m_shadowNav->distanceToWalkoffEdge(cx, cz, region), rec.size);
 
     // The floor point's depth: bucket, fog and culling, as a blob's centre.
-    ::clear<Register::TRX, Safe>();
-    ::clear<Register::TRY, Safe>();
-    ::clear<Register::TRZ, Safe>();
-    writeSafe<PseudoRegister::Rotation>(m_currentCamera->GetRotation());
-    psyqo::Vec3 centre;
-    centre.x.value = cx; centre.y.value = floorY; centre.z.value = cz;
-    writeSafe<PseudoRegister::V0>(centre);
-    Kernels::mvmva<Kernels::MX::RT, Kernels::MV::V0, Kernels::TV::TR>();
-    psyqo::Vec3 t = readSafe<PseudoRegister::SV>();
-    const int32_t centreZ = t.z.value + cameraPosition.z.value;
+    const psyqo::Vec3 centre = loadCameraRotation(cx, floorY, cz, cameraPosition);
+    const int32_t centreZ = centre.z.value;
     // So far behind the camera that no shadow of its height reaches it: twice
     // the height along each axis, and twice that again down a slope.
     const int32_t height = obj->aabbMaxY - obj->aabbMinY;
@@ -119,7 +126,7 @@ void psxsplash::Renderer::prepareSilhouette(const ShadowRecord& rec, GameObject*
     };
     const psyqo::Matrix33& view = m_currentCamera->GetRotation();
     d.cut = shadowmath::depthCut(zIndex, along(view.vs[2]));
-    const int32_t centreX = t.x.value + cameraPosition.x.value, across = along(view.vs[0]);
+    const int32_t centreX = centre.x.value, across = along(view.vs[0]);
     d.minX = centreX - across;
     d.maxX = centreX + across;
     m_shadowDrawCount++;
@@ -136,7 +143,7 @@ void psxsplash::Renderer::prepareShadows(eastl::vector<GameObject*>& objects, co
         if (!isShadow(rec.mode) || rec.gameObjectIndex >= objects.size())
             continue;
         GameObject* obj = objects[rec.gameObjectIndex];
-        if (obj == nullptr || !obj->isActive()) continue;
+        if (obj == nullptr || !obj->castsShadow()) continue;
         // Its room is hidden (Room.SetVisible): no shadow, moving or static.
         if (inHiddenRoom(obj)) continue;
 
@@ -174,7 +181,7 @@ void psxsplash::Renderer::prepareShadows(eastl::vector<GameObject*>& objects, co
         if (region == NAV_NO_REGION) {
             for (size_t oi = 0; oi < objects.size(); oi++) {
                 const GameObject* o = objects[oi];
-                if (o == obj || !o->isActive()) continue;
+                if (o == obj || !o->castsShadow()) continue;
                 const int32_t dy = o->aabbMinY - floorY;
                 if (dy < -kSupportTolerance || dy > kSupportTolerance) continue;
                 if (cx < o->aabbMinX || cx > o->aabbMaxX || cz < o->aabbMinZ || cz > o->aabbMaxZ) continue;
@@ -186,16 +193,7 @@ void psxsplash::Renderer::prepareShadows(eastl::vector<GameObject*>& objects, co
 
         // Camera transform with the blob's centre as the object origin, as
         // setupObjectTransform does for a mesh.
-        ::clear<Register::TRX, Safe>();
-        ::clear<Register::TRY, Safe>();
-        ::clear<Register::TRZ, Safe>();
-        writeSafe<PseudoRegister::Rotation>(m_currentCamera->GetRotation());
-        psyqo::Vec3 centre;
-        centre.x.value = cx; centre.y.value = floorY; centre.z.value = cz;
-        writeSafe<PseudoRegister::V0>(centre);
-        Kernels::mvmva<Kernels::MX::RT, Kernels::MV::V0, Kernels::TV::TR>();
-        psyqo::Vec3 t = readSafe<PseudoRegister::SV>();
-        t.x += cameraPosition.x; t.y += cameraPosition.y; t.z += cameraPosition.z;
+        const psyqo::Vec3 t = loadCameraRotation(cx, floorY, cz, cameraPosition);
         writeSafe<PseudoRegister::Translation>(t);
 
         // Centre plus eight rim vertices, each rim Y on the centre's floor
@@ -479,25 +477,31 @@ void psxsplash::Renderer::renderSilhouette(const ShadowDraw& d, OT& ot, Balloc& 
             for (int i = 1; i + 1 < n; i++)
                 emit({{.x = sx[0], .y = sy[0]}}, {{.x = sx[i], .y = sy[i]}}, {{.x = sx[i + 1], .y = sy[i + 1]}}, from, cut);
         };
-        auto byDepth = [&](const flatclip::Poly& poly, int32_t cut) {
-            if (cut <= nearest) return piece(poly, nearest, cut);
-            flatclip::Poly nearer, further;
-            flatclip::halves(poly, &flatclip::Point::z, cut, nearer, further);
-            piece(further, cut, cut);
-            piece(nearer, nearest, cut);
-        };
         if (!cutUp) {
             piece(whole, nearest, besideCut);
-        } else if (d.cut == besideCut) {
-            byDepth(whole, besideCut);
-        } else {
-            flatclip::Poly left, rest, middle, right;
-            flatclip::halves(whole, &flatclip::Point::x, d.minX, left, rest);
-            flatclip::halves(rest, &flatclip::Point::x, d.maxX, middle, right);
-            byDepth(middle, d.cut);
-            byDepth(left, besideCut);
-            byDepth(right, besideCut);
+            return;
         }
+        // Beyond besideCut, nearer than d.cut, and the band between, cut across
+        // where the caster ends. Only the band is, so that an edge has the same
+        // corners in both of its triangles. The parts overlap by about a pixel
+        // instead of meeting: the mask bit keeps that from darkening twice, and
+        // a corner on one side of a line would leave holes on the other.
+        auto lap = [](int32_t z) { return z - (z >> 6) - 1; };
+        flatclip::Poly unused, part, rest;
+        flatclip::halves(whole, &flatclip::Point::z, lap(besideCut), unused, part);
+        piece(part, eastl::max(nearest, besideCut), besideCut);
+        flatclip::halves(whole, &flatclip::Point::z, besideCut, rest, unused);
+        flatclip::halves(rest, &flatclip::Point::z, d.cut, part, unused);
+        piece(part, nearest, d.cut);
+        if (d.cut == besideCut) return;
+        const int32_t from = eastl::max(nearest, d.cut);
+        flatclip::Poly band, left, middle;
+        flatclip::halves(rest, &flatclip::Point::z, lap(d.cut), unused, band);
+        flatclip::halves(band, &flatclip::Point::x, d.minX, left, rest);
+        flatclip::halves(rest, &flatclip::Point::x, d.maxX, middle, part);
+        piece(left, from, besideCut);
+        piece(middle, from, d.cut);
+        piece(part, from, besideCut);
     };
     auto readView = [](flatclip::Point& v) {
         v.x = (int32_t)readRaw<Register::MAC1, Safe>();

@@ -349,6 +349,7 @@ class Renderer final {
     psyqo::Vec3 m_shadowCameraPosition;
     // A silhouette's triangles, between its mask passes.
     void renderSilhouette(const ShadowDraw& d, OT& ot, Balloc& balloc);
+    psyqo::Vec3 loadCameraRotation(int32_t x, int32_t y, int32_t z, const psyqo::Vec3& cameraPosition);
     void prepareSilhouette(const ShadowRecord& rec, GameObject* obj, int32_t cx, int32_t middle, int32_t cz,
                            int32_t floorY, uint16_t region, int32_t fade, const psyqo::Vec3& cameraPosition,
                            int32_t fogFarSZ);

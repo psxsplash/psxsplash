@@ -25,15 +25,15 @@ src/controls.cpp \
 src/profiler.cpp \
 src/bvh.cpp \
 src/memoverlay.cpp \
+src/spawnpool.cpp \
 src/musicmanager.cpp \
-src/loadbuffer_patch.cpp \
 src/psexetag.cpp
 
 # FEATURES     → Engine subsystems to compile in (see src/features.hh), space or
 #                comma separated. Unset builds all of them. SplashEdit passes
 #                the set the exported scenes use, e.g. FEATURES=ui,collision,nav.
 #                FEATURES= or FEATURES=none builds the smallest engine.
-ALL_FEATURES = bootlogo net ui sprites skin cutscene lights streaming memcard nav agents collision shadows backgrounds shine particles movie
+ALL_FEATURES = bootlogo net ui sprites skin cutscene lights streaming memcard nav agents collision shadows backgrounds shine particles movie music
 ifeq ($(origin FEATURES),undefined)
 FEATURES := $(ALL_FEATURES)
 endif
@@ -64,6 +64,7 @@ FEATURE_SRCS_shadows = src/shadowrender.cpp
 FEATURE_SRCS_movie = src/movieplayer.cpp src/movietexture.cpp src/srt.cpp
 FEATURE_SRCS_backgrounds = src/backgroundsystem.cpp src/backgroundmath.cpp
 FEATURE_SRCS_particles = src/particlesystem.cpp
+FEATURE_SRCS_music = src/songplayer.cpp third_party/nugget/players/xmplayer/xmplayer.c
 
 SRCS += $(sort $(foreach f,$(FEATURES),$(FEATURE_SRCS_$(f))))
 
@@ -160,9 +161,6 @@ LDFLAGS += -Wl,--defsym=__stack_reserve=0x8000
 # NOPARSER=1  → Use precompiled bytecode, strip Lua parser from runtime (~25KB savings)
 ifeq ($(NOPARSER),1)
 LIBRARIES := $(subst liblua.a,liblua-noparser.a,$(LIBRARIES))
-# Wrap luaL_loadbufferx to intercept psyqo-lua's source-text FixedPoint
-# metatable init and redirect it to pre-compiled bytecode.
-LDFLAGS += -Wl,--wrap=luaL_loadbufferx
 endif
 
 # make does not see a changed -D, so a build with different FEATURES (or any

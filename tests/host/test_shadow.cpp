@@ -41,18 +41,21 @@ TEST(version_gate) {
     CHECK(splashpackVersionSupported(20));
     // Every format the loader has a reader for: v30 shine, v31 (skins with
     // more than 16 clips, the v30 header), v32 particles, v33 player
-    // controls and v34 blended triangles, the newest.
+    // controls, v34 blended triangles and v35 spawn pools, the newest.
     CHECK(splashpackVersionSupported(30));
     CHECK(splashpackVersionSupported(31));
     CHECK(splashpackVersionSupported(32));
     CHECK(splashpackVersionSupported(33));
     CHECK(splashpackVersionSupported(34));
-    CHECK_EQ(kSplashpackNewestVersion, 34);
+    CHECK(splashpackVersionSupported(35));
+    CHECK_EQ(kSplashpackNewestVersion, 35);
     CHECK_EQ(PSXSPLASH_SPLASHPACK_NEWEST, kSplashpackNewestVersion);
     // A pack from a newer editor is refused, not parsed with this header.
     CHECK(!splashpackVersionSupported(kSplashpackNewestVersion + 1));
     CHECK(!splashpackVersionSupported(0xFFFF));
-    CHECK_EQ(splashpackHeaderSize(kSplashpackNewestVersion), kSplashpackHeaderSizeV33);
+    CHECK_EQ(splashpackHeaderSize(34), kSplashpackHeaderSizeV33);
+    CHECK_EQ(splashpackHeaderSize(kSplashpackNewestVersion), kSplashpackHeaderSizeV35);
+    CHECK_EQ(kSplashpackHeaderSizeV35 - kSplashpackHeaderSizeV33, 4);
     CHECK_EQ(kSplashpackHeaderSizeV33 - kSplashpackHeaderSizeV32, 4);
 }
 
@@ -309,8 +312,9 @@ TEST(flat_clip) {
     int16_t x[kMaxCorners], y[kMaxCorners];
     const Point whole[3] = {{-100, 50, 300}, {200, 60, 400}, {0, -80, 200}};
     CHECK_EQ(::clip(whole, s, {8}, x, y), 3);
-    CHECK_EQ(x[0], 160 - 40); CHECK_EQ(y[0], 120 + 20);
-    CHECK_EQ(x[1], 160 + 60); CHECK_EQ(y[2], 120 - 48);
+    // As the GTE rounds: down, from a quotient of 16 bits.
+    CHECK_EQ(x[0], 160 - 40); CHECK_EQ(y[0], 120 + 19);
+    CHECK_EQ(x[1], 160 + 60); CHECK_EQ(y[2], 120 - 49);
     const Point behind[3] = {{0, 0, -5}, {10, 0, 0}, {0, 10, 7}};
     CHECK_EQ(::clip(behind, s, {8}, x, y), 0);
     const Point right[3] = {{500, 0, 100}, {600, 0, 100}, {500, 50, 100}};

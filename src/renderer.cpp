@@ -27,7 +27,9 @@
 #include <psyqo/soft-math.hh>
 #include <psyqo/trigonometry.hh>
 #include <psyqo/vector.hh>
+#include <psyqo/xprintf.h>
 
+#include "common/hardware/pcsxhw.h"
 #include "common/syscalls/syscalls.h"
 
 #include "gtemath.hh"
@@ -283,6 +285,21 @@ void psxsplash::Renderer::ReserveVisibleTriangles(uint32_t count) {
     m_visibleCapacity = count;
 }
 
+// A line through the kernel's putchar can take longer than a frame, about 7000
+// cycles a character in OpenBIOS. PCSX-Redux has a port for characters.
+static void report(const char* format, ...) {
+    char line[256];
+    va_list args;
+    va_start(args, format);
+    vsnprintf(line, sizeof(line), format, args);
+    va_end(args);
+    if (pcsx_present()) {
+        for (const char* c = line; *c; c++) pcsx_putc(*c);
+    } else {
+        ramsyscall_printf("%s", line);
+    }
+}
+
 void psxsplash::Renderer::reportPeaks() {
     // Run over PCdrv, the engine tells the editor what a scene really used, at
     // most once a second and only when a peak grew. A disc prints nothing.
@@ -291,7 +308,7 @@ void psxsplash::Renderer::reportPeaks() {
     // The clip, split, threshold, refused and full fields go last, so parsers of the fields before them keep working.
     if (m_lost.ot || m_lost.skinNear || m_lost.leaf || m_lost.clamp || m_lost.clip || m_lost.split || m_lost.refused ||
         m_lost.full)
-        ramsyscall_printf(
+        report(
             "psxsplash: render lost ot %u skinnear %u leaf %u clamp %u of %u tris clip %u split %u eq %u %u refused %u full %u\n",
             m_lost.ot, m_lost.skinNear, m_lost.leaf, m_lost.clamp, m_lost.tris, m_lost.clip, m_lost.split, m_lost.eqLo,
             m_lost.eqHi, m_lost.refused, m_lost.full);
@@ -299,8 +316,7 @@ void psxsplash::Renderer::reportPeaks() {
     if (m_peakZ == m_reportedZ && m_peakBump == m_reportedBump) return;
     m_reportedZ = m_peakZ;
     m_reportedBump = m_peakBump;
-    ramsyscall_printf("psxsplash: render peak depth %d of %u, bump %u of %u\n", (int)m_peakZ, m_otSize,
-                      m_peakBump, m_bumpSize);
+    report("psxsplash: render peak depth %d of %u, bump %u of %u\n", (int)m_peakZ, m_otSize, m_peakBump, m_bumpSize);
 }
 
 void psxsplash::Renderer::SetCamera(psxsplash::Camera& camera) {

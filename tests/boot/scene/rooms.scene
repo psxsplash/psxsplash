@@ -1,0 +1,319 @@
+{
+ "format": "splashedit-ng/scene",
+ "version": 1,
+ "settings": {
+  "gteScaling": 100.0,
+  "sceneType": "interior",
+  "fog": {
+   "enabled": false,
+   "color": [
+    0.5,
+    0.5,
+    0.6
+   ],
+   "density": 5
+  },
+  "networkId": ""
+ },
+ "objects": [
+  {
+   "name": "Red",
+   "active": true,
+   "transform": {
+    "position": [
+     -3,
+     1.2,
+     9
+    ],
+    "rotation": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "scale": [
+     2,
+     2,
+     2
+    ]
+   },
+   "components": [
+    {
+     "type": "mesh",
+     "mesh": "meshes/crate.mesh",
+     "materials": [
+      {
+       "texture": null,
+       "color": [
+        1,
+        0,
+        0,
+        1
+       ]
+      }
+     ],
+     "bitDepth": 4,
+     "vertexColors": "flat",
+     "flatColor": [
+      255,
+      0,
+      0
+     ]
+    }
+   ],
+   "children": []
+  },
+  {
+   "name": "Green",
+   "active": true,
+   "transform": {
+    "position": [
+     0,
+     1.2,
+     15
+    ],
+    "rotation": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "scale": [
+     2,
+     2,
+     2
+    ]
+   },
+   "components": [
+    {
+     "type": "mesh",
+     "mesh": "meshes/crate.mesh",
+     "materials": [
+      {
+       "texture": null,
+       "color": [
+        0,
+        1,
+        0,
+        1
+       ]
+      }
+     ],
+     "bitDepth": 4,
+     "vertexColors": "flat",
+     "flatColor": [
+      0,
+      255,
+      0
+     ]
+    }
+   ],
+   "children": []
+  },
+  {
+   "name": "Blue",
+   "active": true,
+   "transform": {
+    "position": [
+     1.5,
+     1.2,
+     2.5
+    ],
+    "rotation": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "scale": [
+     2,
+     2,
+     2
+    ]
+   },
+   "components": [
+    {
+     "type": "mesh",
+     "mesh": "meshes/crate.mesh",
+     "materials": [
+      {
+       "texture": null,
+       "color": [
+        0,
+        0,
+        1,
+        1
+       ]
+      }
+     ],
+     "bitDepth": 4,
+     "vertexColors": "flat",
+     "flatColor": [
+      0,
+      0,
+      255
+     ]
+    }
+   ],
+   "children": []
+  },
+  {
+   "name": "Hall",
+   "active": true,
+   "transform": {
+    "position": [
+     0,
+     1.5,
+     1.5
+    ],
+    "rotation": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "scale": [
+     1,
+     1,
+     1
+    ]
+   },
+   "components": [
+    {
+     "type": "room",
+     "size": [
+      12,
+      4,
+      6
+     ]
+    }
+   ],
+   "children": []
+  },
+  {
+   "name": "Dark",
+   "active": true,
+   "transform": {
+    "position": [
+     0,
+     1.5,
+     8.5
+    ],
+    "rotation": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "scale": [
+     1,
+     1,
+     1
+    ]
+   },
+   "components": [
+    {
+     "type": "room",
+     "size": [
+      12,
+      4,
+      6
+     ],
+     "start": "hidden"
+    }
+   ],
+   "children": []
+  },
+  {
+   "name": "Yard",
+   "active": true,
+   "transform": {
+    "position": [
+     0,
+     1.5,
+     15.5
+    ],
+    "rotation": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "scale": [
+     1,
+     1,
+     1
+    ]
+   },
+   "components": [
+    {
+     "type": "room",
+     "size": [
+      12,
+      4,
+      6
+     ],
+     "start": "always"
+    }
+   ],
+   "children": []
+  },
+  {
+   "name": "Player Start",
+   "active": true,
+   "transform": {
+    "position": [
+     0,
+     0,
+     0
+    ],
+    "rotation": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "scale": [
+     1,
+     1,
+     1
+    ]
+   },
+   "components": [
+    {
+     "type": "player"
+    }
+   ],
+   "children": []
+  },
+  {
+   "name": "Check",
+   "active": true,
+   "transform": {
+    "position": [
+     0,
+     0,
+     0
+    ],
+    "rotation": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "scale": [
+     1,
+     1,
+     1
+    ]
+   },
+   "components": [
+    {
+     "type": "script",
+     "lua": "scripts/rooms_check.lua"
+    }
+   ],
+   "children": []
+  }
+ ]
+}

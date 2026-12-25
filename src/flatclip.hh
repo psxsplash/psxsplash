@@ -99,10 +99,13 @@ inline int project(const Poly& in, const Screen& s, int32_t nearZ, bool clip, in
     }
     for (int i = 0; i < n; i++) {
         int32_t x = poly[i].x, y = poly[i].y, z = poly[i].z;
-        while (z >= (1 << 20)) { x >>= 1; y >>= 1; z >>= 1; }
+        // Rounded as the GTE does, or a cut triangle and its uncut neighbour
+        // leave a line of pixels open between them. x / z is bounded: within
+        // the screen, or within what the GPU takes.
         if (z < 1) z = 1;
-        x = s.ofx + x * s.h / z;
-        y = s.ofy + y * s.h / z;
+        const int32_t scale = (int32_t)(((uint32_t)s.h << 17) / (uint32_t)z + 1) >> 1;
+        x = s.ofx + (int32_t)(((int64_t)x * scale) >> 16);
+        y = s.ofy + (int32_t)(((int64_t)y * scale) >> 16);
         if (!clip) {
             sx[i] = (int16_t)x;
             sy[i] = (int16_t)y;
