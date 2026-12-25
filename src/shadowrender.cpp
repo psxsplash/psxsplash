@@ -37,6 +37,21 @@ using psxsplash::otdepth::kShadowDepthBias;  // otdepth.hh, next to the decal bi
 // object is there: its top within this of the caster's bottom.
 static constexpr int32_t kSupportTolerance = 2;
 
+// Loads the camera's rotation and gives the point in camera space.
+psyqo::Vec3 psxsplash::Renderer::loadCameraRotation(int32_t x, int32_t y, int32_t z, const psyqo::Vec3& cameraPosition) {
+    ::clear<Register::TRX, Safe>();
+    ::clear<Register::TRY, Safe>();
+    ::clear<Register::TRZ, Safe>();
+    writeSafe<PseudoRegister::Rotation>(m_currentCamera->GetRotation());
+    psyqo::Vec3 p;
+    p.x.value = x; p.y.value = y; p.z.value = z;
+    writeSafe<PseudoRegister::V0>(p);
+    Kernels::mvmva<Kernels::MX::RT, Kernels::MV::V0, Kernels::TV::TR>();
+    psyqo::Vec3 t = readSafe<PseudoRegister::SV>();
+    t.x += cameraPosition.x; t.y += cameraPosition.y; t.z += cameraPosition.z;
+    return t;
+}
+
 // Silhouettes: the caster's own triangles flattened onto the floor plane
 // under it along the light (shadowmath::LightMix), flat and untextured, drawn
 // with the GPU mask bit so that where triangles overlap a pixel is darkened
@@ -82,16 +97,8 @@ void psxsplash::Renderer::prepareSilhouette(const ShadowRecord& rec, GameObject*
         edge = shadowmath::edgeFade(m_shadowNav->distanceToWalkoffEdge(cx, cz, region), rec.size);
 
     // The floor point's depth: bucket, fog and culling, as a blob's centre.
-    ::clear<Register::TRX, Safe>();
-    ::clear<Register::TRY, Safe>();
-    ::clear<Register::TRZ, Safe>();
-    writeSafe<PseudoRegister::Rotation>(m_currentCamera->GetRotation());
-    psyqo::Vec3 centre;
-    centre.x.value = cx; centre.y.value = floorY; centre.z.value = cz;
-    writeSafe<PseudoRegister::V0>(centre);
-    Kernels::mvmva<Kernels::MX::RT, Kernels::MV::V0, Kernels::TV::TR>();
-    psyqo::Vec3 t = readSafe<PseudoRegister::SV>();
-    const int32_t centreZ = t.z.value + cameraPosition.z.value;
+    const psyqo::Vec3 centre = loadCameraRotation(cx, floorY, cz, cameraPosition);
+    const int32_t centreZ = centre.z.value;
     // So far behind the camera that no shadow of its height reaches it: twice
     // the height along each axis, and twice that again down a slope.
     const int32_t height = obj->aabbMaxY - obj->aabbMinY;
@@ -118,7 +125,7 @@ void psxsplash::Renderer::prepareSilhouette(const ShadowRecord& rec, GameObject*
     };
     const psyqo::Matrix33& view = m_currentCamera->GetRotation();
     d.cut = shadowmath::depthCut(zIndex, along(view.vs[2]));
-    const int32_t centreX = t.x.value + cameraPosition.x.value, across = along(view.vs[0]);
+    const int32_t centreX = centre.x.value, across = along(view.vs[0]);
     d.minX = centreX - across;
     d.maxX = centreX + across;
     m_shadowDrawCount++;
@@ -185,16 +192,7 @@ void psxsplash::Renderer::prepareShadows(eastl::vector<GameObject*>& objects, co
 
         // Camera transform with the blob's centre as the object origin, as
         // setupObjectTransform does for a mesh.
-        ::clear<Register::TRX, Safe>();
-        ::clear<Register::TRY, Safe>();
-        ::clear<Register::TRZ, Safe>();
-        writeSafe<PseudoRegister::Rotation>(m_currentCamera->GetRotation());
-        psyqo::Vec3 centre;
-        centre.x.value = cx; centre.y.value = floorY; centre.z.value = cz;
-        writeSafe<PseudoRegister::V0>(centre);
-        Kernels::mvmva<Kernels::MX::RT, Kernels::MV::V0, Kernels::TV::TR>();
-        psyqo::Vec3 t = readSafe<PseudoRegister::SV>();
-        t.x += cameraPosition.x; t.y += cameraPosition.y; t.z += cameraPosition.z;
+        const psyqo::Vec3 t = loadCameraRotation(cx, floorY, cz, cameraPosition);
         writeSafe<PseudoRegister::Translation>(t);
 
         // Centre plus eight rim vertices, each rim Y on the centre's floor
