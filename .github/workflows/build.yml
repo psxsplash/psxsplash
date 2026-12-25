@@ -123,6 +123,7 @@ jobs:
       - name: Rooms hidden or always drawn at load
         run: |
           tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 120 tests/boot/fixture-rooms 'BOOT OK: rooms'
+          tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 120 tests/boot/fixture-roomgap 'BOOT OK: roomgap'
       - name: Triangle canvas elements
         run: |
           tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 120 tests/boot/fixture-uitriangle 'BOOT OK: ui triangle'

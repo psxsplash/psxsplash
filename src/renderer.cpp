@@ -1922,7 +1922,7 @@ static void drawDebugLine(int16_t x0, int16_t y0, int16_t x1, int16_t y1, psyqo:
 void psxsplash::Renderer::RenderWithRooms(eastl::vector<GameObject*>& objects,
     const RoomData* rooms, int roomCount, const PortalData* portals, int portalCount,
     const TriangleRef* roomTriRefs, const RoomCell* cells,
-    const RoomPortalRef* roomPortalRefs, int cameraRoom) {
+    const RoomPortalRef* roomPortalRefs, int cameraRoom, int32_t roomMargin) {
     psyqo::Kernel::assert(m_currentCamera != nullptr, "PSXSPLASH: Tried to render without an active camera");
     if (roomCount == 0 || rooms == nullptr) { Render(objects); return; }
     uint8_t parity = beginFrame();
@@ -1951,10 +1951,8 @@ void psxsplash::Renderer::RenderWithRooms(eastl::vector<GameObject*>& objects,
 
     // If no camera room provided (or invalid), fall back to AABB containment.
     // Pick the smallest room whose AABB (with margin) contains the camera.
-    if (cameraRoom < 0 || cameraRoom >= catchAllIdx) {
-        constexpr int32_t ROOM_MARGIN = 2048;  // 0.5 units in fp12
-        cameraRoom = roommath::roomContaining(rooms, catchAllIdx, camX, camY, camZ, ROOM_MARGIN);
-    }
+    if (cameraRoom < 0 || cameraRoom >= catchAllIdx)
+        cameraRoom = roommath::roomContaining(rooms, catchAllIdx, camX, camY, camZ, roomMargin);
 
     m_lastCameraRoom = cameraRoom;
 
@@ -2160,7 +2158,10 @@ void psxsplash::Renderer::RenderWithRooms(eastl::vector<GameObject*>& objects,
     } else {
         // Camera room unknown - render ALL rooms as safety fallback.
         // This guarantees no geometry disappears, at the cost of no culling.
-        for (int r = 0; r < roomCount; r++) if (r != catchAllIdx) renderRoom(r, full);
+        for (int r = 0; r < catchAllIdx; r++) {
+            if (r < 32) visited |= (1u << r);
+            renderRoom(r, full);
+        }
     }
 
 #ifdef PSXSPLASH_ROOM_DEBUG
