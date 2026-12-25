@@ -92,6 +92,14 @@ copy the three files:
 
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-spawnpool 'BOOT OK: spawn pools'
 
+`fixture-rooms/` has three rooms in a row without portals: the player's, one that starts hidden and
+one behind it that is always drawn. A script checks what `Room.IsVisible` says of them, then shows the
+hidden one with `Room.SetVisible` and prints `BOOT OK: rooms`. On the screen, the green crate is there
+from the start and the red one only after that. Build it with
+`splashpack-cli build tests/boot/scene/rooms.scene -o <dir>` and copy the three files:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-rooms 'BOOT OK: rooms'
+
 A fourth, `fixture-movie/`, plays `CLIP` with `Movie.Play`, then `TV` on a crate with
 `Movie.PlayOn`, and prints `BOOT OK: movies`. Movies stream off the drive (over PCdrv, off a disc of movies in it, as SplashEdit's Play mounts), and
 the engine finds `MOVIES/CLIP.STR` as a stream entry of the archive (raw Form 2 sectors, so its

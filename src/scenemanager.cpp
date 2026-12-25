@@ -202,6 +202,7 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
     m_roomStates.assign(m_roomCount, roommath::ROOM_NORMAL);
     m_hiddenRoomCount = 0;
     m_forcedRoomCount = 0;
+    roommath::loadRoomStates(m_rooms, roomCount(), m_roomStates.data(), m_hiddenRoomCount, m_forcedRoomCount);
     m_currentRoom = -1;
 
     // Configure fog and back color from splashpack data (v11+)
