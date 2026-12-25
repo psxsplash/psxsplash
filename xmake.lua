@@ -9,7 +9,7 @@ includes("third_party/nugget/psyqo-lua")
 -- src/features.hh.
 local all_features = {"bootlogo", "net", "ui", "sprites", "skin", "cutscene", "lights", "streaming",
                       "memcard", "nav", "agents", "collision", "shadows", "backgrounds", "shine",
-                      "particles", "movie"}
+                      "particles", "movie", "music", "terrain"}
 local feature_srcs = {
     bootlogo = {"src/bootlogo.cpp"},
     net = {"src/sio1.cpp", "src/pcdrvsocket.cpp", "src/netlink.cpp", "src/nettest.cpp", "src/networkmanager.cpp",
@@ -25,8 +25,10 @@ local feature_srcs = {
     collision = {"src/collision.cpp"},
     shadows = {"src/shadowrender.cpp"},
     movie = {"src/movieplayer.cpp", "src/movietexture.cpp", "src/srt.cpp"},
+    terrain = {"src/terrain.cpp", "src/terrainrender.cpp"},
     backgrounds = {"src/backgroundsystem.cpp", "src/backgroundmath.cpp"},
     particles = {"src/particlesystem.cpp"},
+    music = {"src/songplayer.cpp", "third_party/nugget/players/xmplayer/xmplayer.c"},
 }
 
 option("features", {type = "string",
@@ -94,7 +96,7 @@ for _, variant in ipairs(variants) do
                   "src/worldcollision.cpp", "src/navregion.cpp", "src/random.cpp", "src/luautility.cpp",
                   "src/lua.cpp", "src/luaapi.cpp", "src/isqrt.cpp", "src/luadebug.cpp", "src/scenemanager.cpp", "src/fileloader.cpp",
                   "src/audiomanager.cpp", "src/reverb.cpp", "src/controls.cpp", "src/profiler.cpp", "src/bvh.cpp",
-                  "src/memoverlay.cpp", "src/musicmanager.cpp", "src/psexetag.cpp")
+                  "src/memoverlay.cpp", "src/spawnpool.cpp", "src/musicmanager.cpp", "src/psexetag.cpp")
 
         local features = selected_features()
         local added = {}

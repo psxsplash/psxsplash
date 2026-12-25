@@ -51,6 +51,9 @@
 #ifndef PSXSPLASH_FEATURE_MOVIE
 #define PSXSPLASH_FEATURE_MOVIE 1      // full-screen STR movies off the disc: Movie.*
 #endif
+#ifndef PSXSPLASH_FEATURE_TERRAIN
+#define PSXSPLASH_FEATURE_TERRAIN 1    // heightmap terrain
+#endif
 #ifndef PSXSPLASH_FEATURE_SHADOWS
 #define PSXSPLASH_FEATURE_SHADOWS 1    // blob shadows under objects
 #endif
@@ -59,6 +62,9 @@
 #endif
 #ifndef PSXSPLASH_FEATURE_PARTICLES
 #define PSXSPLASH_FEATURE_PARTICLES 1  // billboard particle emitters: Particles.*
+#endif
+#ifndef PSXSPLASH_FEATURE_MUSIC
+#define PSXSPLASH_FEATURE_MUSIC 1      // XM songs on the SPU: Music.*
 #endif
 
 #if PSXSPLASH_FEATURE_PARTICLES && !PSXSPLASH_FEATURE_SPRITES

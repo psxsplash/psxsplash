@@ -134,10 +134,11 @@ struct RoomData {
     uint8_t  portalRefCount;                // 1 byte  - number of portal refs for this room
     uint16_t firstPortalRef;                // 2 bytes - index into room-portal-ref array
     uint8_t  reverbPreset;                  // 1 byte  - reverb.hh preset id, 0 = scene default (was padding)
-    uint8_t  pad;                           // 1 byte  - alignment
+    uint8_t  startState;                    // 1 byte  - roommath::RoomState at load, 0 = normal (was padding)
 };
 static_assert(sizeof(RoomData) == 36, "RoomData must be 36 bytes");
 static_assert(offsetof(RoomData, reverbPreset) == 34, "RoomData::reverbPreset is the low byte of the old pad word");
+static_assert(offsetof(RoomData, startState) == 35, "RoomData::startState is the high byte of the old pad word");
 
 /// Per-room portal reference - maps a room to its adjacent portals.
 /// Stored in a flat array indexed by RoomData::firstPortalRef + i.

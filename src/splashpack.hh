@@ -142,6 +142,8 @@ struct SplashpackSceneSetup {
         uint32_t sizeBytes;
         uint16_t sampleRate;
         bool loop;
+        uint16_t nearRaw;   // Audio.PlayAt's distances, 20.12; both 0 = the engine's
+        uint16_t farRaw;
         const char* name;   // Points into splashpack data (null-terminated)
     };
     eastl::vector<AudioClipSetup> audioClips;
@@ -237,14 +239,9 @@ struct SplashpackSceneSetup {
     uint32_t streamTableOffset = 0;
 
     // --- v28 ---
-    /// The shadow table (shadowmath.hh: u16 count, u16 pad, ShadowRecords),
+    /// The shadow table (shadowmath.hh: u16 count, the sun's slopes, ShadowRecords),
     /// or nullptr when the scene has no shadows.
     const uint8_t* shadowTable = nullptr;
-
-    // --- v36 ---
-    /// The levels of detail (lodmath.hh: u16 count, u16 pad, LodRecords), or
-    /// nullptr. Its records keep the version drawn, so it is written to.
-    uint8_t* lodTable = nullptr;
 
     // --- v29 ---
     /// Offset to the baked background table (backgroundmath.hh), or 0.
@@ -257,6 +254,19 @@ struct SplashpackSceneSetup {
     // --- v32 ---
     // Particle emitter table (v32+, particlemath.hh), or nullptr.
     const uint8_t* particleTable = nullptr;
+
+    // --- v35 ---
+    // Spawn pool table (v35+, spawnpool.hh), validated, or nullptr.
+    const uint8_t* spawnPoolTable = nullptr;
+
+    // --- v36 ---
+    // Terrain table (v36+, terrain.hh) as an offset into the pack, 0 = none.
+    uint32_t terrainTableOffset = 0;
+
+    // --- v38 ---
+    /// The levels of detail (lodmath.hh: u16 count, u16 pad, LodRecords), or
+    /// nullptr. Its records keep the version drawn, so it is written to.
+    uint8_t* lodTable = nullptr;
 };
 
 class SplashPackLoader {

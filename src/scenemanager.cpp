@@ -7,6 +7,7 @@
 #include "renderer.hh"
 #include "screenfx.hh"
 #include "splashpack.hh"
+#include "songplayer.hh"
 #include "streq.hh"
 #include "luaapi.hh"
 #include "luadebug.hh"
@@ -154,6 +155,23 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
     m_luaFiles = std::move(sceneSetup.luaFiles);
     m_gameObjects = std::move(sceneSetup.objects);
     m_objectNames = std::move(sceneSetup.objectNames);
+
+    // Spawn pools (v35+). Every copy in a pool starts despawned, whatever its
+    // exported active flag says, and this runs before any script event or
+    // the first frame, so nothing sees a copy that was never handed out.
+    // onCreate still fires for them like for every other object (see
+    // FireAllOnCreate below, which does not look at the active flag): a script
+    // can set up the state of its copy once at load, and Scene.Spawn then only
+    // fires onEnable.
+    m_spawnPools.load(splashpackData, sceneSetup.spawnPoolTable);
+    for (int p = 0; p < m_spawnPools.poolCount(); p++) {
+        for (uint32_t i = 0; i < m_spawnPools.capacity(p); i++) {
+            GameObject* copy = m_gameObjects[m_spawnPools.first(p) + i];
+            copy->setActive(false);
+            copy->setPendingEnable(false);
+            copy->setPendingDisable(false);
+        }
+    }
     m_bvh = sceneSetup.bvh;  // Copy BVH for frustum culling
     Renderer::GetInstance().ReserveVisibleTriangles(m_bvh.getTriangleRefCount());
     m_navRegions = sceneSetup.navRegions;          // Nav region system (v7+)
@@ -184,6 +202,7 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
     m_roomStates.assign(m_roomCount, roommath::ROOM_NORMAL);
     m_hiddenRoomCount = 0;
     m_forcedRoomCount = 0;
+    roommath::loadRoomStates(m_rooms, roomCount(), m_roomStates.data(), m_hiddenRoomCount, m_forcedRoomCount);
     m_currentRoom = -1;
 
     // Configure fog and back color from splashpack data (v11+)
@@ -214,6 +233,8 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
     // Audio clip names are stored in the splashpack. ADPCM data is loaded
     // separately via uploadSpuData() before InitializeScene() is called.
     m_audioClipNames = std::move(sceneSetup.audioClipNames);
+    for (size_t i = 0; i < sceneSetup.audioClips.size(); i++)
+        m_audio.setClipDistances(int(i), sceneSetup.audioClips[i].nearRaw, sceneSetup.audioClips[i].farRaw);
 
 #if PSXSPLASH_FEATURE_AGENTS
     initializeAgentStates(sceneSetup);
@@ -300,7 +321,7 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
                                            m_pointLightCount);
 #endif
 
-    // Levels of detail (v36+), kept in the splashpack.
+    // Levels of detail (v38+), kept in the splashpack.
     m_lods = nullptr;
     m_lodCount = 0;
     m_lodVersions = 0;
@@ -323,14 +344,28 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
     }
 
 #if PSXSPLASH_FEATURE_SHADOWS
-    // Blob shadows (v28+), copied out of splashpack data. They land on the nav
+    // Shadows (v28+), copied out of splashpack data. They land on the nav
     // floor when the scene has one.
     m_shadowCount = sceneSetup.shadowTable
                         ? shadowmath::parseTable(sceneSetup.shadowTable, uint16_t(m_gameObjects.size()), m_shadows,
                                                  MAX_SCENE_SHADOWS)
                         : 0;
-    Renderer::GetInstance().SetShadows(m_shadowCount > 0 ? m_shadows : nullptr, m_shadowCount);
+    int32_t sunX = 0, sunZ = 0;
+    if (sceneSetup.shadowTable) shadowmath::sunSlopes(sceneSetup.shadowTable, sunX, sunZ);
+    Renderer::GetInstance().SetShadows(m_shadowCount > 0 ? m_shadows : nullptr, m_shadowCount, sunX, sunZ);
     Renderer::GetInstance().SetShadowFloor(&m_navRegions);
+#endif
+
+#if PSXSPLASH_FEATURE_TERRAIN
+    m_terrainCount = 0;
+    if (sceneSetup.terrainTableOffset) {
+        const char* problem = terrain::validateTable(splashpackData, sceneSetup.terrainTableOffset, m_currentSceneSize,
+                                                     uint16_t(m_gameObjects.size()));
+        psyqo::Kernel::assert(problem == nullptr, problem ? problem : "");
+        m_terrainCount = terrain::load(splashpackData, sceneSetup.terrainTableOffset, m_terrains);
+    }
+    Renderer::GetInstance().SetTerrains(m_terrains, m_terrainCount);
+    m_navRegions.setTerrains(m_terrains, m_terrainCount, m_gameObjects.data());
 #endif
 
 #if PSXSPLASH_FEATURE_SHINE
@@ -747,6 +782,10 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
     LuaAPI::IncrementFrameCount();
     // Behind a movie the game still ticks, but the drive is the movie's.
     if (!movieStreaming()) m_music.tick();
+#if PSXSPLASH_FEATURE_MUSIC
+    SongPlayer::Get().tick();
+    if (!movieStreaming()) serviceSong(gpu);
+#endif
 
     {
         uint32_t now = gpu.now();
@@ -1159,6 +1198,9 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
         }
     }
 
+    // Sounds with a place in the scene, as heard from this frame's camera.
+    m_audio.updatePlaced(m_currentCamera);
+
     // Streamed world regions, then gameplay CD reads (at most one started per
     // frame). After the camera has been placed for this frame: on the first
     // frame of a scene the camera has not moved to the player yet, and streaming
@@ -1268,7 +1310,7 @@ void psxsplash::SceneManager::updateLods() {
         base->setLodGone(r.current >= r.count);
         for (int v = 1; v < r.count; v++) {
             GameObject* other = m_gameObjects[r.objects[v]];
-            const bool drawn = v == r.current && base->isActive();
+            const bool drawn = v == r.current && base->isActive() && base->isVisible();
             other->setOtherLod(!drawn);
             if (!drawn) continue;
             // It is where the first version is. Turning an object or scrolling
@@ -1446,6 +1488,15 @@ void psxsplash::SceneManager::setObjectActive(GameObject* go, bool active) {
     else {
         L.OnDisable(go);
     }
+}
+
+int psxsplash::SceneManager::objectIndexOf(const GameObject* go) const {
+    if (!go || m_gameObjects.empty()) return -1;
+    // The objects are one contiguous run of the pack, so the index is the
+    // pointer difference; the lookup then confirms it really is one of them.
+    const ptrdiff_t diff = go - m_gameObjects[0];
+    if (diff < 0 || size_t(diff) >= m_gameObjects.size() || m_gameObjects[size_t(diff)] != go) return -1;
+    return int(diff);
 }
 
 void psxsplash::SceneManager::processEnableDisableEvents() {
@@ -1863,6 +1914,30 @@ void psxsplash::SceneManager::settleDrive(psyqo::GPU& gpu) {
     }
 }
 
+#if PSXSPLASH_FEATURE_MUSIC
+void psxsplash::SceneManager::serviceSong(psyqo::GPU& gpu) {
+    SongPlayer& player = SongPlayer::Get();
+    const SongPlayer::Request request = player.pending();
+    if (request == SongPlayer::Request::None) return;
+    player.clearRequest();
+    if (request == SongPlayer::Request::Stop) {
+        player.stop(m_audio);
+        return;
+    }
+    // Gameplay reads finish first, and a CD track gives the drive up: a song replaces it.
+#if PSXSPLASH_FEATURE_STREAMING
+    while (StreamReader::Get().busy()) {
+        StreamReader::Get().update();
+        gpu.pumpCallbacks();
+    }
+#endif
+    CDRomHelper::WakeDrive();
+    settleDrive(gpu);
+    player.start(player.requested(), m_audio);
+    CDRomHelper::SilenceDrive();
+}
+#endif
+
 #if PSXSPLASH_FEATURE_MOVIE
 void psxsplash::SceneManager::startMovie(psyqo::GPU& gpu) {
     const MoviePlayer::Request& request = m_movie.takeRequest();
@@ -2136,6 +2211,9 @@ void psxsplash::SceneManager::loadScene(psyqo::GPU& gpu, int sceneIndex, bool is
             m_currentSceneSize = 0;
         }
     }
+#if PSXSPLASH_FEATURE_MUSIC
+    SongPlayer::Get().compact();
+#endif
 
     if (loading.isActive()) loading.updateProgress(gpu, 10);
 
@@ -2440,7 +2518,8 @@ void psxsplash::SceneManager::uploadSpuData(uint8_t* spuData, int spuSize) {
         uint8_t  pad = *ptr++;
 
         if (sizeBytes > 0) {
-            m_audio.loadClip((int)i, ptr, sizeBytes, sampleRate, loop != 0, reverb::clipSend(pad));
+            if (!m_audio.loadClip((int)i, ptr, sizeBytes, sampleRate, loop != 0, reverb::clipSend(pad)))
+                printf("Audio: clip %d (%u bytes) does not fit in sound RAM\n", (int)i, (unsigned)sizeBytes);
             ptr += sizeBytes;
         }
 
@@ -2492,6 +2571,7 @@ void psxsplash::SceneManager::clearScene() {
 #endif
 
     // 2. Clear all vectors to free their heap storage (game objects, Lua files, names, etc)
+    m_spawnPools.unload();
     { eastl::vector<GameObject*>    tmp; tmp.swap(m_gameObjects); }
     { eastl::vector<LuaFile*>       tmp; tmp.swap(m_luaFiles); }
     { eastl::vector<const char*>    tmp; tmp.swap(m_objectNames); }
@@ -2534,6 +2614,10 @@ void psxsplash::SceneManager::clearScene() {
 #if PSXSPLASH_FEATURE_SHADOWS
     m_shadowCount = 0;
     Renderer::GetInstance().SetShadows(nullptr, 0);
+#endif
+#if PSXSPLASH_FEATURE_TERRAIN
+    Renderer::GetInstance().SetTerrains(nullptr, 0);
+    m_terrainCount = 0;
 #endif
 #if PSXSPLASH_FEATURE_SHINE
     Renderer::GetInstance().SetShine(nullptr, nullptr, 0);
@@ -2631,11 +2715,15 @@ int psxsplash::SceneManager::findSkinAnimByObjectName(const char* name) const {
     if (!name || m_objectNames.empty()) return -1;
     for (size_t i = 0; i < m_objectNames.size() && i < m_gameObjects.size(); i++) {
         if (m_objectNames[i] && streq(m_objectNames[i], name)) {
-            for (int si = 0; si < m_skinnedMeshCount; si++) {
-                if (m_skinAnimSets[si].gameObjectIndex == (uint16_t)i) return si;
-            }
-            return -1;  // Object found but not skinned
+            return skinAnimOfObject(static_cast<uint16_t>(i));
         }
+    }
+    return -1;
+}
+
+int psxsplash::SceneManager::skinAnimOfObject(uint16_t objectIndex) const {
+    for (int si = 0; si < m_skinnedMeshCount; si++) {
+        if (m_skinAnimSets[si].gameObjectIndex == objectIndex) return si;
     }
     return -1;
 }

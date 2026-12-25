@@ -75,6 +75,15 @@ jobs:
       - name: Trigger box and interactable queries
         run: |
           tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 120 tests/boot/fixture-triggers 'BOOT OK: triggers'
+      - name: Music through a scene load
+        run: |
+          tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 120 tests/boot/fixture-music 'BOOT OK: music'
+      - name: Many sounds at once
+        run: |
+          tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 120 tests/boot/fixture-sounds 'BOOT OK: sounds'
+      - name: Sounds with a place in the scene
+        run: |
+          BOOT_DOFILE=tests/boot/playat.lua tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 120 tests/boot/fixture-playat 'BOOT OK: playat'
       - name: Full heap
         run: |
           tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 300 tests/boot/fixture-memfull 'BOOT OK: memory full'
@@ -96,6 +105,12 @@ jobs:
       - name: Colliders of moved objects
         run: |
           tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 120 tests/boot/fixture-colliders 'BOOT OK: colliders'
+      - name: Spawn pools
+        run: |
+          tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 120 tests/boot/fixture-spawnpool 'BOOT OK: spawn pools'
+      - name: Heightmap terrain
+        run: |
+          tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 120 tests/boot/fixture-terrain 'BOOT OK: terrain'
       - name: Hit boxes and the walkable area
         run: |
           tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 120 tests/boot/fixture-collisions 'BOOT OK: collisions'
@@ -108,6 +123,12 @@ jobs:
       - name: One storey over another
         run: |
           BOOT_DOFILE=tests/boot/pad/storeys_walk.lua tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 180 tests/boot/fixture-storeys 'BOOT OK: storeys'
+      - name: Rooms hidden or always drawn at load
+        run: |
+          tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 120 tests/boot/fixture-rooms 'BOOT OK: rooms'
+      - name: Triangle canvas elements
+        run: |
+          tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 120 tests/boot/fixture-uitriangle 'BOOT OK: ui triangle'
       - name: Compact meshes
         run: |
           BOOT_DOFILE=tests/boot/compact_colours.lua tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 180 tests/boot/fixture-compact 'BOOT OK: compact'
@@ -157,7 +178,7 @@ jobs:
           done
       - name: Build every engine without the boot logo
         run: |
-          xmake f -y --features=net,ui,sprites,skin,cutscene,lights,streaming,memcard,nav,agents,collision,shadows,backgrounds,shine,particles,movie
+          xmake f -y --features=net,ui,sprites,skin,cutscene,lights,streaming,memcard,nav,agents,collision,shadows,backgrounds,shine,particles,movie,terrain
           xmake -y -j 4
           for n in psxsplash psxsplash-perf psxsplash-rooms psxsplash-perf-rooms; do
             test -s build/psx/mipsel/release/$n-nologo.ps-exe

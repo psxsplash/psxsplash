@@ -14,17 +14,8 @@ constexpr int32_t wholeToFp12(lua_Number n) {
 
 /**
  * Whether the value at idx is a FixedPoint, for any kind of value.
- *
- * psyqo::Lua::isFixedPoint() used to pop two values it had not pushed when a
- * table had no metatable. The metatable is checked here first, so it does not
- * matter which psyqo-lua this is built with.
  */
-inline bool IsFixedPointSafe(psyqo::Lua& lua, int idx) {
-    if (!lua.isTable(idx)) return false;
-    if (lua.getMetatable(idx) == 0) return false;  // no metatable -> not a FixedPoint
-    lua.pop(1);                                     // drop the metatable pushed by the probe
-    return lua.isFixedPoint(idx);
-}
+inline bool IsFixedPointSafe(psyqo::Lua& lua, int idx) { return lua.isFixedPoint(idx); }
 
 class SceneManager;  // Forward declaration
 class CutscenePlayer;  // Forward declaration
@@ -296,6 +287,14 @@ private:
     
     // Entity.IsActive(object) -> boolean
     static int Entity_IsActive(lua_State* L);
+    
+    // Entity.SetVisible(object, visible)
+    // Hidden, an active object still collides, triggers and runs its script
+    static int Entity_SetVisible(lua_State* L);
+    
+    // Entity.IsVisible(object) -> boolean
+    // The switch alone: an inactive object can be visible
+    static int Entity_IsVisible(lua_State* L);
     
     // Entity.GetPosition(object) -> {x, y, z}
     static int Entity_GetPosition(lua_State* L);
@@ -574,6 +573,24 @@ private:
     // soundId can be a number (clip index) or string (clip name)
     static int Audio_Play(lua_State* L);
     
+    // Audio.PlayAt(soundId, where [, options]) -> channelId
+    // Plays a clip from a place in the scene, as heard from the camera: where is an entity or the
+    // player's actor, which the sound then follows, or a Vec3. options: near, full volume up to this
+    // distance, and far, silent from this one, both in world units; without them the clip's own, or
+    // 2 m and 12 m at a GTE scaling of 100 when it has none. One alone that leaves the other no room
+    // moves it, far being 6 times near. volume, 0-128 (100); falloff, "linear" (default) or
+    // "squared"; pan, false to keep it in the middle (true). -1 when all voices are busy, or for a
+    // clip that does not loop when it starts out of earshot.
+    static int Audio_PlayAt(lua_State* L);
+
+    // Audio.Attach(channelId, where)
+    // Moves the source of a sound Audio.PlayAt started to an entity, the player's actor or a Vec3.
+    static int Audio_Attach(lua_State* L);
+
+    // Audio.Detach(channelId)
+    // The sound no longer follows its source or the camera, and keeps the volume it has.
+    static int Audio_Detach(lua_State* L);
+
     // Audio.Find(name) -> clipIndex or nil
     // Finds audio clip by name, returns its index for use with Play/Stop/etc.
     static int Audio_Find(lua_State* L);
@@ -582,6 +599,8 @@ private:
     static int Audio_Stop(lua_State* L);
     
     // Audio.SetVolume(channelId, volume [, pan])
+    // Changes a sound while it plays; without pan it goes back to the center.
+    // For a sound of Audio.PlayAt, volume is the loudest it gets, and pan is not used.
     static int Audio_SetVolume(lua_State* L);
     
     // Audio.StopAll()
@@ -699,6 +718,21 @@ private:
     // Scene.GetIndex() -> number
     // Returns the index of the currently loaded scene.
     static int Scene_GetIndex(lua_State* L);
+
+    // Scene.Spawn(poolName, x, y, z [, rotationY]) -> object or nil
+    // Takes the lowest-indexed inactive copy of the spawn pool, moves it like
+    // Entity.SetPosition (and Entity.SetRotationY when given), and activates it
+    // like Entity.SetActive(obj, true). nil when every copy is active or there
+    // is no such pool.
+    static int Scene_Spawn(lua_State* L);
+
+    // Scene.Despawn(obj) -> boolean
+    // Entity.SetActive(obj, false) for a pool copy that is active: true. Any
+    // other argument: false, and nothing happens.
+    static int Scene_Despawn(lua_State* L);
+
+    // Scene.PoolCount(poolName) -> active, capacity (0, 0 for an unknown name)
+    static int Scene_PoolCount(lua_State* L);
     
     // ========================================================================
     // ROOM API - Interior rooms, numbered from 0
@@ -770,6 +804,28 @@ private:
     // CUTSCENE API - Cutscene playback control
     // ========================================================================
     
+    // Music.Play(name) -> asked
+    // Plays the song MUSIC/<name> (.XMP and .SMP, from xmconv) on the sound chip, from the start of the
+    // next frame. It repeats, and plays on through Scene.Load until Music.Stop or another Music.Play;
+    // asking for the song that already plays changes nothing, so every scene can ask for its own. It
+    // reads the disc first: ask at scene creation, where the short pause is part of the load. A CD audio
+    // track stops for it. The song takes one voice per channel, from 0 up, and Audio.Play the rest, from 23 down.
+    static int Music_Play(lua_State* L);
+
+    // Music.Stop() -> nil
+    static int Music_Stop(lua_State* L);
+
+    // Music.SetVolume(volume) -> nil
+    // 0 to 128, kept from song to song.
+    static int Music_SetVolume(lua_State* L);
+
+    // Music.IsPlaying() or Music.IsPlaying(name) -> boolean
+    static int Music_IsPlaying(lua_State* L);
+
+    // Music.Position() -> order, row
+    // Where the song is, to time things to it. Nothing when no song plays.
+    static int Music_Position(lua_State* L);
+
     // Movie.Play(name) or Movie.Play(name, {skip=bool, loop=bool, overlay=bool, x=n, y=n, speed=1|2, behind=element, onComplete=fn(result, shown, dropped), onUpdate=fn(frame), thenScene=n, rgb24=bool}) -> queued
     // With thenScene, onComplete and onUpdate are not called: the scene and its script are freed as the movie starts, to make room for it.
     static int Movie_Play(lua_State* L);
@@ -839,29 +895,30 @@ private:
     // SKINNED ANIMATION API - Bone-based mesh animation
     // ========================================================================
 
-    // SkinnedAnim.Play(objectName, clipName) or (objectName, clipName, {loop, fade, onComplete})
+    // SkinnedAnim.Play(object, clipName) or (object, clipName, {loop, fade, onComplete})
+    // object is its handle, or its name (then the first one with it).
     static int SkinnedAnim_Play(lua_State* L);
 
-    // SkinnedAnim.Stop(objectName) -> nil
+    // SkinnedAnim.Stop(object) -> nil
     static int SkinnedAnim_Stop(lua_State* L);
 
-    // SkinnedAnim.IsPlaying(objectName) -> boolean
+    // SkinnedAnim.IsPlaying(object) -> boolean
     static int SkinnedAnim_IsPlaying(lua_State* L);
 
-    // SkinnedAnim.Pause([objectName]) -> nil
+    // SkinnedAnim.Pause([object]) -> nil
     // Holds the object's clip, or every object's, with its onComplete.
     static int SkinnedAnim_Pause(lua_State* L);
 
-    // SkinnedAnim.Resume([objectName]) -> nil
+    // SkinnedAnim.Resume([object]) -> nil
     static int SkinnedAnim_Resume(lua_State* L);
 
-    // SkinnedAnim.IsPaused(objectName) -> boolean
+    // SkinnedAnim.IsPaused(object) -> boolean
     static int SkinnedAnim_IsPaused(lua_State* L);
 
-    // SkinnedAnim.GetClip(objectName) -> string or nil
+    // SkinnedAnim.GetClip(object) -> string or nil
     static int SkinnedAnim_GetClip(lua_State* L);
 
-    // SkinnedAnim.GetBone(objectName, bone[, offset[, rotation]]) -> position, rotation or nil
+    // SkinnedAnim.GetBone(object, bone[, offset[, rotation]]) -> position, rotation or nil
     // bone is a joint name or a 0-based joint index. position is in world
     // units like Entity.GetPosition; rotation is in the units and order
     // Entity.SetRotation takes. nil if the pack predates bone data (v26).
@@ -1067,6 +1124,11 @@ private:
 
     // Read an actor id from a handle table. Returns 0xFFFF if invalid.
     static uint16_t ReadActorId(psyqo::Lua& L, int idx);
+
+    // Reads where a sound comes from, for as long as point lasts when it is one. Null for no place.
+    static const psyqo::Vec3* soundSourceArg(psyqo::Lua& L, int idx, psyqo::Vec3& point, bool& follow);
+    static int ReadSkin(psyqo::Lua& L, int idx);
+    static void PauseSkins(psyqo::Lua lua, bool paused);
     
     // Read a Vec3 table from the stack
     static void ReadVec3(psyqo::Lua& L, int idx, 

@@ -80,7 +80,24 @@ int32_t NavRegionSystem::getFloorY(int32_t x, int32_t z, uint16_t regionIndex) c
 
     // Y = planeA * X + planeB * Z + planeD
     // (all in 20.12, products need 64-bit intermediate)
-    return fpmul(reg.planeA, x) + fpmul(reg.planeB, z) + reg.planeD;
+    const int32_t plane = fpmul(reg.planeA, x) + fpmul(reg.planeB, z) + reg.planeD;
+#if PSXSPLASH_FEATURE_TERRAIN
+    if ((reg.flags & NAV_FLAG_TERRAIN) && m_terrainCount) {
+        // Where terrains overlap, the one the region's plane was fitted to.
+        int32_t best = 0, bestGap = -1;
+        for (int i = 0; i < m_terrainCount; i++) {
+            const TerrainRecord& t = *m_terrains[i].rec;
+            const psyqo::Vec3& at = m_objects[t.objectIndex]->position;
+            int32_t y;
+            if (!terrain::heightAt(m_terrains[i], x - at.x.value - t.originX, z - at.z.value - t.originZ, y)) continue;
+            y += at.y.value;
+            const int32_t gap = y < plane ? plane - y : y - plane;
+            if (bestGap < 0 || gap < bestGap) best = y, bestGap = gap;
+        }
+        if (bestGap >= 0) return best;
+    }
+#endif
+    return plane;
 }
 
 // ============================================================================

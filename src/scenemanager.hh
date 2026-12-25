@@ -39,6 +39,8 @@
 #include "tilesystem.hh"
 #include "backgroundsystem.hh"
 #include "particlesystem.hh"
+#include "spawnpool.hh"
+#include "terrain.hh"
 #include "uisystem.hh"
 #include "movieplayer.hh"
 #include "movietexture.hh"
@@ -158,6 +160,7 @@ namespace psxsplash {
             outPosition = go->position;
             return true;
         }
+        const psyqo::Vec3& getPlayerActorPosition() const { return m_playerPosition; }
         bool setActorPosition(uint16_t actorId, const psyqo::Vec3& position) {
             if (actorId == PLAYER_ACTOR_ID) {
                 setPlayerPosition(position.x, position.y, position.z);
@@ -466,6 +469,7 @@ namespace psxsplash {
 #if PSXSPLASH_FEATURE_SKIN
         // Skinned mesh accessors (for Lua API and renderer)
         int findSkinAnimByObjectName(const char* name) const;
+        int skinAnimOfObject(uint16_t objectIndex) const;  // -1 when it is not skinned
         SkinAnimSet& getSkinAnimSet(int index) { return m_skinAnimSets[index]; }
         SkinAnimState& getSkinAnimState(int index) { return m_skinAnimStates[index]; }
         int getSkinnedMeshCount() const { return m_skinnedMeshCount; }
@@ -495,6 +499,12 @@ namespace psxsplash {
 
         // GameObject state control with events
         void setObjectActive(GameObject* go, bool active);
+
+        // Spawn pools (v35+). Always built: the table is a few bytes and the
+        // Lua functions answer nil / false / 0, 0 when a scene has none.
+        const SpawnPools& spawnPools() const { return m_spawnPools; }
+        // Index of `go` in the object table, or -1 for a pointer that is not one of its objects.
+        int objectIndexOf(const GameObject* go) const;
 
         // Public accessors for Lua API
 #if PSXSPLASH_FEATURE_MOVIE
@@ -668,6 +678,10 @@ namespace psxsplash {
         // The scene's video mode while a movie plays in its place at 320x240.
         uint8_t m_movieSceneVideoMode = VIDEO_MODE_320x240;
 #endif
+#if PSXSPLASH_FEATURE_MUSIC
+        // Does what Music.Play or Music.Stop asked for since the last frame.
+        void serviceSong(psyqo::GPU& gpu);
+#endif
         void settleDrive(psyqo::GPU& gpu);
 
         // Hot reload for an editor that runs the game over PCdrv: when the
@@ -787,6 +801,12 @@ namespace psxsplash {
 #endif
 #if PSXSPLASH_FEATURE_PARTICLES
         ParticleSystem m_particleSystem;
+#endif
+        SpawnPools m_spawnPools;
+#if PSXSPLASH_FEATURE_TERRAIN
+        // Heightmap terrains, pointing into the splashpack.
+        Terrain m_terrains[MAX_SCENE_TERRAINS];
+        int m_terrainCount = 0;
 #endif
         uint32_t m_authoredSceneHash = 0;
 

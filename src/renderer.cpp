@@ -1,4 +1,5 @@
 #include "renderer.hh"
+#include "facing.hh"
 
 #if PSXSPLASH_FEATURE_PARTICLES
 #include "particlesystem.hh"
@@ -26,7 +27,9 @@
 #include <psyqo/soft-math.hh>
 #include <psyqo/trigonometry.hh>
 #include <psyqo/vector.hh>
+#include <psyqo/xprintf.h>
 
+#include "common/hardware/pcsxhw.h"
 #include "common/syscalls/syscalls.h"
 
 #include "gtemath.hh"
@@ -73,28 +76,8 @@ psxsplash_callOnStack:
     .size psxsplash_callOnStack, . - psxsplash_callOnStack
 )");
 
-namespace {
-// Where the RAM stack was when the scratchpad run started.
-uintptr_t s_ramSp;
-
-// f() with the stack in the scratchpad.
-template <typename F>
-inline void onScratchpadStack(F&& f) {
-    if (psxsplash::onScratchpad()) {
-        f();
-        return;
-    }
-    s_ramSp = (psxsplash::currentSp() - 64) & ~uintptr_t(7);
-    psxsplash::callOnStack(psxsplash::SCRATCHPAD_TOP, f);
-}
-
-// f() back on the RAM stack, for the paths too deep for the scratchpad.
-template <typename F>
-inline void offScratchpad(F&& f) {
-    if (psxsplash::onScratchpad()) psxsplash::callOnStack(s_ramSp, f);
-    else f();
-}
-}  // namespace
+using psxsplash::offScratchpad;
+using psxsplash::onScratchpadStack;
 
 using namespace psyqo::fixed_point_literals;
 using namespace psyqo::trig_literals;
@@ -290,6 +273,21 @@ void psxsplash::Renderer::ReserveVisibleTriangles(uint32_t count) {
     m_visibleCapacity = count;
 }
 
+// A line through the kernel's putchar can take longer than a frame, about 7000
+// cycles a character in OpenBIOS. PCSX-Redux has a port for characters.
+static void report(const char* format, ...) {
+    char line[256];
+    va_list args;
+    va_start(args, format);
+    vsnprintf(line, sizeof(line), format, args);
+    va_end(args);
+    if (pcsx_present()) {
+        for (const char* c = line; *c; c++) pcsx_putc(*c);
+    } else {
+        ramsyscall_printf("%s", line);
+    }
+}
+
 void psxsplash::Renderer::reportPeaks() {
     // Run over PCdrv, the engine tells the editor what a scene really used, at
     // most once a second and only when a peak grew. A disc prints nothing.
@@ -298,7 +296,7 @@ void psxsplash::Renderer::reportPeaks() {
     // The clip, split, threshold, refused and full fields go last, so parsers of the fields before them keep working.
     if (m_lost.ot || m_lost.skinNear || m_lost.leaf || m_lost.clamp || m_lost.clip || m_lost.split || m_lost.refused ||
         m_lost.full)
-        ramsyscall_printf(
+        report(
             "psxsplash: render lost ot %u skinnear %u leaf %u clamp %u of %u tris clip %u split %u eq %u %u refused %u full %u\n",
             m_lost.ot, m_lost.skinNear, m_lost.leaf, m_lost.clamp, m_lost.tris, m_lost.clip, m_lost.split, m_lost.eqLo,
             m_lost.eqHi, m_lost.refused, m_lost.full);
@@ -306,8 +304,7 @@ void psxsplash::Renderer::reportPeaks() {
     if (m_peakZ == m_reportedZ && m_peakBump == m_reportedBump) return;
     m_reportedZ = m_peakZ;
     m_reportedBump = m_peakBump;
-    ramsyscall_printf("psxsplash: render peak depth %d of %u, bump %u of %u\n", (int)m_peakZ, m_otSize,
-                      m_peakBump, m_bumpSize);
+    report("psxsplash: render peak depth %d of %u, bump %u of %u\n", (int)m_peakZ, m_otSize, m_peakBump, m_bumpSize);
 }
 
 void psxsplash::Renderer::SetCamera(psxsplash::Camera& camera) {
@@ -341,7 +338,32 @@ psyqo::Vec3 psxsplash::Renderer::computeCameraViewPos() {
     writeSafe<PseudoRegister::Rotation>(m_currentCamera->GetRotation());
     writeSafe<PseudoRegister::V0>(-m_currentCamera->GetPosition());
     Kernels::mvmva<Kernels::MX::RT, Kernels::MV::V0, Kernels::TV::TR>();
-    return readSafe<PseudoRegister::SV>();
+    const psyqo::Vec3 position = readSafe<PseudoRegister::SV>();
+    prepareFacing();
+    return position;
+}
+
+// Once a frame: the turn and the view matrix of each facing mode.
+void psxsplash::Renderer::prepareFacing() {
+    static_assert(sizeof(psyqo::Matrix33) == 9 * sizeof(int32_t));
+    const psyqo::Matrix33& view = m_currentCamera->GetRotation();
+    psyqo::Matrix33 heading;
+    m_currentCamera->GetHeading(&heading);
+    // The heading matrix is world to view: its last row is where the camera looks.
+    facing::uprightTurn(heading.vs[2].x.raw(), heading.vs[2].z.raw(), &m_facingTurn[0].vs[0].x.value);
+    facing::fullTurn(&view.vs[0].x.value, &m_facingTurn[1].vs[0].x.value);
+    for (int i = 0; i < 2; i++) psyqo::GteMath::multiplyMatrix33(m_facingTurn[i], view, &m_facingView[i]);
+}
+
+// turn * the object's rotation without its heading. RT, V0, IR and MAC are clobbered.
+__attribute__((noinline)) void psxsplash::Renderer::composeFacing(const GameObject* obj, const psyqo::Matrix33& turn,
+                                                                  psyqo::Matrix33* out) {
+    psyqo::Matrix33 own;
+    if (facing::withoutHeading(&obj->rotation.vs[0].x.value, &own.vs[0].x.value)) {
+        psyqo::GteMath::multiplyMatrix33(own, turn, out);
+    } else {
+        *out = turn;
+    }
 }
 
 void psxsplash::Renderer::setupObjectTransform(
@@ -361,7 +383,24 @@ void psxsplash::Renderer::setupObjectTransform(
     // its FIRST argument into RT and so computed matA * matB, while GteMath
     // computes out = m2 * m1. Same clobber set (RT, V0, IR1-3, MAC1-3), and RT
     // is rewritten immediately below either way.
-    psyqo::GteMath::multiplyMatrix33(obj->rotation, m_currentCamera->GetRotation(), &finalMatrix);
+#if PSXSPLASH_FEATURE_LIGHTS
+    const psyqo::Matrix33* drawnRotation = &obj->rotation;
+    psyqo::Matrix33 faced;
+#endif
+    const uint32_t facingMode = obj->facing();
+    if (facingMode == facing::OFF) {
+        psyqo::GteMath::multiplyMatrix33(obj->rotation, m_currentCamera->GetRotation(), &finalMatrix);
+    } else {
+        const int k = facingMode != facing::UPRIGHT;
+        composeFacing(obj, m_facingView[k], &finalMatrix);
+#if PSXSPLASH_FEATURE_LIGHTS
+        // The lights are moved into the space of the mesh as drawn. Here, before RT is loaded.
+        if (m_lightCount > 0 && obj->isDynamicLit()) {
+            composeFacing(obj, m_facingTurn[k], &faced);
+            drawnRotation = &faced;
+        }
+#endif
+    }
     writeSafe<PseudoRegister::Translation>(objectPosition);
     writeSafe<PseudoRegister::Rotation>(finalMatrix);
 #if PSXSPLASH_FEATURE_SHADOWS
@@ -370,7 +409,7 @@ void psxsplash::Renderer::setupObjectTransform(
 
 #if PSXSPLASH_FEATURE_LIGHTS
     m_objLights.count = 0;
-    if (m_lightCount > 0 && obj->isDynamicLit()) prepareObjectLights(obj);
+    if (m_lightCount > 0 && obj->isDynamicLit()) prepareObjectLights(obj, *drawnRotation);
 #endif
 #if PSXSPLASH_FEATURE_SHINE
     m_objShine = nullptr;
@@ -462,13 +501,13 @@ void psxsplash::Renderer::beginShineFrame(OT& ot, Balloc& balloc) {
 #endif
 
 #if PSXSPLASH_FEATURE_LIGHTS
-void psxsplash::Renderer::prepareObjectLights(const GameObject* obj) {
+void psxsplash::Renderer::prepareObjectLights(const GameObject* obj, const psyqo::Matrix33& drawn) {
     const int32_t pos[3] = {obj->position.x.raw(), obj->position.y.raw(), obj->position.z.raw()};
     int32_t rot[3][3];
     for (int i = 0; i < 3; i++) {
-        rot[i][0] = obj->rotation.vs[i].x.raw();
-        rot[i][1] = obj->rotation.vs[i].y.raw();
-        rot[i][2] = obj->rotation.vs[i].z.raw();
+        rot[i][0] = drawn.vs[i].x.raw();
+        rot[i][1] = drawn.vs[i].y.raw();
+        rot[i][2] = drawn.vs[i].z.raw();
     }
     const int32_t aabbMin[3] = {obj->aabbMinX, obj->aabbMinY, obj->aabbMinZ};
     const int32_t aabbMax[3] = {obj->aabbMaxX, obj->aabbMaxY, obj->aabbMaxZ};
@@ -1496,6 +1535,13 @@ void psxsplash::Renderer::Render(eastl::vector<GameObject*>& objects) {
             drawObject(obj, fogFarSZ, ot, balloc);
         });
     }
+#if PSXSPLASH_FEATURE_TERRAIN
+    if (m_terrainCount) {
+        Frustum frustum;
+        m_currentCamera->ExtractFrustum(frustum);
+        renderTerrains(objects, frustum, fogFarSZ, ot, balloc);
+    }
+#endif
 #if PSXSPLASH_FEATURE_SKIN
     renderSkinnedObjects(objects, cameraPosition, fogFarSZ, ot, balloc);
 #endif
@@ -1538,6 +1584,9 @@ void psxsplash::Renderer::RenderWithBVH(eastl::vector<GameObject*>& objects, con
     // Second pass: render dynamically-moved objects (their BVH references are stale).
     // Uses per-object AABB frustum test then renders all triangles - like the non-BVH path.
     renderMovedObjects(objects, frustum, cameraPosition, fogFarSZ, ot, balloc);
+#if PSXSPLASH_FEATURE_TERRAIN
+    if (m_terrainCount) renderTerrains(objects, frustum, fogFarSZ, ot, balloc);
+#endif
 
 #if PSXSPLASH_FEATURE_SKIN
     renderSkinnedObjects(objects, cameraPosition, fogFarSZ, ot, balloc, &frustum);
@@ -2194,6 +2243,9 @@ void psxsplash::Renderer::RenderWithRooms(eastl::vector<GameObject*>& objects,
 
     // Render dynamically-moved objects that bypass room/portal culling
     renderMovedObjects(objects, frustum, cameraPosition, fogFarSZ, ot, balloc);
+#if PSXSPLASH_FEATURE_TERRAIN
+    if (m_terrainCount) renderTerrains(objects, frustum, fogFarSZ, ot, balloc);
+#endif
 
 #if PSXSPLASH_FEATURE_SKIN
     renderSkinnedObjects(objects, cameraPosition, fogFarSZ, ot, balloc, &frustum);
@@ -2221,6 +2273,10 @@ void psxsplash::Renderer::RenderWithRooms(eastl::vector<GameObject*>& objects,
 // Skinned mesh rendering - per-vertex bone transforms via rtps()
 // ============================================================================
 
+psyqo::Matrix33 psxsplash::Renderer::s_composedRots[SKINMESH_MAX_BONES];
+psyqo::Vec3 psxsplash::Renderer::s_composedTrans[SKINMESH_MAX_BONES];
+psxsplash::BakedBoneMatrix psxsplash::Renderer::s_lerpedBones[SKINMESH_MAX_BONES];
+
 void psxsplash::Renderer::renderSkinnedObjects(
     eastl::vector<GameObject*>& objects,
     const psyqo::Vec3& cameraPosition,
@@ -2246,9 +2302,9 @@ void psxsplash::Renderer::renderSkinnedObjects(
     psyqo::Matrix33 identity = {};
     identity.vs[0].x.value = identity.vs[1].y.value = identity.vs[2].z.value = 4096;
 
-    static psyqo::Matrix33 composedRots[SKINMESH_MAX_BONES];
-    static psyqo::Vec3 composedTrans[SKINMESH_MAX_BONES];
-    static BakedBoneMatrix lerpedBones[SKINMESH_MAX_BONES];
+    psyqo::Matrix33* composedRots = s_composedRots;
+    psyqo::Vec3* composedTrans = s_composedTrans;
+    BakedBoneMatrix* lerpedBones = s_lerpedBones;
 
     for (int si = 0; si < m_skinCount; si++) {
         const SkinAnimSet& animSet = m_skinSets[si];

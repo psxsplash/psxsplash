@@ -43,7 +43,7 @@ static int gameobjectGetPosition(psyqo::Lua L) {
 
     auto go = L.toUserdata<psxsplash::GameObject>(1);
 
-    L.newTable();
+    L.createTable(0, 3);
     L.push(go->position.x);
     L.setField(2, "x");
     L.push(go->position.y);
@@ -103,7 +103,7 @@ static int gameobjectGetRotation(psyqo::Lua L) {
     int32_t sinZ = -go->rotation.vs[0].y.raw();
     int32_t cosZ = go->rotation.vs[0].x.raw();
 
-    L.newTable();
+    L.createTable(0, 3);
     L.push(psxsplash::LuaUtility::ToFp12(psyqo::atan2(sinX, cosX)));
     L.setField(2, "x");
     L.push(psxsplash::LuaUtility::ToFp12(psyqo::atan2(sinY, cosY)));

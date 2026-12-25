@@ -54,7 +54,7 @@ move, no event may fire, and each must go on from there with its `onComplete` an
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-pause 'BOOT OK: pause'
 
 `fixture-colliders/` has a crate with a dynamic collider that a script puts on the player, away and
-back: its collision box must go along. Built from `tests/boot/scene/colliders.scene` as the one above:
+back: its collision box must go along, and stay while `Entity.SetVisible` hides the crate. Built from `tests/boot/scene/colliders.scene` as the one above:
 
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-colliders 'BOOT OK: colliders'
 
@@ -84,6 +84,29 @@ names; `done` is the stopped cutscene's onComplete, Alarm 99 never comes) and ro
 Alarm 250 came. An engine without these tracks prints `BOOT FAIL timeline events`:
 
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 300 tests/boot/fixture-timeline-events 'BOOT OK: timeline events'
+
+`fixture-spawnpool/` has a spawn pool of four copies of a crate. The scene script takes them out with
+`Scene.Spawn`, gives them back with `Scene.Despawn`, and prints `BOOT OK: spawn pools` when every
+expectation held. Build it with `splashpack-cli build tests/boot/scene/spawnpool.scene -o <dir>` and
+copy the three files:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-spawnpool 'BOOT OK: spawn pools'
+
+`fixture-rooms/` has three rooms in a row without portals: the player's, one that starts hidden and
+one behind it that is always drawn. A script checks what `Room.IsVisible` says of them, then shows the
+hidden one with `Room.SetVisible` and prints `BOOT OK: rooms`. On the screen, the green crate is there
+from the start and the red one only after that. Build it with
+`splashpack-cli build tests/boot/scene/rooms.scene -o <dir>` and copy the three files:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-rooms 'BOOT OK: rooms'
+
+`fixture-terrain/` (splashpack v36) has a player on a 32 x 32 cell heightmap terrain with a slab over
+it. A script puts the player down on eight spots of the ground and on the slab, moves the terrain and
+does the eight again, and prints `BOOT OK: terrain` when the player stood on the grid's triangles
+every time, within 5 cm. Build it with `splashpack-cli build tests/boot/scene/terrain.scene -o <dir>`
+and copy the three files:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-terrain 'BOOT OK: terrain'
 
 A fourth, `fixture-movie/`, plays `CLIP` with `Movie.Play`, then `TV` on a crate with
 `Movie.PlayOn`, and prints `BOOT OK: movies`. Movies stream off the drive (over PCdrv, off a disc of movies in it, as SplashEdit's Play mounts), and
@@ -167,7 +190,7 @@ reserve the strings overwrite the stack and the engine crashes:
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 300 tests/boot/fixture-memfull 'BOOT OK: memory full'
     build/cli/splashpack-cli export tests/boot/scene/memfull.scene -o tests/boot/fixture-memfull/scene_0.splashpack
 
-`fixture-compact/` (splashpack v35) is a wall of 15 compact meshes (`src/compactmesh.hh`), red until its
+`fixture-compact/` (splashpack v37) is a wall of 15 compact meshes (`src/compactmesh.hh`), red until its
 script moves their UVs to the blue half of the texture. `compact_colours.lua` looks at the screen: the
 blue wall must cover the pixels the red one did, without a hole. The scene is over the 128 KB of
 triangles from which splashedit-ng writes compact meshes:
@@ -200,6 +223,13 @@ off when entered:
 
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-triggers 'BOOT OK: triggers'
     build/cli/splashpack-cli export tests/boot/scene/triggers.scene -o tests/boot/fixture-triggers/scene_0.splashpack
+
+`fixture-music/` has nugget's demo song as `SONG.XMP` and `SONG.SMP`. Its script starts it, loads the
+scene again, and checks that the song played on through the load, that asking for it again does not
+restart it, and that `Music.Stop` and a song that is not on the disc leave silence:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-music 'BOOT OK: music'
+    build/cli/splashpack-cli export tests/boot/scene/music.scene -o tests/boot/fixture-music/scene_0.splashpack
 
 `fixture-shapes/` stands the player by five Triggers and two Interactables and checks which have them
 inside: a box and a cylinder of the same bounds at the corner, a cylinder and a sphere of the same bounds
@@ -244,3 +274,29 @@ numbers, FixedPoints, nil and things that are not there:
 
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-arguments 'BOOT OK: arguments'
     build/cli/splashpack-cli export tests/boot/scene/arguments.scene -o tests/boot/fixture-arguments/scene_0.splashpack
+
+`fixture-sounds/` starts several sounds in one go, two in one line and 24 in a loop: each must get a
+voice of its own and sound. Then the same beside a song, `fixture-music`'s, on the voices it leaves. Last,
+sounds on voices stopped just before, at different points in time: a loop must play on past its end. It has
+one tone (`scene/sounds/tone.wav`), as a loop and as a short sound:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-sounds 'BOOT OK: sounds'
+    build/cli/splashpack-cli export tests/boot/scene/sounds.scene -o tests/boot/fixture-sounds/scene_0.splashpack
+
+`fixture-playat/` plays sounds with a place in the scene (`Audio.PlayAt`): near to far, around the camera,
+following objects and the player, back in a spawn pool, detached, stopped, beside `fixture-music`'s song.
+Its clip `own` has distances of its own (`nearDistance`, `farDistance`), the others have the engine's.
+`playat.lua` watches the SPU's registers from
+the emulator and checks the left and right volume of each voice after every step:
+
+    BOOT_DOFILE=tests/boot/playat.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-playat 'BOOT OK: playat'
+    build/cli/splashpack-cli export tests/boot/scene/playat.scene -o tests/boot/fixture-playat/scene_0.splashpack
+
+`fixture-uitriangle/` has a canvas of Triangle elements: flat, gouraud, textured, half-blended, one off
+the screen's left edge and one hidden. Its script checks their type (5), rect, colour and visibility,
+that a stretched box keeps its size when UI.SetPosition moves it,
+then plays a cutscene whose UI Position, UI Color and UI Element Visible tracks move one, recolour it
+and show the hidden one. An engine without the type fails on the position of the one off the screen:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-uitriangle 'BOOT OK: ui triangle'
+    build/cli/splashpack-cli export tests/boot/scene/uitriangle.scene -o tests/boot/fixture-uitriangle/scene_0.splashpack
