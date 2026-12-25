@@ -38,6 +38,8 @@ const uint8_t* NavRegionSystem::initializeFromData(const uint8_t* data) {
 
     m_regions = reinterpret_cast<const NavRegion*>(data);
     data += m_header.regionCount * sizeof(NavRegion);
+    m_hasPlatforms = false;
+    for (uint16_t i = 0; i < m_header.regionCount; i++) m_hasPlatforms |= isRegionPlatform(i);
 
     m_portals = reinterpret_cast<const NavPortal*>(data);
     data += m_header.portalCount * sizeof(NavPortal);
@@ -109,6 +111,23 @@ uint16_t NavRegionSystem::findRegion(int32_t x, int32_t z) const {
         }
     }
     return best;
+}
+
+bool NavRegionSystem::keepsStorey(int32_t x, int32_t z, int32_t feet, uint16_t regionIndex, uint16_t below,
+                                  int32_t playerHeight) const {
+    if (regionIndex == below || regionIndex >= m_header.regionCount || below >= m_header.regionCount) return false;
+    const int32_t floorY = getFloorY(x, z, regionIndex);
+    if (getFloorY(x, z, below) - floorY <= playerHeight || feet - floorY > playerHeight) return false;
+    if (isRegionPlatform(regionIndex)) return true;
+    int32_t cx = x, cz = z;
+    clampToRegionSelective(cx, cz, regionIndex);
+    return cx != x || cz != z;
+}
+
+platformmath::Gap NavRegionSystem::crossGap(platformmath::Step& step) const {
+    if (!m_hasPlatforms) return platformmath::Gap::None;
+    return platformmath::cross(step, m_regions, m_header.regionCount, NAV_FLAG_PLATFORM,
+                               [this](uint16_t i, int32_t x, int32_t z) { return getFloorY(x, z, i); });
 }
 
 uint16_t NavRegionSystem::findRegionClosest(int32_t x, int32_t y, int32_t z) const {

@@ -21,6 +21,7 @@ namespace psxsplash {
 // ============================================================================
 
 void SkinMesh_Tick(SkinAnimState* state, lua_State* L, int32_t dt12) {
+    if (state->paused) return;
     // A crossfade advances even when the current clip has stopped, so a fade
     // into a short one-shot still completes.
     SkinPose_TickFade(state, dt12);
@@ -34,10 +35,12 @@ void SkinMesh_Tick(SkinAnimState* state, lua_State* L, int32_t dt12) {
 
         // Fire Lua callback if registered
         if (state->luaCallbackRef != LUA_NOREF && L) {
-            lua_rawgeti(L, LUA_REGISTRYINDEX, state->luaCallbackRef);
-            lua_pcall(L, 0, 0, 0);
-            luaL_unref(L, LUA_REGISTRYINDEX, state->luaCallbackRef);
+            // Detached first: a callback that plays a clip sets a new one.
+            const int ref = state->luaCallbackRef;
             state->luaCallbackRef = LUA_NOREF;
+            lua_rawgeti(L, LUA_REGISTRYINDEX, ref);
+            lua_pcall(L, 0, 0, 0);
+            luaL_unref(L, LUA_REGISTRYINDEX, ref);
         }
     }
 }

@@ -260,6 +260,19 @@ TEST(stopped_cutscene_resets_only_what_it_drove) {
     CHECK_EQ(s.letterbox.value, 0);
 }
 
+TEST(held_cutscene_only_stops_its_shake) {
+    State s;
+    s.driveFade(200);
+    s.driveShake(9);
+    s.stopDrivenShake();
+    CHECK_EQ(s.shake.value, 0);
+    CHECK_EQ(s.fade.value, 200);
+    s.resetDriven();
+    s.startShake(9, 30);  // from a script: goes on
+    s.stopDrivenShake();
+    CHECK(s.shake.value > 0);
+}
+
 TEST(idle_only_when_nothing_shows) {
     State s;
     CHECK(s.idle());
