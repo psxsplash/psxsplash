@@ -315,8 +315,8 @@ class Renderer final {
     lightmath::ObjectLights m_objLights;
     bool m_objLightsSmooth = false;
 
-    // Per scene light, its flat-path colour for every quantised t
-    // (lightmath::flatColour), rebuilt only when Lua changes its colour.
+    // Per scene light, its colour for every quantised t
+    // (lightmath::lutColour), rebuilt only when Lua changes its colour.
     struct ColourLut {
         uint32_t key = 0xFFFFFFFF;  ///< r | g << 8 | b << 16, plus intensity below
         uint16_t intensity = 0;
@@ -325,6 +325,7 @@ class Renderer final {
     ColourLut m_colourLuts[MAX_SCENE_LIGHTS];
     const uint32_t* colourLutFor(int sceneIndex);
     void prepareObjectLights(const GameObject* obj, const psyqo::Matrix33& drawn);
+    void lightTriangle(const Tri& tri, psyqo::Color c[3]);
 #endif
 
 #if PSXSPLASH_FEATURE_SHADOWS

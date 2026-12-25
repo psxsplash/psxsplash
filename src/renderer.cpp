@@ -525,13 +525,15 @@ void psxsplash::Renderer::prepareObjectLights(const GameObject* obj, const psyqo
     const int32_t aabbMax[3] = {obj->aabbMaxX, obj->aabbMaxY, obj->aabbMaxZ};
     m_objLightsSmooth = obj->isDynamicLitSmooth();
     if (lightmath::prepare(m_lights, m_lightCount, pos, rot, aabbMin, aabbMax, m_objLights) == 0) return;
-    if (m_objLightsSmooth) {
-        loadLightMatrices(m_objLights);
-    } else {
-        for (int i = 0; i < m_objLights.count; i++)
-            m_objLights.lights[i].colourLut = colourLutFor(m_objLights.lights[i].sceneIndex);
-        loadFlatLightState(m_objLights);
-    }
+    for (int i = 0; i < m_objLights.count; i++)
+        m_objLights.lights[i].colourLut = colourLutFor(m_objLights.lights[i].sceneIndex);
+    loadLightState(m_objLights);
+}
+
+// Adds the object's lights to the triangle's three corner colours.
+void psxsplash::Renderer::lightTriangle(const Tri& tri, psyqo::Color c[3]) {
+    if (m_objLightsSmooth) applyPointLightsSmooth(m_objLights, tri, c);
+    else applyPointLightsFlat(m_objLights, tri, c);
 }
 
 const uint32_t* psxsplash::Renderer::colourLutFor(int sceneIndex) {
@@ -544,7 +546,7 @@ const uint32_t* psxsplash::Renderer::colourLutFor(int sceneIndex) {
         const int32_t cr = (l.r * l.intensity) >> 12, cg = (l.g * l.intensity) >> 12,
                       cb = (l.b * l.intensity) >> 12;
         for (int i = 0; i < lightmath::kColourLutSize; i++)
-            lut.rgb[i] = lightmath::flatColour(cr, cg, cb, i << lightmath::kColourLutShift);
+            lut.rgb[i] = lightmath::lutColour(cr, cg, cb, i << lightmath::kColourLutShift);
     }
     return lut.rgb;
 }
@@ -942,8 +944,9 @@ bool psxsplash::Renderer::splitTriangle(const Tri& tri, unsigned edges, int32_t 
     // at the midpoints as the GPU's Gouraud shading would have, instead of
     // each lighting its own corners again.
     if (m_objLights.count > 0 && !(tri.flags & SPLIT_LIT_FLAG)) {
-        if (m_objLightsSmooth) applyPointLights(m_objLights, tri, c[0].c, c[1].c, c[2].c);
-        else applyPointLightsFlat(m_objLights, tri, c[0].c, c[1].c, c[2].c);
+        psyqo::Color lit[3] = {tri.colorA, tri.colorB, tri.colorC};
+        lightTriangle(tri, lit);
+        for (int i = 0; i < 3; i++) c[i].c = lit[i];
         child.flags |= SPLIT_LIT_FLAG;
     }
 #endif
@@ -1005,13 +1008,11 @@ void psxsplash::Renderer::emitTriangle(const Tri& tri, const psyqo::Vertex& p0, 
     // the one place the bias is applied, after the fade test above.
     if (tri.flags & DECAL_FLAG) zIndex = otdepth::decalBucket(zIndex, WORLD_DEPTH_MIN);
 
-    psyqo::Color cA = tri.colorA, cB = tri.colorB, cC = tri.colorC;
+    psyqo::Color corner[3] = {tri.colorA, tri.colorB, tri.colorC};
 #if PSXSPLASH_FEATURE_LIGHTS
-    if (m_objLights.count > 0 && !(tri.flags & SPLIT_LIT_FLAG)) {
-        if (m_objLightsSmooth) applyPointLights(m_objLights, tri, cA, cB, cC);
-        else applyPointLightsFlat(m_objLights, tri, cA, cB, cC);
-    }
+    if (m_objLights.count > 0 && !(tri.flags & SPLIT_LIT_FLAG)) lightTriangle(tri, corner);
 #endif
+    psyqo::Color cA = corner[0], cB = corner[1], cC = corner[2];
     bool hasFog = fogIR[0] > 0 || fogIR[1] > 0 || fogIR[2] > 0;
     // A blended triangle leaves the additive blend behind it as every other
     // does. In the fog, one that is added or subtracted fades to nothing.
@@ -1103,12 +1104,11 @@ void psxsplash::Renderer::emitTriangle(const Tri& tri, const psyqo::Vertex& p0, 
 namespace {
 
 // A polygon vertex while clipping: its view-space position (MAC1-3 of
-// RT*V + TR, in SZ units, unsaturated), its model-space position (for the
-// lights) and the attributes interpolated along with it. gte: the vertex is
+// RT*V + TR, in SZ units, unsaturated) and the attributes interpolated along
+// with it. gte: the vertex is
 // one of the triangle's own and the GTE projected it exactly, into sxy.
 struct ClipVert {
     int32_t x, y, z;
-    int16_t mx, my, mz;
     uint8_t u, v, r, g, b;
     uint8_t eu, ev;  // reflection UVs, when the triangle shines
     bool gte;
@@ -1125,9 +1125,8 @@ inline void viewPosition(ClipVert& c) {
     c.z = (int32_t)readRaw<Register::MAC3, Safe>();
 }
 
-inline ClipVert clipCorner(const psyqo::GTE::PackedVec3& p, psyqo::PrimPieces::UVCoords uv, psyqo::Color c) {
+inline ClipVert clipCorner(psyqo::PrimPieces::UVCoords uv, psyqo::Color c) {
     ClipVert v;
-    v.mx = p.x.value; v.my = p.y.value; v.mz = p.z.value;
     v.u = uv.u; v.v = uv.v;
     v.r = c.r; v.g = c.g; v.b = c.b;
     return v;
@@ -1147,8 +1146,7 @@ inline int32_t floorDiv(int32_t n, int32_t d) {
     return (q * d > n) ? q - 1 : q;
 }
 
-inline void setCorner(psyqo::GTE::PackedVec3& p, uint8_t& u, uint8_t& v, psyqo::Color& c, const ClipVert& from) {
-    p.x.value = from.mx; p.y.value = from.my; p.z.value = from.mz;
+inline void setCorner(uint8_t& u, uint8_t& v, psyqo::Color& c, const ClipVert& from) {
     u = from.u; v = from.v;
     c.r = from.r; c.g = from.g; c.b = from.b;
 }
@@ -1189,9 +1187,9 @@ void psxsplash::Renderer::clipTriangle(const Tri& tri, const psyqo::Vertex proje
     ClipVert bufA[8], bufB[8];
     ClipVert* poly = bufA;
     ClipVert* next = bufB;
-    poly[0] = clipCorner(tri.v0, tri.uvA, tri.colorA);
-    poly[1] = clipCorner(tri.v1, tri.uvB, tri.colorB);
-    poly[2] = clipCorner(tri.v2, {tri.uvC.u, tri.uvC.v}, tri.colorC);
+    poly[0] = clipCorner(tri.uvA, tri.colorA);
+    poly[1] = clipCorner(tri.uvB, tri.colorB);
+    poly[2] = clipCorner({tri.uvC.u, tri.uvC.v}, tri.colorC);
     if (env) {
         for (int i = 0; i < 3; i++) { poly[i].eu = env->u[i]; poly[i].ev = env->v[i]; }
     }
@@ -1245,6 +1243,19 @@ void psxsplash::Renderer::clipTriangle(const Tri& tri, const psyqo::Vertex proje
         }
         if (all) return;
     }
+
+    uint16_t litFlag = 0;
+#if PSXSPLASH_FEATURE_LIGHTS
+    // Lit at the triangle's own corners, before the cut, as splitTriangle does:
+    // the shade does not depend on where the screen edge cuts it. After the
+    // last read of V0-V2 and MAC, which this overwrites.
+    if (m_objLights.count > 0 && !(tri.flags & SPLIT_LIT_FLAG)) {
+        psyqo::Color lit[3] = {tri.colorA, tri.colorB, tri.colorC};
+        lightTriangle(tri, lit);
+        for (int i = 0; i < 3; i++) { poly[i].r = lit[i].r; poly[i].g = lit[i].g; poly[i].b = lit[i].b; }
+        litFlag = SPLIT_LIT_FLAG;
+    }
+#endif
 
     // Fast path: a triangle no plane cuts, which is most of them (near the
     // camera, not crossing the near plane): project the corners and draw it
@@ -1315,9 +1326,6 @@ void psxsplash::Renderer::clipTriangle(const Tri& tri, const psyqo::Vertex proje
                 c.x = clipLerpWide(a.x, b.x, t);
                 c.y = clipLerpWide(a.y, b.y, t);
                 c.z = clipLerpWide(a.z, b.z, t);
-                c.mx = (int16_t)clipLerp(a.mx, b.mx, t);
-                c.my = (int16_t)clipLerp(a.my, b.my, t);
-                c.mz = (int16_t)clipLerp(a.mz, b.mz, t);
                 c.u = (uint8_t)clipLerp(a.u, b.u, t);
                 c.v = (uint8_t)clipLerp(a.v, b.v, t);
                 c.r = (uint8_t)clipLerp(a.r, b.r, t);
@@ -1367,9 +1375,10 @@ void psxsplash::Renderer::clipTriangle(const Tri& tri, const psyqo::Vertex proje
                        (int32_t)b.x * a.y - (int32_t)c.x * b.y;
         if (area <= 0) continue;
         Tri piece = tri;
-        setCorner(piece.v0, piece.uvA.u, piece.uvA.v, piece.colorA, poly[0]);
-        setCorner(piece.v1, piece.uvB.u, piece.uvB.v, piece.colorB, poly[i]);
-        setCorner(piece.v2, piece.uvC.u, piece.uvC.v, piece.colorC, poly[i + 1]);
+        piece.flags |= litFlag;
+        setCorner(piece.uvA.u, piece.uvA.v, piece.colorA, poly[0]);
+        setCorner(piece.uvB.u, piece.uvB.v, piece.colorB, poly[i]);
+        setCorner(piece.uvC.u, piece.uvC.v, piece.colorC, poly[i + 1]);
         // Ordering-table depth: the piece's deepest view z, floored as processTriangle does.
         const int32_t psz[3] = {sz[0], sz[i], sz[i + 1]};
         int32_t zIndex = eastl::max(eastl::max(psz[0], psz[1]), psz[2]);
