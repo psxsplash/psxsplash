@@ -2,6 +2,7 @@
 #include "fileloader.hh"
 #include <psyqo/kernel.hh>
 #include "renderer.hh"
+#include "uiimagedraw.hh"
 #include "uitriangledraw.hh"
 
 #include <psyqo/primitives/rectangles.hh>
@@ -153,76 +154,20 @@ void LoadingScreen::drawImage(psyqo::GPU& gpu, int handle,
     const UIImageData* img = m_ui.getImageData(handle);
     if (!img) return;
 
-    // Build TPage attribute
-    psyqo::PrimPieces::TPageAttr tpage;
-    tpage.setPageX(img->texpageX);
-    tpage.setPageY(img->texpageY);
-    switch (img->bitDepth) {
-    case 0: tpage.set(psyqo::Prim::TPageAttr::Tex4Bits); break;
-    case 1: tpage.set(psyqo::Prim::TPageAttr::Tex8Bits); break;
-    case 2: default: tpage.set(psyqo::Prim::TPageAttr::Tex16Bits); break;
-    }
-    tpage.setDithering(false);
-
-    psyqo::PrimPieces::ClutIndex clut(img->clutX, img->clutY);
-    psyqo::Color tint = {.r = r, .g = g, .b = b};
-
-    // Same as UISystem::renderElement: u1/v1 are inclusive, so a 1:1 image is
-    // a sprite (one texel per pixel) and a scaled one ends its UVs past the
-    // last texel below 2x. See the comments there.
-    const int tw = img->u1 - img->u0 + 1, th = img->v1 - img->v0 + 1;
-    if (w == tw && h == th) {
+    const psyqo::PrimPieces::TPageAttr tpage = uiimage::texturePage(*img);
+    const uiimage::Placed image = {*img, x, y, w, h, {.r = r, .g = g, .b = b}, false};
+    if (image.drawnAsSprite()) {
         psyqo::Prim::TPage tp;
         tp.attr = tpage;
         gpu.sendPrimitive(tp);
         psyqo::Prim::Sprite spr;
-        spr.position = {.x = x, .y = y};
-        spr.size = {.x = w, .y = h};
-        spr.setColor(tint);
-        spr.setOpaque();
-        psyqo::PrimPieces::TexInfo texInfo;
-        texInfo.u = img->u0;
-        texInfo.v = img->v0;
-        texInfo.clut = clut;
-        spr.texInfo = texInfo;
+        image.setSprite(spr);
         gpu.sendPrimitive(spr);
         return;
     }
-    const uint8_t uR = (w < 2 * tw && img->u1 < 255) ? img->u1 + 1 : img->u1;
-    const uint8_t vB = (h < 2 * th && img->v1 < 255) ? img->v1 + 1 : img->v1;
-
-    // Triangle 0: top-left, top-right, bottom-left
-    {
+    for (int i = 0; i < 2; i++) {
         psyqo::Prim::GouraudTexturedTriangle tri;
-        tri.pointA.x = x;       tri.pointA.y = y;
-        tri.pointB.x = x + w;   tri.pointB.y = y;
-        tri.pointC.x = x;       tri.pointC.y = y + h;
-        tri.uvA.u = img->u0;    tri.uvA.v = img->v0;
-        tri.uvB.u = uR;         tri.uvB.v = img->v0;
-        tri.uvC.u = img->u0;    tri.uvC.v = vB;
-        tri.tpage = tpage;
-        tri.clutIndex = clut;
-        tri.setColorA(tint);
-        tri.setColorB(tint);
-        tri.setColorC(tint);
-        tri.setOpaque();
-        gpu.sendPrimitive(tri);
-    }
-    // Triangle 1: top-right, bottom-right, bottom-left
-    {
-        psyqo::Prim::GouraudTexturedTriangle tri;
-        tri.pointA.x = x + w;   tri.pointA.y = y;
-        tri.pointB.x = x + w;   tri.pointB.y = y + h;
-        tri.pointC.x = x;       tri.pointC.y = y + h;
-        tri.uvA.u = uR;         tri.uvA.v = img->v0;
-        tri.uvB.u = uR;         tri.uvB.v = vB;
-        tri.uvC.u = img->u0;    tri.uvC.v = vB;
-        tri.tpage = tpage;
-        tri.clutIndex = clut;
-        tri.setColorA(tint);
-        tri.setColorB(tint);
-        tri.setColorC(tint);
-        tri.setOpaque();
+        image.setTriangle(i, tpage, tri);
         gpu.sendPrimitive(tri);
     }
 }

@@ -235,8 +235,6 @@ private:
                                 UIBlend blend, const char* text,
                                 Renderer::OT& ot,
                                 Renderer::Balloc& balloc);
-
-    static psyqo::PrimPieces::TPageAttr makeTPage(const UIImageData& img);
 };
 
 } // namespace psxsplash
