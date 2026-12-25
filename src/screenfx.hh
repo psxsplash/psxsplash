@@ -33,6 +33,9 @@ class ScreenFx {
     int16_t height() const { return m_height; }
     // The trail has the GPU set the mask bit on everything it writes.
     bool maskForced() const { return m_maskForced; }
+    /// What drawWorld will leave the mask at for this frame: forced while the
+    /// trail is on. Shadows drawn before drawWorld runs restore this.
+    bool maskForcedThisFrame() const { return m_state.trail > 0 && m_doubleBuffered; }
 
     // Scene load: every effect off.
     void reset();

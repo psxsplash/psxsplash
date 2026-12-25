@@ -24,6 +24,7 @@
 #include "shadowmath.hh"
 #include "shinemath.hh"
 #include "skinmesh.hh"
+#include "terrain.hh"
 #include "triclip.hh"
 
 namespace psxsplash {
@@ -192,13 +193,20 @@ class Renderer final {
 #endif
 
 #if PSXSPLASH_FEATURE_SHADOWS
-    /// The scene's blob shadows (shadowmath.hh). nullptr / 0 draws none.
-    void SetShadows(const ShadowRecord* shadows, int count) {
+    /// The scene's shadows and its sun's slopes (shadowmath.hh). nullptr / 0
+    /// draws none.
+    void SetShadows(const ShadowRecord* shadows, int count, int32_t sunSlopeX = 0, int32_t sunSlopeZ = 0) {
         m_shadows = shadows; m_shadowCount = count; m_shadowDrawCount = 0;
+        m_sunSlopeX = sunSlopeX; m_sunSlopeZ = sunSlopeZ;
     }
     /// The floor shadows land on. nullptr (or nav not loaded) puts each blob
     /// flat under its object's bounds.
     void SetShadowFloor(const NavRegionSystem* nav) { m_shadowNav = nav; }
+#endif
+
+#if PSXSPLASH_FEATURE_TERRAIN
+    /// The scene's heightmap terrains (terrain.hh). nullptr / 0 draws none.
+    void SetTerrains(const Terrain* terrains, int count) { m_terrains = terrains; m_terrainCount = count; }
 #endif
 
 #if PSXSPLASH_FEATURE_SHINE
@@ -299,6 +307,10 @@ class Renderer final {
     const SkinAnimSet* m_skinSets = nullptr;
     const SkinAnimState* m_skinStates = nullptr;
     int m_skinCount = 0;
+    // Scratch for the skin being drawn, or casting a silhouette: one bone each.
+    static psyqo::Matrix33 s_composedRots[SKINMESH_MAX_BONES];
+    static psyqo::Vec3 s_composedTrans[SKINMESH_MAX_BONES];
+    static BakedBoneMatrix s_lerpedBones[SKINMESH_MAX_BONES];
 #endif
 
 #if PSXSPLASH_FEATURE_LIGHTS
@@ -318,20 +330,40 @@ class Renderer final {
     };
     ColourLut m_colourLuts[MAX_SCENE_LIGHTS];
     const uint32_t* colourLutFor(int sceneIndex);
-    void prepareObjectLights(const GameObject* obj);
+    void prepareObjectLights(const GameObject* obj, const psyqo::Matrix33& drawn);
 #endif
 
 #if PSXSPLASH_FEATURE_SHADOWS
     const ShadowRecord* m_shadows = nullptr;
     int m_shadowCount = 0;
+    int32_t m_sunSlopeX = 0, m_sunSlopeZ = 0;
     const NavRegionSystem* m_shadowNav = nullptr;
-    // A blob that will be drawn this frame: its bucket, darkness and fan.
+    // A shadow that will be drawn this frame: its bucket and darkness, and for
+    // a blob its fan, for a silhouette the flatten matrix and the floor point
+    // it is relative to (shadowmath.hh).
     struct ShadowDraw {
         const GameObject* obj;
         int32_t bucket;
         uint8_t dark;
+        uint8_t mode;
+        uint16_t objectIndex;
         psyqo::Vertex sxy[1 + shadowmath::kRimVerts];
+        int16_t flat[9];
+        int32_t floorX, floorY, floorZ;
+        int32_t cut, minX, maxX;  // where its footprint ends in view space (shadowmath::depthCut)
     };
+    psyqo::Vec3 m_shadowCameraPosition;
+    // A silhouette's triangles, between its mask passes.
+    void renderSilhouette(const ShadowDraw& d, OT& ot, Balloc& balloc);
+    psyqo::Vec3 loadCameraRotation(int32_t x, int32_t y, int32_t z, const psyqo::Vec3& cameraPosition);
+    void prepareSilhouette(const ShadowRecord& rec, GameObject* obj, int32_t cx, int32_t middle, int32_t cz,
+                           int32_t floorY, uint16_t region, int32_t fade, const psyqo::Vec3& cameraPosition,
+                           int32_t fogFarSZ);
+    // Rotation and translation for vertices in a frame with rotation rot
+    // and origin pos (world space): flattened, then through the camera.
+    // Also returns them, for a skin's per-bone transforms.
+    void silhouetteTransform(const ShadowDraw& d, const psyqo::Matrix33& rot, const psyqo::Vec3& pos,
+                             psyqo::Matrix33& outRot, psyqo::Vec3& outTrans);
     ShadowDraw m_shadowDraws[MAX_SCENE_SHADOWS];
     int m_shadowDrawCount = 0;
     // The deepest bucket the current object's triangles may take: one in
@@ -349,6 +381,29 @@ class Renderer final {
     void prepareShadows(eastl::vector<GameObject*>& objects, const psyqo::Vec3& cameraPosition, int32_t fogFarSZ);
     // After the meshes: the blobs prepareShadows kept.
     void renderShadows(OT& ot, Balloc& balloc);
+#endif
+
+#if PSXSPLASH_FEATURE_TERRAIN
+    const Terrain* m_terrains = nullptr;
+    int m_terrainCount = 0;
+    static constexpr int kMaxTerrainPatches = 128;
+    TerrainPatch m_terrainPatches[kMaxTerrainPatches];
+    void renderTerrains(eastl::vector<GameObject*>& objects, const Frustum& frustum, int32_t fogFarSZ, OT& ot,
+                        Balloc& balloc);
+    // baseX, baseZ: what the GTE's translation stands for, from the grid's corner.
+    void renderTerrainPatch(const Terrain& t, const TerrainPatch& patch, int32_t baseX, int32_t baseZ,
+                            psyqo::PrimPieces::UVCoords scroll, int32_t fogFarSZ, OT& ot, Balloc& balloc);
+    // A quad processTriangle draws: its corners in drawing order.
+    struct SlowQuad {
+        const TerrainLayer* layer;
+        uint32_t rgb[4];
+        int16_t x[4], y[4], z[4];
+        uint8_t u[4], v[4];
+        uint8_t id[4];  // equal for corners a coarse side folded together
+    };
+    __attribute__((noinline)) void drawSlowTerrainQuad(const SlowQuad& q, int32_t fogFarSZ, OT& ot, Balloc& balloc);
+    __attribute__((noinline)) void tagTerrainQuad(psyqo::Fragments::ChainEntry& frag, unsigned bytes, int quad, int32_t zIndex,
+                                                  Balloc& balloc, int kind = kCaptureTagMain);
 #endif
 
 #if PSXSPLASH_FEATURE_SHINE
@@ -430,6 +485,10 @@ class Renderer final {
                                                     const Tri& tri, int32_t zIndex, unsigned kind, Balloc& balloc);
 
     psyqo::Vec3 computeCameraViewPos();
+    void prepareFacing();
+    void composeFacing(const GameObject* obj, const psyqo::Matrix33& turn, psyqo::Matrix33* out);
+    // facing.hh, by mode (UPRIGHT, FULL): world to world, and with the view on top.
+    psyqo::Matrix33 m_facingTurn[2], m_facingView[2];
     void setupObjectTransform(GameObject* obj, const psyqo::Vec3& cameraPosition);
 
     // The additive fog pass over a textured triangle.

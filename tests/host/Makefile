@@ -42,12 +42,15 @@ PERFMAP_BIN := $(BUILD)/perfmap_tests
 FADE_BIN   := $(BUILD)/fade_tests
 SHADOW_BIN := $(BUILD)/shadow_tests
 SHINE_BIN  := $(BUILD)/shine_tests
+FACING_BIN := $(BUILD)/facing_tests
 JUMP_BIN   := $(BUILD)/jump_tests
 SKIN_BIN   := $(BUILD)/skinpose_tests
 CAMROT_BIN := $(BUILD)/camrot_tests
 ROOMHIDE_BIN := $(BUILD)/roomhide_tests
 BLEND_BIN  := $(BUILD)/uiblend_tests
 TEXTRI_BIN := $(BUILD)/uitextri_tests
+TRIANGLE_BIN := $(BUILD)/uitriangle_tests
+UILAYOUT_BIN := $(BUILD)/uilayout_tests
 SRT_BIN    := $(BUILD)/srt_tests
 PCNET_BIN  := $(BUILD)/pcdrvsocket_tests
 LUADEBUG_BIN := $(BUILD)/luadebug_tests
@@ -59,12 +62,15 @@ REVERB_BIN := $(BUILD)/reverb_tests
 PARTICLE_BIN := $(BUILD)/particle_tests
 PEVENT_BIN := $(BUILD)/particleevent_tests
 CMDKEYS_BIN := $(BUILD)/commandkeys_tests
+SPAWNPOOL_BIN := $(BUILD)/spawnpool_tests
+TERRAIN_BIN := $(BUILD)/terrain_tests
 CDDA_BIN   := $(BUILD)/cdda_tests
 MOVE_BIN   := $(BUILD)/move_tests
 ACTIONS_BIN := $(BUILD)/playeractions_tests
 NAVMATH_BIN := $(BUILD)/navmath_tests
 AGENT_BIN  := $(BUILD)/agent_tests
 INTERACT_BIN := $(BUILD)/interact_tests
+SOUND_BIN  := $(BUILD)/sound_tests
 PLATFORM_BIN := $(BUILD)/platform_tests
 HITBOX_BIN := $(BUILD)/hitbox_tests
 GEN_BIN    := $(BUILD)/gen_vectors
@@ -101,7 +107,10 @@ $(PERFMAP_BIN): test_perfmap.cpp testing.hh compat.hh $(SRC_DIR)/perfmap.hh | $(
 	$(CXX) $(CXXFLAGS) -o $@ test_perfmap.cpp
 $(FADE_BIN): test_fade.cpp testing.hh compat.hh $(SRC_DIR)/fade.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_fade.cpp
-$(SHADOW_BIN): test_shadow.cpp testing.hh compat.hh $(SRC_DIR)/shadowmath.hh $(SRC_DIR)/splashpackversion.hh | $(BUILD)
+$(FACING_BIN): test_facing.cpp testing.hh compat.hh $(SRC_DIR)/facing.hh isqrt_host.cpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ test_facing.cpp isqrt_host.cpp
+
+$(SHADOW_BIN): test_shadow.cpp testing.hh compat.hh $(SRC_DIR)/shadowmath.hh $(SRC_DIR)/flatclip.hh $(SRC_DIR)/otdepth.hh $(SRC_DIR)/splashpackversion.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_shadow.cpp
 $(DECAL_BIN): test_decal.cpp testing.hh compat.hh $(SRC_DIR)/otdepth.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_decal.cpp
@@ -120,6 +129,12 @@ $(BLEND_BIN): test_uiblend.cpp testing.hh compat.hh $(SRC_DIR)/uiblend.hh | $(BU
 # uitextri.hh is header-only.
 $(TEXTRI_BIN): test_uitextri.cpp testing.hh compat.hh $(SRC_DIR)/uitextri.hh $(SRC_DIR)/uiblend.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_uitextri.cpp
+# uitriangle.hh and uitriangledraw.hh are header-only.
+$(TRIANGLE_BIN): test_uitriangle.cpp testing.hh compat.hh $(SRC_DIR)/uitriangle.hh $(SRC_DIR)/uitriangledraw.hh $(SRC_DIR)/uiblend.hh | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ test_uitriangle.cpp
+# uilayout.hh is header-only.
+$(UILAYOUT_BIN): test_uilayout.cpp testing.hh compat.hh $(SRC_DIR)/uilayout.hh | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ test_uilayout.cpp
 # luadebugmath.hh is header-only.
 $(LUADEBUG_BIN): test_luadebug.cpp testing.hh compat.hh $(SRC_DIR)/luadebugmath.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_luadebug.cpp
@@ -156,6 +171,9 @@ $(AGENT_BIN): test_agent.cpp testing.hh $(SRC_DIR)/agentmath.hh | $(BUILD)
 $(INTERACT_BIN): test_interact.cpp testing.hh $(SRC_DIR)/interactmath.hh $(SRC_DIR)/triggershape.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_interact.cpp
 
+$(SOUND_BIN): test_sound.cpp testing.hh $(SRC_DIR)/soundmath.hh isqrt_host.cpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ test_sound.cpp isqrt_host.cpp
+
 $(PLATFORM_BIN): test_platform.cpp testing.hh $(SRC_DIR)/platformmath.hh $(SRC_DIR)/navmath.hh isqrt_host.cpp | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_platform.cpp isqrt_host.cpp
 $(HITBOX_BIN): test_hitbox.cpp testing.hh $(SRC_DIR)/hitbox.hh $(SRC_DIR)/triggershape.hh | $(BUILD)
@@ -172,6 +190,14 @@ $(PEVENT_BIN): test_particleevent.cpp testing.hh $(SRC_DIR)/particleevent.hh $(S
 # commandkeys.hh is header-only.
 $(CMDKEYS_BIN): test_commandkeys.cpp testing.hh $(SRC_DIR)/commandkeys.hh $(SRC_DIR)/keyframe.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_commandkeys.cpp
+
+# terrain.cpp carries no psyqo dependency.
+$(TERRAIN_BIN): test_terrain.cpp testing.hh compat.hh $(SRC_DIR)/terrain.cpp $(SRC_DIR)/terrain.hh | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ test_terrain.cpp $(SRC_DIR)/terrain.cpp
+
+# spawnpool.cpp carries no psyqo dependency.
+$(SPAWNPOOL_BIN): test_spawnpool.cpp testing.hh compat.hh $(SRC_DIR)/spawnpool.cpp $(SRC_DIR)/spawnpool.hh $(SRC_DIR)/splashpackversion.hh | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ test_spawnpool.cpp $(SRC_DIR)/spawnpool.cpp
 
 $(PCNET_BIN): test_pcdrvsocket.cpp mocktransport.hh testing.hh compat.hh $(NET_SRCS) $(SRC_DIR)/pcdrvsocket.cpp $(SRC_DIR)/pcdrvsocket.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_pcdrvsocket.cpp $(SRC_DIR)/pcdrvsocket.cpp $(NET_SRCS)
@@ -190,8 +216,7 @@ $(ROOMHIDE_BIN): test_roomhide.cpp testing.hh compat.hh $(SRC_DIR)/roommath.hh |
 $(GEN_BIN): gen_vectors.cpp mocktransport.hh compat.hh $(NET_SRCS) | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ gen_vectors.cpp $(NET_SRCS)
 
-test: $(TEST_BIN) $(SPRITE_BIN) $(TILE_BIN) $(LIGHT_BIN) $(STREAM_BIN) $(SCREEN_BIN) $(BG_BIN) $(PERFMAP_BIN) $(FADE_BIN) $(JUMP_BIN) $(SHADOW_BIN) $(SHINE_BIN) $(REVERB_BIN) $(DECAL_BIN) $(SCREENFX_BIN) $(INPUT_BIN) $(PALCYCLE_BIN) $(PARTICLE_BIN) $(PEVENT_BIN) $(CMDKEYS_BIN) $(LUADEBUG_BIN) $(PCNET_BIN) $(SRT_BIN) $(BLEND_BIN) $(TEXTRI_BIN) $(SKIN_BIN) $(CDDA_BIN) $(MOVE_BIN) $(ACTIONS_BIN) $(NAVMATH_BIN) $(CAMROT_BIN) $(ROOMHIDE_BIN) $(INTERACT_BIN) $(PLATFORM_BIN) $(AGENT_BIN)
-test: $(TEST_BIN) $(SPRITE_BIN) $(TILE_BIN) $(LIGHT_BIN) $(STREAM_BIN) $(SCREEN_BIN) $(BG_BIN) $(PERFMAP_BIN) $(FADE_BIN) $(JUMP_BIN) $(SHADOW_BIN) $(SHINE_BIN) $(REVERB_BIN) $(DECAL_BIN) $(SCREENFX_BIN) $(INPUT_BIN) $(PALCYCLE_BIN) $(PARTICLE_BIN) $(PEVENT_BIN) $(CMDKEYS_BIN) $(LUADEBUG_BIN) $(PCNET_BIN) $(SRT_BIN) $(BLEND_BIN) $(TEXTRI_BIN) $(SKIN_BIN) $(CDDA_BIN) $(MOVE_BIN) $(ACTIONS_BIN) $(NAVMATH_BIN) $(CAMROT_BIN) $(ROOMHIDE_BIN) $(INTERACT_BIN) $(HITBOX_BIN) $(AGENT_BIN)
+test: $(TEST_BIN) $(SPRITE_BIN) $(TILE_BIN) $(LIGHT_BIN) $(STREAM_BIN) $(SCREEN_BIN) $(BG_BIN) $(PERFMAP_BIN) $(FADE_BIN) $(JUMP_BIN) $(FACING_BIN) $(SHADOW_BIN) $(SHINE_BIN) $(REVERB_BIN) $(DECAL_BIN) $(SCREENFX_BIN) $(INPUT_BIN) $(PALCYCLE_BIN) $(PARTICLE_BIN) $(PEVENT_BIN) $(CMDKEYS_BIN) $(SPAWNPOOL_BIN) $(TERRAIN_BIN) $(LUADEBUG_BIN) $(PCNET_BIN) $(SRT_BIN) $(BLEND_BIN) $(TEXTRI_BIN) $(TRIANGLE_BIN) $(UILAYOUT_BIN) $(SKIN_BIN) $(CDDA_BIN) $(MOVE_BIN) $(ACTIONS_BIN) $(NAVMATH_BIN) $(CAMROT_BIN) $(ROOMHIDE_BIN) $(INTERACT_BIN) $(SOUND_BIN) $(PLATFORM_BIN) $(HITBOX_BIN) $(AGENT_BIN)
 	@echo "== netlink =="
 	@$(TEST_BIN)
 	@echo "== pcdrvsocket =="
@@ -212,6 +237,8 @@ test: $(TEST_BIN) $(SPRITE_BIN) $(TILE_BIN) $(LIGHT_BIN) $(STREAM_BIN) $(SCREEN_
 	@$(PERFMAP_BIN)
 	@echo "== fade =="
 	@$(FADE_BIN)
+	@echo "== facing =="
+	@$(FACING_BIN)
 	@echo "== shadow =="
 	@$(SHADOW_BIN)
 	@echo "== shine =="
@@ -240,8 +267,16 @@ test: $(TEST_BIN) $(SPRITE_BIN) $(TILE_BIN) $(LIGHT_BIN) $(STREAM_BIN) $(SCREEN_
 	@$(PEVENT_BIN)
 	@echo "== commandkeys =="
 	@$(CMDKEYS_BIN)
+	@echo "== spawnpool =="
+	@$(SPAWNPOOL_BIN)
+	@echo "== terrain =="
+	@$(TERRAIN_BIN)
 	@echo "== uitextri =="
 	@$(TEXTRI_BIN)
+	@echo "== uitriangle =="
+	@$(TRIANGLE_BIN)
+	@echo "== uilayout =="
+	@$(UILAYOUT_BIN)
 	@echo "== skinpose =="
 	@$(SKIN_BIN)
 	@echo "== cdda =="
@@ -256,6 +291,8 @@ test: $(TEST_BIN) $(SPRITE_BIN) $(TILE_BIN) $(LIGHT_BIN) $(STREAM_BIN) $(SCREEN_
 	@$(ROOMHIDE_BIN)
 	@echo "== interact =="
 	@$(INTERACT_BIN)
+	@echo "== sound =="
+	@$(SOUND_BIN)
 	@echo "== platform =="
 	@$(PLATFORM_BIN)
 	@echo "== hitbox =="

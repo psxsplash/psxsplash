@@ -3,6 +3,7 @@
 #include <psyqo/matrix.hh>
 #include <psyqo/vector.hh>
 
+#include "audiomanager.hh"
 #include "compactmesh.hh"
 #include "mesh.hh"
 
@@ -24,12 +25,15 @@ constexpr uint16_t NO_COMPONENT = 0xFFFF;
  * Bit 4: skinned - drawn by the skinned-mesh pass
  * Bit 5: backgroundHidden - runtime only: baked into the background showing,
  *        so not drawn (still active: it collides and triggers)
+ * Bit 6: hidden - not drawn, no shadow (still active: it collides, triggers and
+ *        runs its script). Set by the exporter and by Entity.SetVisible
  * Bit 7: overWalkable - runtime only: there was a walkable floor under it at the
  *        last check (kept for objects with onLeaveWalkable)
  * Bit 8: turnedOff - runtime only: switched off since the last hit box check, and
  *        maybe on again
  * Bit 16: dynamicLit - point lights are applied to this mesh at runtime
  * Bit 17: dynamicLitSmooth - ... per vertex rather than per triangle
+ * Bits 18-19: facing - drawn turned to the camera (facing.hh Mode)
  * Bit 20: compact - its triangles are a CompactMesh, not an array of Tri
  */
 class GameObject final {
@@ -39,6 +43,7 @@ class GameObject final {
     static constexpr uint32_t kDynamicMoved = 0x08;
     static constexpr uint32_t kSkinned = 0x10;
     static constexpr uint32_t kBackgroundHidden = 0x20;
+    static constexpr uint32_t kHidden = 0x40;
     static constexpr uint32_t kOverWalkable = 0x80;
     static constexpr uint32_t kTurnedOff = 0x100;
 
@@ -77,6 +82,8 @@ class GameObject final {
     
     // setActive with Lua event support - call the version that takes Lua& for events
     void setActive(bool active) {
+        // Before anything can move it: its sounds stay here.
+        if (!active) AudioManager::leaveBehind(position);
         flagsAsInt = active ? flagsAsInt | kActive : (flagsAsInt & ~(kActive | kOverWalkable)) | kTurnedOff;
     }
     bool wasTurnedOff() const { return hasFlag(kTurnedOff); }
@@ -95,9 +102,13 @@ class GameObject final {
     // Skinned mesh flag (bit 4)
     bool isSkinned() const { return hasFlag(kSkinned); }
 
-    // Drawn this frame: active and not baked into the background showing.
-    // One mask test, so the render loops pay nothing for it.
-    bool isDrawn() const { return (flagsAsInt & (kActive | kBackgroundHidden)) == kActive; }
+    // Drawn this frame: active, not hidden and not baked into the background
+    // showing. One mask test, so the render loops pay nothing for it.
+    bool isDrawn() const { return (flagsAsInt & (kActive | kBackgroundHidden | kHidden)) == kActive; }
+    // Casts a shadow this frame: the baked background holds no shadow of it.
+    bool castsShadow() const { return (flagsAsInt & (kActive | kHidden)) == kActive; }
+    bool isVisible() const { return !hasFlag(kHidden); }
+    void setVisible(bool visible) { setFlag(kHidden, !visible); }
     void setBackgroundHidden(bool hidden) { setFlag(kBackgroundHidden, hidden); }
     bool isOverWalkable() const { return hasFlag(kOverWalkable); }
     void setOverWalkable(bool over) { setFlag(kOverWalkable, over); }
@@ -111,6 +122,11 @@ class GameObject final {
     static constexpr uint32_t DYNAMIC_LIT_SMOOTH_BIT = 0x20000;
     bool isDynamicLitSmooth() const { return (flagsAsInt & DYNAMIC_LIT_SMOOTH_BIT) != 0; }
     
+    // Bits 18 and 19: drawn turned to the camera, a facing::Mode. The object's
+    // rotation is left alone. Skinned meshes ignore it.
+    static constexpr uint32_t FACING_SHIFT = 18;
+    uint32_t facing() const { return (flagsAsInt >> FACING_SHIFT) & 3; }
+
     // Read polygons only when this is false, or go through triangle().
     static constexpr uint32_t COMPACT_BIT = 0x100000;
     bool isCompact() const { return (flagsAsInt & COMPACT_BIT) != 0; }

@@ -142,6 +142,8 @@ struct SplashpackSceneSetup {
         uint32_t sizeBytes;
         uint16_t sampleRate;
         bool loop;
+        uint16_t nearRaw;   // Audio.PlayAt's distances, 20.12; both 0 = the engine's
+        uint16_t farRaw;
         const char* name;   // Points into splashpack data (null-terminated)
     };
     eastl::vector<AudioClipSetup> audioClips;
@@ -237,7 +239,7 @@ struct SplashpackSceneSetup {
     uint32_t streamTableOffset = 0;
 
     // --- v28 ---
-    /// The shadow table (shadowmath.hh: u16 count, u16 pad, ShadowRecords),
+    /// The shadow table (shadowmath.hh: u16 count, the sun's slopes, ShadowRecords),
     /// or nullptr when the scene has no shadows.
     const uint8_t* shadowTable = nullptr;
 
@@ -252,6 +254,14 @@ struct SplashpackSceneSetup {
     // --- v32 ---
     // Particle emitter table (v32+, particlemath.hh), or nullptr.
     const uint8_t* particleTable = nullptr;
+
+    // --- v35 ---
+    // Spawn pool table (v35+, spawnpool.hh), validated, or nullptr.
+    const uint8_t* spawnPoolTable = nullptr;
+
+    // --- v36 ---
+    // Terrain table (v36+, terrain.hh) as an offset into the pack, 0 = none.
+    uint32_t terrainTableOffset = 0;
 };
 
 class SplashPackLoader {
