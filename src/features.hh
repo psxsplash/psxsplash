@@ -51,6 +51,9 @@
 #ifndef PSXSPLASH_FEATURE_MOVIE
 #define PSXSPLASH_FEATURE_MOVIE 1      // full-screen STR movies off the disc: Movie.*
 #endif
+#ifndef PSXSPLASH_FEATURE_TERRAIN
+#define PSXSPLASH_FEATURE_TERRAIN 1    // heightmap terrain
+#endif
 #ifndef PSXSPLASH_FEATURE_SHADOWS
 #define PSXSPLASH_FEATURE_SHADOWS 1    // blob shadows under objects
 #endif

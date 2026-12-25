@@ -109,13 +109,16 @@ bool psxsplash::MovieTexture::play(const char* name, const GameObject* target, c
 
     // The rectangle the target's triangles are mapped to. A mesh with more than
     // one texture gets the movie on the first one's triangles' rectangle.
-    const Tri* first = nullptr;
+    CompactReader scratch;
+    bool found = false;
+    psyqo::PrimPieces::TPageAttr page;
     int minU = 255, minV = 255, maxU = 0, maxV = 0;
     for (int i = 0; i < target->polyCount; i++) {
-        const Tri& t = target->polygons[i];
+        const Tri& t = target->triangle(i, scratch);
         if (t.isUntextured()) continue;
-        if (!first) first = &t;
-        if (t.tpage.getPageX() != first->tpage.getPageX() || t.tpage.getPageY() != first->tpage.getPageY()) continue;
+        if (!found) page = t.tpage;
+        found = true;
+        if (t.tpage.getPageX() != page.getPageX() || t.tpage.getPageY() != page.getPageY()) continue;
         for (const auto& uv : {t.uvA, t.uvB}) {
             minU = eastl::min<int>(minU, uv.u);
             maxU = eastl::max<int>(maxU, uv.u);
@@ -127,11 +130,11 @@ bool psxsplash::MovieTexture::play(const char* name, const GameObject* target, c
         minV = eastl::min<int>(minV, t.uvC.v);
         maxV = eastl::max<int>(maxV, t.uvC.v);
     }
-    if (!first || first->tpage.getColorMode() != psyqo::Prim::TPageAttr::Tex16Bits) {
+    if (!found || page.getColorMode() != psyqo::Prim::TPageAttr::Tex16Bits) {
         printf("Movie %s: the target needs a 16-bit texture\n", name);
         return false;
     }
-    return play(name, int16_t(first->tpage.getPageX() * 64 + minU), int16_t(first->tpage.getPageY() * 256 + minV),
+    return play(name, int16_t(page.getPageX() * 64 + minU), int16_t(page.getPageY() * 256 + minV),
                 texelSpan(minU, maxU), texelSpan(minV, maxV), options);
 }
 

@@ -100,6 +100,14 @@ from the start and the red one only after that. Build it with
 
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-rooms 'BOOT OK: rooms'
 
+`fixture-terrain/` (splashpack v36) has a player on a 32 x 32 cell heightmap terrain with a slab over
+it. A script puts the player down on eight spots of the ground and on the slab, moves the terrain and
+does the eight again, and prints `BOOT OK: terrain` when the player stood on the grid's triangles
+every time, within 5 cm. Build it with `splashpack-cli build tests/boot/scene/terrain.scene -o <dir>`
+and copy the three files:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-terrain 'BOOT OK: terrain'
+
 A fourth, `fixture-movie/`, plays `CLIP` with `Movie.Play`, then `TV` on a crate with
 `Movie.PlayOn`, and prints `BOOT OK: movies`. Movies stream off the drive (over PCdrv, off a disc of movies in it, as SplashEdit's Play mounts), and
 the engine finds `MOVIES/CLIP.STR` as a stream entry of the archive (raw Form 2 sectors, so its
@@ -181,6 +189,14 @@ reserve the strings overwrite the stack and the engine crashes:
 
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 300 tests/boot/fixture-memfull 'BOOT OK: memory full'
     build/cli/splashpack-cli export tests/boot/scene/memfull.scene -o tests/boot/fixture-memfull/scene_0.splashpack
+
+`fixture-compact/` (splashpack v37) is a wall of 15 compact meshes (`src/compactmesh.hh`), red until its
+script moves their UVs to the blue half of the texture. `compact_colours.lua` looks at the screen: the
+blue wall must cover the pixels the red one did, without a hole. The scene is over the 128 KB of
+triangles from which splashedit-ng writes compact meshes:
+
+    BOOT_DOFILE=tests/boot/compact_colours.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 180 tests/boot/fixture-compact 'BOOT OK: compact'
+    build/cli/splashpack-cli build tests/boot/scene/compact.scene -o <dir>
 
 `fixture-interact/` has one Interactable, exported with Circle, in range of the player.
 `pad/interact_press.lua`, run by pcsx-redux beside the engine (`BOOT_DOFILE`), presses Circle and

@@ -4,6 +4,7 @@
 #include <psyqo/vector.hh>
 
 #include "audiomanager.hh"
+#include "compactmesh.hh"
 #include "mesh.hh"
 
 namespace psxsplash {
@@ -33,6 +34,7 @@ constexpr uint16_t NO_COMPONENT = 0xFFFF;
  * Bit 16: dynamicLit - point lights are applied to this mesh at runtime
  * Bit 17: dynamicLitSmooth - ... per vertex rather than per triangle
  * Bits 18-19: facing - drawn turned to the camera (facing.hh Mode)
+ * Bit 20: compact - its triangles are a CompactMesh, not an array of Tri
  */
 class GameObject final {
     static constexpr uint32_t kActive = 0x01;
@@ -51,6 +53,7 @@ class GameObject final {
   public:
     union {
         Tri *polygons;
+        CompactMesh *compactMesh;  // with isCompact()
         uint32_t polygonsOffset;
     };
     psyqo::Vec3 position;
@@ -123,6 +126,18 @@ class GameObject final {
     // rotation is left alone. Skinned meshes ignore it.
     static constexpr uint32_t FACING_SHIFT = 18;
     uint32_t facing() const { return (flagsAsInt >> FACING_SHIFT) & 3; }
+
+    // Read polygons only when this is false, or go through triangle().
+    static constexpr uint32_t COMPACT_BIT = 0x100000;
+    bool isCompact() const { return (flagsAsInt & COMPACT_BIT) != 0; }
+
+    /// Triangle i of either kind of mesh. Outside the render loops, which keep
+    /// a CompactReader open instead. scratch holds a compact mesh's triangle.
+    const Tri& triangle(uint32_t i, CompactReader& scratch) const {
+        if (!isCompact()) return polygons[i];
+        scratch.open(compactMesh);
+        return scratch.triangle(i);
+    }
 
     // Component checks
     bool hasInteractable() const { return interactableIndex != NO_COMPONENT; }

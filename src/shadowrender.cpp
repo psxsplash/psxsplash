@@ -357,7 +357,7 @@ void psxsplash::Renderer::renderSilhouette(const ShadowDraw& d, OT& ot, Balloc& 
         break;
     }
 #endif
-    if (tris == nullptr || count == 0) return;
+    if (tris == nullptr || count == 0) return;  // compactMesh too, polygons' other name
     // All of it or none: a caster that does not fit what is left of the
     // primitive buffer casts nothing this frame. As for the world's own
     // triangles, an eighth stays free for what draws after them.
@@ -578,11 +578,18 @@ void psxsplash::Renderer::renderSilhouette(const ShadowDraw& d, OT& ot, Balloc& 
             drawn = &faced;
         }
         silhouetteTransform(d, *drawn, obj->position, rot, trans);
+        const bool compact = obj->isCompact();
+        CompactReader reader;
+        if (compact) reader.open(obj->compactMesh);
         for (int ti = 0; ti < count; ti++) {
-            const Tri& tri = tris[ti];
-            writeSafe<PseudoRegister::V0>(tri.v0);
-            writeSafe<PseudoRegister::V1>(tri.v1);
-            writeSafe<PseudoRegister::V2>(tri.v2);
+            if (compact) {
+                reader.corners(ti);
+            } else {
+                const Tri& tri = tris[ti];
+                writeSafe<PseudoRegister::V0>(tri.v0);
+                writeSafe<PseudoRegister::V1>(tri.v1);
+                writeSafe<PseudoRegister::V2>(tri.v2);
+            }
             Kernels::rtpt();
             psyqo::Vertex p[3];
             int32_t sz[3];

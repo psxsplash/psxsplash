@@ -1969,7 +1969,20 @@ int LuaAPI::Entity_SetUVs(lua_State* L) {
     if (!go) return 0;
 
     // check if the gameobject has polygons
-    if (go->polyCount > 0)
+    if (go->isCompact())
+    {
+        // every triangle's UVs are in the faces, once
+        CompactFace* faces = go->compactMesh->faces();
+        for (int i = 0; i < go->compactMesh->faceCount; i++)
+        {
+            for (auto& uv : faces[i].uv)
+            {
+                uv.u += xVal;
+                uv.v += yVal;
+            }
+        }
+    }
+    else if (go->polyCount > 0)
     {
         // alter the uvs of the polygons
         for (int i = 0; i < go->polyCount; i++)
@@ -2013,7 +2026,16 @@ int LuaAPI::Entity_SetTPage(lua_State* L) {
     if (!go) return 0;
 
     // check if the gameobject has polygons
-    if (go->polyCount > 0)
+    if (go->isCompact())
+    {
+        CompactMaterial* materials = go->compactMesh->materials();
+        for (int i = 0; i < go->compactMesh->materialCount; i++)
+        {
+            materials[i].tpage.setPageX(xVal);
+            materials[i].tpage.setPageY(yVal);
+        }
+    }
+    else if (go->polyCount > 0)
     {
         // change the texture page of the polygons
         for (int i = 0; i < go->polyCount; i++)

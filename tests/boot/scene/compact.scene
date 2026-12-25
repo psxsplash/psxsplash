@@ -1,0 +1,747 @@
+{
+ "format": "splashedit-ng/scene",
+ "version": 1,
+ "settings": {
+  "gteScaling": 100.0,
+  "sceneType": "exterior",
+  "fog": {
+   "enabled": false,
+   "color": [
+    0.1,
+    0.1,
+    0.2
+   ],
+   "density": 5
+  },
+  "networkId": ""
+ },
+ "objects": [
+  {
+   "name": "Tile 1",
+   "active": true,
+   "transform": {
+    "position": [
+     -2,
+     1,
+     4
+    ],
+    "rotation": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "scale": [
+     1.05,
+     1.05,
+     1
+    ]
+   },
+   "components": [
+    {
+     "type": "mesh",
+     "mesh": "meshes/tile.mesh",
+     "materials": [
+      {
+       "texture": "textures/halves.png",
+       "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+       ]
+      }
+     ],
+     "bitDepth": 8,
+     "vertexColors": "flat",
+     "flatColor": [
+      128,
+      128,
+      128
+     ]
+    },
+    {
+     "type": "script",
+     "lua": "scripts/compact_check.lua"
+    }
+   ],
+   "children": []
+  },
+  {
+   "name": "Tile 2",
+   "active": true,
+   "transform": {
+    "position": [
+     -1,
+     1,
+     4
+    ],
+    "rotation": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "scale": [
+     1.05,
+     1.05,
+     1
+    ]
+   },
+   "components": [
+    {
+     "type": "mesh",
+     "mesh": "meshes/tile.mesh",
+     "materials": [
+      {
+       "texture": "textures/halves.png",
+       "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+       ]
+      }
+     ],
+     "bitDepth": 8,
+     "vertexColors": "flat",
+     "flatColor": [
+      128,
+      128,
+      128
+     ]
+    }
+   ],
+   "children": []
+  },
+  {
+   "name": "Tile 3",
+   "active": true,
+   "transform": {
+    "position": [
+     0,
+     1,
+     4
+    ],
+    "rotation": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "scale": [
+     1.05,
+     1.05,
+     1
+    ]
+   },
+   "components": [
+    {
+     "type": "mesh",
+     "mesh": "meshes/tile.mesh",
+     "materials": [
+      {
+       "texture": "textures/halves.png",
+       "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+       ]
+      }
+     ],
+     "bitDepth": 8,
+     "vertexColors": "flat",
+     "flatColor": [
+      128,
+      128,
+      128
+     ]
+    }
+   ],
+   "children": []
+  },
+  {
+   "name": "Tile 4",
+   "active": true,
+   "transform": {
+    "position": [
+     1,
+     1,
+     4
+    ],
+    "rotation": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "scale": [
+     1.05,
+     1.05,
+     1
+    ]
+   },
+   "components": [
+    {
+     "type": "mesh",
+     "mesh": "meshes/tile.mesh",
+     "materials": [
+      {
+       "texture": "textures/halves.png",
+       "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+       ]
+      }
+     ],
+     "bitDepth": 8,
+     "vertexColors": "flat",
+     "flatColor": [
+      128,
+      128,
+      128
+     ]
+    }
+   ],
+   "children": []
+  },
+  {
+   "name": "Tile 5",
+   "active": true,
+   "transform": {
+    "position": [
+     2,
+     1,
+     4
+    ],
+    "rotation": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "scale": [
+     1.05,
+     1.05,
+     1
+    ]
+   },
+   "components": [
+    {
+     "type": "mesh",
+     "mesh": "meshes/tile.mesh",
+     "materials": [
+      {
+       "texture": "textures/halves.png",
+       "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+       ]
+      }
+     ],
+     "bitDepth": 8,
+     "vertexColors": "flat",
+     "flatColor": [
+      128,
+      128,
+      128
+     ]
+    }
+   ],
+   "children": []
+  },
+  {
+   "name": "Tile 6",
+   "active": true,
+   "transform": {
+    "position": [
+     -2,
+     0,
+     4
+    ],
+    "rotation": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "scale": [
+     1.05,
+     1.05,
+     1
+    ]
+   },
+   "components": [
+    {
+     "type": "mesh",
+     "mesh": "meshes/tile.mesh",
+     "materials": [
+      {
+       "texture": "textures/halves.png",
+       "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+       ]
+      }
+     ],
+     "bitDepth": 8,
+     "vertexColors": "flat",
+     "flatColor": [
+      128,
+      128,
+      128
+     ]
+    }
+   ],
+   "children": []
+  },
+  {
+   "name": "Tile 7",
+   "active": true,
+   "transform": {
+    "position": [
+     -1,
+     0,
+     4
+    ],
+    "rotation": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "scale": [
+     1.05,
+     1.05,
+     1
+    ]
+   },
+   "components": [
+    {
+     "type": "mesh",
+     "mesh": "meshes/tile.mesh",
+     "materials": [
+      {
+       "texture": "textures/halves.png",
+       "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+       ]
+      }
+     ],
+     "bitDepth": 8,
+     "vertexColors": "flat",
+     "flatColor": [
+      128,
+      128,
+      128
+     ]
+    }
+   ],
+   "children": []
+  },
+  {
+   "name": "Tile 8",
+   "active": true,
+   "transform": {
+    "position": [
+     0,
+     0,
+     4
+    ],
+    "rotation": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "scale": [
+     1.05,
+     1.05,
+     1
+    ]
+   },
+   "components": [
+    {
+     "type": "mesh",
+     "mesh": "meshes/tile.mesh",
+     "materials": [
+      {
+       "texture": "textures/halves.png",
+       "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+       ]
+      }
+     ],
+     "bitDepth": 8,
+     "vertexColors": "flat",
+     "flatColor": [
+      128,
+      128,
+      128
+     ]
+    }
+   ],
+   "children": []
+  },
+  {
+   "name": "Tile 9",
+   "active": true,
+   "transform": {
+    "position": [
+     1,
+     0,
+     4
+    ],
+    "rotation": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "scale": [
+     1.05,
+     1.05,
+     1
+    ]
+   },
+   "components": [
+    {
+     "type": "mesh",
+     "mesh": "meshes/tile.mesh",
+     "materials": [
+      {
+       "texture": "textures/halves.png",
+       "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+       ]
+      }
+     ],
+     "bitDepth": 8,
+     "vertexColors": "flat",
+     "flatColor": [
+      128,
+      128,
+      128
+     ]
+    }
+   ],
+   "children": []
+  },
+  {
+   "name": "Tile 10",
+   "active": true,
+   "transform": {
+    "position": [
+     2,
+     0,
+     4
+    ],
+    "rotation": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "scale": [
+     1.05,
+     1.05,
+     1
+    ]
+   },
+   "components": [
+    {
+     "type": "mesh",
+     "mesh": "meshes/tile.mesh",
+     "materials": [
+      {
+       "texture": "textures/halves.png",
+       "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+       ]
+      }
+     ],
+     "bitDepth": 8,
+     "vertexColors": "flat",
+     "flatColor": [
+      128,
+      128,
+      128
+     ]
+    }
+   ],
+   "children": []
+  },
+  {
+   "name": "Tile 11",
+   "active": true,
+   "transform": {
+    "position": [
+     -2,
+     -1,
+     4
+    ],
+    "rotation": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "scale": [
+     1.05,
+     1.05,
+     1
+    ]
+   },
+   "components": [
+    {
+     "type": "mesh",
+     "mesh": "meshes/tile.mesh",
+     "materials": [
+      {
+       "texture": "textures/halves.png",
+       "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+       ]
+      }
+     ],
+     "bitDepth": 8,
+     "vertexColors": "flat",
+     "flatColor": [
+      128,
+      128,
+      128
+     ]
+    }
+   ],
+   "children": []
+  },
+  {
+   "name": "Tile 12",
+   "active": true,
+   "transform": {
+    "position": [
+     -1,
+     -1,
+     4
+    ],
+    "rotation": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "scale": [
+     1.05,
+     1.05,
+     1
+    ]
+   },
+   "components": [
+    {
+     "type": "mesh",
+     "mesh": "meshes/tile.mesh",
+     "materials": [
+      {
+       "texture": "textures/halves.png",
+       "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+       ]
+      }
+     ],
+     "bitDepth": 8,
+     "vertexColors": "flat",
+     "flatColor": [
+      128,
+      128,
+      128
+     ]
+    }
+   ],
+   "children": []
+  },
+  {
+   "name": "Tile 13",
+   "active": true,
+   "transform": {
+    "position": [
+     0,
+     -1,
+     4
+    ],
+    "rotation": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "scale": [
+     1.05,
+     1.05,
+     1
+    ]
+   },
+   "components": [
+    {
+     "type": "mesh",
+     "mesh": "meshes/tile.mesh",
+     "materials": [
+      {
+       "texture": "textures/halves.png",
+       "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+       ]
+      }
+     ],
+     "bitDepth": 8,
+     "vertexColors": "flat",
+     "flatColor": [
+      128,
+      128,
+      128
+     ]
+    }
+   ],
+   "children": []
+  },
+  {
+   "name": "Tile 14",
+   "active": true,
+   "transform": {
+    "position": [
+     1,
+     -1,
+     4
+    ],
+    "rotation": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "scale": [
+     1.05,
+     1.05,
+     1
+    ]
+   },
+   "components": [
+    {
+     "type": "mesh",
+     "mesh": "meshes/tile.mesh",
+     "materials": [
+      {
+       "texture": "textures/halves.png",
+       "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+       ]
+      }
+     ],
+     "bitDepth": 8,
+     "vertexColors": "flat",
+     "flatColor": [
+      128,
+      128,
+      128
+     ]
+    }
+   ],
+   "children": []
+  },
+  {
+   "name": "Tile 15",
+   "active": true,
+   "transform": {
+    "position": [
+     2,
+     -1,
+     4
+    ],
+    "rotation": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "scale": [
+     1.05,
+     1.05,
+     1
+    ]
+   },
+   "components": [
+    {
+     "type": "mesh",
+     "mesh": "meshes/tile.mesh",
+     "materials": [
+      {
+       "texture": "textures/halves.png",
+       "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+       ]
+      }
+     ],
+     "bitDepth": 8,
+     "vertexColors": "flat",
+     "flatColor": [
+      128,
+      128,
+      128
+     ]
+    }
+   ],
+   "children": []
+  }
+ ],
+ "spriteSheets": [
+  {
+   "name": "spark",
+   "texture": "textures/spark.png",
+   "bitDepth": 4,
+   "cellWidth": 8,
+   "cellHeight": 8,
+   "anims": [
+    {
+     "name": "twinkle",
+     "firstFrame": 0,
+     "frameCount": 4,
+     "frameDuration": 6,
+     "loop": true
+    }
+   ]
+  }
+ ]
+}

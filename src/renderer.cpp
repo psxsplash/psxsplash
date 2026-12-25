@@ -76,28 +76,8 @@ psxsplash_callOnStack:
     .size psxsplash_callOnStack, . - psxsplash_callOnStack
 )");
 
-namespace {
-// Where the RAM stack was when the scratchpad run started.
-uintptr_t s_ramSp;
-
-// f() with the stack in the scratchpad.
-template <typename F>
-inline void onScratchpadStack(F&& f) {
-    if (psxsplash::onScratchpad()) {
-        f();
-        return;
-    }
-    s_ramSp = (psxsplash::currentSp() - 64) & ~uintptr_t(7);
-    psxsplash::callOnStack(psxsplash::SCRATCHPAD_TOP, f);
-}
-
-// f() back on the RAM stack, for the paths too deep for the scratchpad.
-template <typename F>
-inline void offScratchpad(F&& f) {
-    if (psxsplash::onScratchpad()) psxsplash::callOnStack(s_ramSp, f);
-    else f();
-}
-}  // namespace
+using psxsplash::offScratchpad;
+using psxsplash::onScratchpadStack;
 
 using namespace psyqo::fixed_point_literals;
 using namespace psyqo::trig_literals;
@@ -109,6 +89,14 @@ using psxsplash::ScreenMode;
 // A few adds a frame, kept in every build: the same engine is the editor's
 // and the disc's, and only its report is the editor's.
 #define RENDER_LOST(...) __VA_ARGS__
+
+// A branch that few triangles take. The compiler moves it to the end of the
+// function, so that what every triangle runs stays together: the instruction
+// cache is 4 KB, and the paths of one triangle add up to more than twice that.
+#define UNLIKELY(x) __builtin_expect(!!(x), 0)
+// Functions a triangle goes through one after the other, next to each other in
+// RAM so that they do not evict each other either.
+#define TRIANGLE_PATH __attribute__((section(".text.psxsplash_triangle")))
 
 psxsplash::Renderer* psxsplash::Renderer::instance = nullptr;
 
@@ -677,23 +665,66 @@ __attribute__((always_inline)) inline unsigned warpEdge(int32_t ax, int32_t ay, 
     return (az < zs || bz < zs) && 2 * l * dz > (uint32_t)(q * (az + bz)) ? 1u : 0u;
 }
 
+// Whether the object's box touches the frustum.
+inline bool inView(const psxsplash::Frustum& frustum, const psxsplash::GameObject& obj) {
+    psxsplash::BVHNode box;
+    box.minX = obj.aabbMinX; box.minY = obj.aabbMinY; box.minZ = obj.aabbMinZ;
+    box.maxX = obj.aabbMaxX; box.maxY = obj.aabbMaxY; box.maxZ = obj.aabbMaxZ;
+    return frustum.testAABB(box);
+}
+
 inline int32_t clampTo(int32_t v, int32_t m) { return v < -m ? -m : v > m ? m : v; }
 
 }  // namespace
 
-void psxsplash::Renderer::processTriangle(
+TRIANGLE_PATH void psxsplash::Renderer::drawRefs(eastl::vector<GameObject*>& objects, const TriangleRef* refs, int count,
+                                   RefObject& last, const Frustum& frustum, const psyqo::Vec3& cameraPosition,
+                                   int32_t fogFarSZ, OT& ot, Balloc& balloc) {
+    // What the loop needs of the object it is in, read from RAM once.
+    CompactReader reader;
+    Tri* polygons = nullptr;
+    uint32_t polyCount = 0;
+    psyqo::PrimPieces::UVCoords uvOffset = {0, 0};
+    bool compact = false;
+    const bool tagOn = m_tagOn;
+    auto enter = [&](const GameObject* obj) {
+        polyCount = obj->polyCount;
+        uvOffset = obj->uvOffset;
+        compact = obj->isCompact();
+        if (compact) reader.open(obj->compactMesh);
+        else polygons = obj->polygons;
+    };
+    if (last.drawn) enter(objects[last.index]);
+
+    RENDER_LOST(uint32_t submitted = 0);
+    for (const TriangleRef* end = refs + count; refs != end; refs++) {
+        const TriangleRef ref = *refs;
+        if (ref.objectIndex != last.index) {
+            last = {ref.objectIndex, false};
+            if (ref.objectIndex >= objects.size()) continue;
+            GameObject* obj = objects[ref.objectIndex];
+            // Moved objects are drawn by renderMovedObjects, skinned ones in their
+            // own pass. polyCount is 0 while a streamed object is not resident.
+            if (!obj->isDrawn() || obj->isDynamicMoved() || obj->isSkinned() || obj->polyCount == 0) continue;
+            if (!inView(frustum, *obj)) continue;
+            setupObjectTransform(obj, cameraPosition);
+            tagObject(ref.objectIndex, obj);
+            enter(obj);
+            last.drawn = true;
+        }
+        if (!last.drawn || ref.triangleIndex >= polyCount) continue;
+        RENDER_LOST(submitted++);
+        if (compact) drawCompact(reader, ref.triangleIndex, fogFarSZ, ot, balloc, uvOffset, tagOn);
+        else processTriangle(polygons[ref.triangleIndex], fogFarSZ, ot, balloc, uvOffset);
+    }
+    RENDER_LOST(m_lost.tris += submitted);
+}
+
+TRIANGLE_PATH void psxsplash::Renderer::processProjected(
     Tri& tri, int32_t fogFarSZ,
     OT& ot,
     Balloc& balloc,
     psyqo::PrimPieces::UVCoords uvOffset, int depth, const EnvUV* env) {
-
-    if (!(tri.flags & ANIM_FLAG)) {
-        uvOffset = { 0,0 };
-    }
-
-    writeSafe<PseudoRegister::V0>(tri.v0);
-    writeSafe<PseudoRegister::V1>(tri.v1);
-    writeSafe<PseudoRegister::V2>(tri.v2);
 
     Kernels::rtpt();
 
@@ -751,7 +782,7 @@ void psxsplash::Renderer::processTriangle(
         }
     }
 
-    if (nearPlane | offBox) {
+    if (UNLIKELY(nearPlane | offBox)) {
         RENDER_LOST(m_lost.clip++);
         // The clipper's trivial reject, decided from the GTE's own output when
         // it can be: wholly behind its near plane (SZ is z clamped at 0), or
@@ -771,11 +802,15 @@ void psxsplash::Renderer::processTriangle(
         if (outcode(projected[0], sz0) & outcode(projected[1], sz1) & outcode(projected[2], sz2)) return;
     }
 
+    // It is drawn: until here only the corners of a compact mesh's triangle are read.
+    if (tri.flags & COMPACT_FLAG) CompactReader::complete(tri);
+    if (!(tri.flags & ANIM_FLAG)) uvOffset = {0, 0};
+
 #if PSXSPLASH_FEATURE_SHINE
     // A shiny triangle that survived the rejects: its reflection UVs, at its
     // own corners, ride along through the split and the clipper.
     EnvUV envOwn;
-    if (depth == 0 && m_objShine && (tri.flags & SHINE_FLAG) && computeEnvUV(tri, envOwn)) {
+    if (UNLIKELY(m_objShine != nullptr) && depth == 0 && (tri.flags & SHINE_FLAG) && computeEnvUV(tri, envOwn)) {
         env = &envOwn;
         // Both the split's software projection and clipTriangle read the
         // third corner's view position back from MAC1-3, as RTPT left it.
@@ -805,7 +840,7 @@ void psxsplash::Renderer::processTriangle(
             const int32_t szs[3] = {sz0, sz1, sz2};
             int32_t px[3], py[3], pz[3];
             bool test = true;
-            if (!(nearPlane | offBox)) {
+            if (!UNLIKELY(nearPlane | offBox)) {
                 for (int i = 0; i < 3; i++) {
                     px[i] = projected[i].x;
                     py[i] = projected[i].y;
@@ -862,6 +897,7 @@ void psxsplash::Renderer::processTriangle(
                                  warpEdge(px[2], py[2], pz[2], px[0], py[0], pz[0], q, zSplit) << 2;
                 if (edges) {
                     bool done = false;
+                    if (tri.flags & COMPACT_NO_POSITIONS_FLAG) CompactReader::positions(tri);
                     offScratchpad([&] { done = splitTriangle(tri, edges, fogFarSZ, ot, balloc, uvOffset, depth, env); });
                     if (done) return;
                 }
@@ -869,11 +905,15 @@ void psxsplash::Renderer::processTriangle(
         }
     }
 
-    if (nearPlane | offBox) {
+    if (UNLIKELY(nearPlane | offBox)) {
+        if (tri.flags & COMPACT_NO_POSITIONS_FLAG) CompactReader::positions(tri);
         offScratchpad([&] { clipTriangle(tri, projected, fogFarSZ, ot, balloc, uvOffset, env); });
         return;
     }
 
+#if PSXSPLASH_FEATURE_LIGHTS
+    if (UNLIKELY(m_objLights.count > 0) && (tri.flags & COMPACT_NO_POSITIONS_FLAG)) CompactReader::positions(tri);
+#endif
     const int32_t sz[3] = {sz0, sz1, sz2};
     emitTriangle(tri, projected[0], projected[1], projected[2], sz, zIndex, fogFarSZ, ot, balloc, uvOffset, env);
 }
@@ -914,7 +954,7 @@ constexpr uint8_t SPLIT_KIDS[8][4][3] = {
 constexpr uint8_t SPLIT_COUNT[8] = {1, 2, 2, 3, 2, 3, 3, 4};
 }  // namespace
 
-bool psxsplash::Renderer::splitTriangle(const Tri& tri, unsigned edges, int32_t fogFarSZ, OT& ot, Balloc& balloc,
+TRIANGLE_PATH bool psxsplash::Renderer::splitTriangle(const Tri& tri, unsigned edges, int32_t fogFarSZ, OT& ot, Balloc& balloc,
                                         psyqo::PrimPieces::UVCoords uvOffset, int depth, const EnvUV* env) {
     const int n = SPLIT_COUNT[edges];
     // Only to keep the frame's primitives inside the bump allocator, which
@@ -927,13 +967,13 @@ bool psxsplash::Renderer::splitTriangle(const Tri& tri, unsigned edges, int32_t 
     m_splitKids += n;
     RENDER_LOST(m_lost.split++);
     // The pieces are tagged with the triangle they came from.
-    if (m_tagOn && depth == 0 && &tri >= m_tagPolys && &tri < m_tagPolys + m_tagPolyCount)
+    if (UNLIKELY(m_tagOn) && depth == 0 && &tri >= m_tagPolys && &tri < m_tagPolys + m_tagPolyCount)
         m_tagRoot = (uint16_t)(&tri - m_tagPolys);
     SplitCorner c[6];
     c[0] = {tri.v0, tri.uvA.u, tri.uvA.v, tri.colorA};
     c[1] = {tri.v1, tri.uvB.u, tri.uvB.v, tri.colorB};
     c[2] = {tri.v2, tri.uvC.u, tri.uvC.v, tri.colorC};
-    if (env) {
+    if (UNLIKELY(env != nullptr)) {
         for (int i = 0; i < 3; i++) { c[i].eu = env->u[i]; c[i].ev = env->v[i]; }
     }
     Tri child = tri;
@@ -941,7 +981,7 @@ bool psxsplash::Renderer::splitTriangle(const Tri& tri, unsigned edges, int32_t 
     // Lit once, at the corners: the children carry the lit colours, halved
     // at the midpoints as the GPU's Gouraud shading would have, instead of
     // each lighting its own corners again.
-    if (m_objLights.count > 0 && !(tri.flags & SPLIT_LIT_FLAG)) {
+    if (UNLIKELY(m_objLights.count > 0) && !(tri.flags & SPLIT_LIT_FLAG)) {
         if (m_objLightsSmooth) applyPointLights(m_objLights, tri, c[0].c, c[1].c, c[2].c);
         else applyPointLightsFlat(m_objLights, tri, c[0].c, c[1].c, c[2].c);
         child.flags |= SPLIT_LIT_FLAG;
@@ -999,7 +1039,7 @@ void psxsplash::Renderer::emitTriangle(const Tri& tri, const psyqo::Vertex& p0, 
     // Per-vertex fog and edge fade. zIndex is at least the largest SZ: a
     // triangle wholly before the fade start pays one compare.
     int32_t fogIR[3] = {0, 0, 0};
-    if (zIndex > m_fadeStartSZ) fadeTriangle(sz[0], sz[1], sz[2], fogFarSZ, m_edgeSZ, fogIR);
+    if (UNLIKELY(zIndex > m_fadeStartSZ)) fadeTriangle(sz[0], sz[1], sz[2], fogFarSZ, m_edgeSZ, fogIR);
     // A decal goes in front of the surface it lies on (whose children, when the
     // surface was split, are nearer than it): every path ends here, so this is
     // the one place the bias is applied, after the fade test above.
@@ -1007,7 +1047,7 @@ void psxsplash::Renderer::emitTriangle(const Tri& tri, const psyqo::Vertex& p0, 
 
     psyqo::Color cA = tri.colorA, cB = tri.colorB, cC = tri.colorC;
 #if PSXSPLASH_FEATURE_LIGHTS
-    if (m_objLights.count > 0 && !(tri.flags & SPLIT_LIT_FLAG)) {
+    if (UNLIKELY(m_objLights.count > 0) && !(tri.flags & SPLIT_LIT_FLAG)) {
         if (m_objLightsSmooth) applyPointLights(m_objLights, tri, cA, cB, cC);
         else applyPointLightsFlat(m_objLights, tri, cA, cB, cC);
     }
@@ -1016,7 +1056,7 @@ void psxsplash::Renderer::emitTriangle(const Tri& tri, const psyqo::Vertex& p0, 
     // A blended triangle leaves the additive blend behind it as every other
     // does. In the fog, one that is added or subtracted fades to nothing.
     using Blend = psyqo::Prim::TPageAttr::SemiTrans;
-    const bool blended = tri.flags & BLEND_FLAG;
+    const bool blended = UNLIKELY(tri.flags & BLEND_FLAG);
     const Blend blend = blended ? tri.blendMode() : Blend::FullBackAndFullFront;
     const bool restore = blend != Blend::FullBackAndFullFront;
     const bool mixed = tri.flags & BLEND_MIXED_FLAG;
@@ -1024,7 +1064,7 @@ void psxsplash::Renderer::emitTriangle(const Tri& tri, const psyqo::Vertex& p0, 
 
     // What draws after the triangle is inserted first, and so allocated first:
     // a capture tag has to follow its primitive in memory.
-    if (tri.isUntextured()) {
+    if (UNLIKELY(tri.isUntextured())) {
         if (hasFog && fades) {
             cA = fogTexColor(cA, fogIR[0]);
             cB = fogTexColor(cB, fogIR[1]);
@@ -1035,19 +1075,19 @@ void psxsplash::Renderer::emitTriangle(const Tri& tri, const psyqo::Vertex& p0, 
             cC = fogBlend(cC, fogIR[2], m_fog.color);
         }
 #if PSXSPLASH_FEATURE_SHINE
-        if (env) insertShinePass(p0, p1, p2, *env, fogIR, false, ot, balloc, zIndex);
+        if (UNLIKELY(env != nullptr)) insertShinePass(p0, p1, p2, *env, fogIR, false, ot, balloc, zIndex);
 #endif
-        if (restore) insertBlend(Blend::FullBackAndFullFront, ot, balloc, zIndex);
+        if (UNLIKELY(restore)) insertBlend(Blend::FullBackAndFullFront, ot, balloc, zIndex);
         auto& p = balloc.allocateFragment<psyqo::Prim::GouraudTriangle>();
         p.primitive.pointA = p0; p.primitive.pointB = p1; p.primitive.pointC = p2;
         p.primitive.setColorA(cA); p.primitive.setColorB(cB); p.primitive.setColorC(cC);
-        if (blended) p.primitive.setSemiTrans();
+        if (UNLIKELY(blended)) p.primitive.setSemiTrans();
         else p.primitive.setOpaque();
         ot.insert(p, zIndex);
-        if (m_tagOn) appendCaptureTag(p, sizeof(p), tri, zIndex, kCaptureTagMain, balloc);
+        if (UNLIKELY(m_tagOn)) appendCaptureTag(p, sizeof(p), tri, zIndex, kCaptureTagMain, balloc);
         // Drawn before it: an untextured primitive has no blend mode of its own.
-        if (blended) insertBlend(blend, ot, balloc, zIndex);
-    } else if (hasFog) {
+        if (UNLIKELY(blended)) insertBlend(blend, ot, balloc, zIndex);
+    } else if (UNLIKELY(hasFog)) {
         psyqo::Color texA = fogTexColor(cA, fogIR[0]);
         psyqo::Color texB = fogTexColor(cB, fogIR[1]);
         psyqo::Color texC = fogTexColor(cC, fogIR[2]);
@@ -1055,9 +1095,9 @@ void psxsplash::Renderer::emitTriangle(const Tri& tri, const psyqo::Vertex& p0, 
         if (!fades) insertFogPass(tri, p0, p1, p2, uvOffset, fogIR, blended && !mixed ? 1 : 0, ot, balloc, zIndex);
 
 #if PSXSPLASH_FEATURE_SHINE
-        if (env) insertShinePass(p0, p1, p2, *env, fogIR, !fades, ot, balloc, zIndex);
+        if (UNLIKELY(env != nullptr)) insertShinePass(p0, p1, p2, *env, fogIR, !fades, ot, balloc, zIndex);
 #endif
-        if (restore) insertBlend(Blend::FullBackAndFullFront, ot, balloc, zIndex);
+        if (UNLIKELY(restore)) insertBlend(Blend::FullBackAndFullFront, ot, balloc, zIndex);
         auto& texP = balloc.allocateFragment<psyqo::Prim::GouraudTexturedTriangle>();
         texP.primitive.pointA = p0; texP.primitive.pointB = p1; texP.primitive.pointC = p2;
         texP.primitive.uvA.u = tri.uvA.u + uvOffset.u; texP.primitive.uvA.v = tri.uvA.v + uvOffset.v;
@@ -1068,16 +1108,16 @@ void psxsplash::Renderer::emitTriangle(const Tri& tri, const psyqo::Vertex& p0, 
         psyqo::PrimPieces::ClutIndex clut(tri.clutX, tri.clutY);
         texP.primitive.clutIndex = clut;
         texP.primitive.setColorA(texA); texP.primitive.setColorB(texB); texP.primitive.setColorC(texC);
-        if (blended) texP.primitive.setSemiTrans();
+        if (UNLIKELY(blended)) texP.primitive.setSemiTrans();
         else texP.primitive.setOpaque();
         ot.insert(texP, zIndex);
-        if (m_tagOn) appendCaptureTag(texP, sizeof(texP), tri, zIndex, kCaptureTagMain, balloc);
+        if (UNLIKELY(m_tagOn)) appendCaptureTag(texP, sizeof(texP), tri, zIndex, kCaptureTagMain, balloc);
     } else {
 
 #if PSXSPLASH_FEATURE_SHINE
-        if (env) insertShinePass(p0, p1, p2, *env, fogIR, false, ot, balloc, zIndex);
+        if (UNLIKELY(env != nullptr)) insertShinePass(p0, p1, p2, *env, fogIR, false, ot, balloc, zIndex);
 #endif
-        if (restore) insertBlend(Blend::FullBackAndFullFront, ot, balloc, zIndex);
+        if (UNLIKELY(restore)) insertBlend(Blend::FullBackAndFullFront, ot, balloc, zIndex);
         auto& p = balloc.allocateFragment<psyqo::Prim::GouraudTexturedTriangle>();
         p.primitive.pointA = p0; p.primitive.pointB = p1; p.primitive.pointC = p2;
         p.primitive.uvA.u = tri.uvA.u + uvOffset.u; p.primitive.uvA.v = tri.uvA.v + uvOffset.v;
@@ -1088,10 +1128,10 @@ void psxsplash::Renderer::emitTriangle(const Tri& tri, const psyqo::Vertex& p0, 
         psyqo::PrimPieces::ClutIndex clut(tri.clutX, tri.clutY);
         p.primitive.clutIndex = clut;
         p.primitive.setColorA(cA); p.primitive.setColorB(cB); p.primitive.setColorC(cC);
-        if (blended) p.primitive.setSemiTrans();
+        if (UNLIKELY(blended)) p.primitive.setSemiTrans();
         else p.primitive.setOpaque();
         ot.insert(p, zIndex);
-        if (m_tagOn) appendCaptureTag(p, sizeof(p), tri, zIndex, kCaptureTagMain, balloc);
+        if (UNLIKELY(m_tagOn)) appendCaptureTag(p, sizeof(p), tri, zIndex, kCaptureTagMain, balloc);
     }
 }
 
@@ -1439,6 +1479,20 @@ void psxsplash::Renderer::endFrame(uint8_t parity) {
     m_frameCount++;
 }
 
+void psxsplash::Renderer::drawObject(GameObject* obj, int32_t fogFarSZ, OT& ot, Balloc& balloc) {
+    const uint32_t count = obj->polyCount;
+    const psyqo::PrimPieces::UVCoords uvOffset = obj->uvOffset;
+    if (!obj->isCompact()) {
+        for (Tri *tri = obj->polygons, *end = tri + count; tri != end; tri++)
+            processTriangle(*tri, fogFarSZ, ot, balloc, uvOffset);
+        return;
+    }
+    CompactReader reader;
+    reader.open(obj->compactMesh);
+    const bool tagOn = m_tagOn;
+    for (uint32_t i = 0; i < count; i++) drawCompact(reader, i, fogFarSZ, ot, balloc, uvOffset, tagOn);
+}
+
 void psxsplash::Renderer::renderMovedObjects(eastl::vector<GameObject*>& objects, const Frustum& frustum,
                                              const psyqo::Vec3& cameraPosition, int32_t fogFarSZ,
                                              OT& ot, Balloc& balloc) {
@@ -1447,17 +1501,12 @@ void psxsplash::Renderer::renderMovedObjects(eastl::vector<GameObject*>& objects
         if (!obj->isDrawn() || !obj->isDynamicMoved()) continue;
         if (obj->isSkinned()) continue;
         if (inHiddenRoom(obj)) continue;
-        BVHNode objBox;
-        objBox.minX = obj->aabbMinX; objBox.minY = obj->aabbMinY; objBox.minZ = obj->aabbMinZ;
-        objBox.maxX = obj->aabbMaxX; objBox.maxY = obj->aabbMaxY; objBox.maxZ = obj->aabbMaxZ;
-        if (!frustum.testAABB(objBox)) continue;
+        if (!inView(frustum, *obj)) continue;
         setupObjectTransform(obj, cameraPosition);
-        tagObject(oi, obj->polygons, obj->polyCount);
+        tagObject(oi, obj);
         RENDER_LOST(m_lost.tris += obj->polyCount);
         onScratchpadStack([&] {
-            for (int t = 0; t < obj->polyCount; t++) {
-                processTriangle(obj->polygons[t], fogFarSZ, ot, balloc, obj->uvOffset);
-            }
+            drawObject(obj, fogFarSZ, ot, balloc);
         });
     }
 }
@@ -1480,13 +1529,19 @@ void psxsplash::Renderer::Render(eastl::vector<GameObject*>& objects) {
         if (!obj->isDrawn()) continue;
         if (obj->isSkinned()) continue;
         setupObjectTransform(obj, cameraPosition);
-        tagObject(&obj - objects.data(), obj->polygons, obj->polyCount);
+        tagObject(&obj - objects.data(), obj);
         RENDER_LOST(m_lost.tris += obj->polyCount);
         onScratchpadStack([&] {
-            for (int i = 0; i < obj->polyCount; i++)
-                processTriangle(obj->polygons[i], fogFarSZ, ot, balloc, obj->uvOffset);
+            drawObject(obj, fogFarSZ, ot, balloc);
         });
     }
+#if PSXSPLASH_FEATURE_TERRAIN
+    if (m_terrainCount) {
+        Frustum frustum;
+        m_currentCamera->ExtractFrustum(frustum);
+        renderTerrains(objects, frustum, fogFarSZ, ot, balloc);
+    }
+#endif
 #if PSXSPLASH_FEATURE_SKIN
     renderSkinnedObjects(objects, cameraPosition, fogFarSZ, ot, balloc);
 #endif
@@ -1523,44 +1578,15 @@ void psxsplash::Renderer::RenderWithBVH(eastl::vector<GameObject*>& objects, con
 #if PSXSPLASH_FEATURE_SHADOWS
     prepareShadows(objects, cameraPosition, fogFarSZ);
 #endif
-    int16_t lastObjectIndex = -1;
-    bool lastObjCulled = false;
-    RENDER_LOST(uint32_t submitted = 0);
-    onScratchpadStack([&] {
-        for (int i = 0; i < visibleCount; i++) {
-            const TriangleRef& ref = m_visibleRefs[i];
-            if (ref.objectIndex >= objects.size()) continue;
-            GameObject* obj = objects[ref.objectIndex];
-            if (!obj->isDrawn()) continue;
-            if (obj->isDynamicMoved()) continue;  // Skip dynamic objects in BVH pass - rendered below
-            if (obj->isSkinned()) continue;  // Skip skinned objects - rendered in skinned pass
-            if (ref.triangleIndex >= obj->polyCount) continue;
-            if (ref.objectIndex != lastObjectIndex) {
-                lastObjectIndex = ref.objectIndex;
-
-                BVHNode objBox;
-                objBox.minX = obj->aabbMinX; objBox.minY = obj->aabbMinY; objBox.minZ = obj->aabbMinZ;
-                objBox.maxX = obj->aabbMaxX; objBox.maxY = obj->aabbMaxY; objBox.maxZ = obj->aabbMaxZ;
-                if (!frustum.testAABB(objBox)) {
-                    lastObjCulled = true;
-                    continue;
-                }
-                lastObjCulled = false;
-                setupObjectTransform(obj, cameraPosition);
-                tagObject(ref.objectIndex, obj->polygons, obj->polyCount);
-            }
-            if (lastObjCulled) continue;
-            // polyCount is 0 while a streamed object's geometry is not resident.
-            if (ref.triangleIndex >= obj->polyCount) continue;
-            RENDER_LOST(submitted++);
-            processTriangle(obj->polygons[ref.triangleIndex], fogFarSZ, ot, balloc, obj->uvOffset);
-        }
-    });
-    RENDER_LOST(m_lost.tris += submitted);
+    RefObject last;
+    onScratchpadStack([&] { drawRefs(objects, m_visibleRefs, visibleCount, last, frustum, cameraPosition, fogFarSZ, ot, balloc); });
 
     // Second pass: render dynamically-moved objects (their BVH references are stale).
     // Uses per-object AABB frustum test then renders all triangles - like the non-BVH path.
     renderMovedObjects(objects, frustum, cameraPosition, fogFarSZ, ot, balloc);
+#if PSXSPLASH_FEATURE_TERRAIN
+    if (m_terrainCount) renderTerrains(objects, frustum, fogFarSZ, ot, balloc);
+#endif
 
 #if PSXSPLASH_FEATURE_SKIN
     renderSkinnedObjects(objects, cameraPosition, fogFarSZ, ot, balloc, &frustum);
@@ -1865,41 +1891,8 @@ void psxsplash::Renderer::RenderWithRooms(eastl::vector<GameObject*>& objects,
     struct Entry { int room; int depth; ScreenRect clip; };
     Entry stack[64]; int top = 0;
 
-    // Helper: render a span of tri-refs with per-object frustum culling.
-    // lastObj/lastObjCulled are managed across the span to avoid redundant
-    // object transforms when consecutive refs share an object.
-    auto renderTriRefs = [&](const TriangleRef* refs, int count,
-                             int16_t& lastObj, bool& lastObjCulled) {
-        RENDER_LOST(uint32_t submitted = 0);
-        onScratchpadStack([&] {
-            for (int ti = 0; ti < count; ti++) {
-                const TriangleRef& ref = refs[ti];
-                if (ref.objectIndex >= objects.size()) continue;
-                GameObject* obj = objects[ref.objectIndex];
-                if (!obj->isDrawn()) continue;
-                if (obj->isDynamicMoved()) continue;  // Rendered in dynamic pass below
-                if (obj->isSkinned()) continue;  // Rendered in skinned pass
-                if (ref.triangleIndex >= obj->polyCount) continue;
-                if (ref.objectIndex != lastObj) {
-                    lastObj = ref.objectIndex;
-                    BVHNode objBox;
-                    objBox.minX = obj->aabbMinX; objBox.minY = obj->aabbMinY; objBox.minZ = obj->aabbMinZ;
-                    objBox.maxX = obj->aabbMaxX; objBox.maxY = obj->aabbMaxY; objBox.maxZ = obj->aabbMaxZ;
-                    if (!frustum.testAABB(objBox)) {
-                        lastObjCulled = true;
-                        continue;
-                    }
-                    lastObjCulled = false;
-                    setupObjectTransform(obj, cameraPosition);
-                    tagObject(ref.objectIndex, obj->polygons, obj->polyCount);
-                }
-                if (lastObjCulled) continue;
-                if (ref.triangleIndex >= obj->polyCount) continue;  // streamed out
-                RENDER_LOST(submitted++);
-                processTriangle(obj->polygons[ref.triangleIndex], fogFarSZ, ot, balloc, obj->uvOffset);
-            }
-        });
-        RENDER_LOST(m_lost.tris += submitted);
+    auto renderTriRefs = [&](const TriangleRef* refs, int count, RefObject& last) {
+        onScratchpadStack([&] { drawRefs(objects, refs, count, last, frustum, cameraPosition, fogFarSZ, ot, balloc); });
     };
 
     const ScreenMode& screen = currentScreen();
@@ -1911,8 +1904,7 @@ void psxsplash::Renderer::RenderWithRooms(eastl::vector<GameObject*>& objects,
     auto renderRoom = [&](int ri, const ScreenRect& clipRect) {
         if (m_anyHiddenRoom && m_roomStates[ri] == roommath::ROOM_HIDDEN) return;
         const RoomData& rm = rooms[ri];
-        int16_t lastObj = -1;
-        bool lastObjCulled = false;
+        RefObject last;
 
         if (rm.cellCount > 0 && cells != nullptr) {
             // Only pay for cell-vs-screen projection when the clip rect is narrower
@@ -1936,13 +1928,11 @@ void psxsplash::Renderer::RenderWithRooms(eastl::vector<GameObject*>& objects,
                     if (!intersectRect(clipRect, cellRect, clipped)) continue;
                 }
 
-                renderTriRefs(&roomTriRefs[cell.firstTriRef], cell.triRefCount,
-                              lastObj, lastObjCulled);
+                renderTriRefs(&roomTriRefs[cell.firstTriRef], cell.triRefCount, last);
             }
         } else {
             // Fallback: render all tris in room (no cell data available)
-            renderTriRefs(&roomTriRefs[rm.firstTriRef], rm.triRefCount,
-                          lastObj, lastObjCulled);
+            renderTriRefs(&roomTriRefs[rm.firstTriRef], rm.triRefCount, last);
         }
     };
 
@@ -2117,7 +2107,8 @@ void psxsplash::Renderer::RenderWithRooms(eastl::vector<GameObject*>& objects,
                 GameObject* obj = objects[ref.objectIndex];
                 if (ref.triangleIndex >= obj->polyCount) continue;
 
-                Tri& tri = obj->polygons[ref.triangleIndex];
+                CompactReader scratch;
+                const Tri& tri = obj->triangle(ref.triangleIndex, scratch);
                 setupObjectTransform(obj, cameraPosition);
 
                 // GTE transform
@@ -2252,6 +2243,9 @@ void psxsplash::Renderer::RenderWithRooms(eastl::vector<GameObject*>& objects,
 
     // Render dynamically-moved objects that bypass room/portal culling
     renderMovedObjects(objects, frustum, cameraPosition, fogFarSZ, ot, balloc);
+#if PSXSPLASH_FEATURE_TERRAIN
+    if (m_terrainCount) renderTerrains(objects, frustum, fogFarSZ, ot, balloc);
+#endif
 
 #if PSXSPLASH_FEATURE_SKIN
     renderSkinnedObjects(objects, cameraPosition, fogFarSZ, ot, balloc, &frustum);
