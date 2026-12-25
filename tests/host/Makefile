@@ -105,7 +105,7 @@ $(PERFMAP_BIN): test_perfmap.cpp testing.hh compat.hh $(SRC_DIR)/perfmap.hh | $(
 	$(CXX) $(CXXFLAGS) -o $@ test_perfmap.cpp
 $(FADE_BIN): test_fade.cpp testing.hh compat.hh $(SRC_DIR)/fade.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_fade.cpp
-$(SHADOW_BIN): test_shadow.cpp testing.hh compat.hh $(SRC_DIR)/shadowmath.hh $(SRC_DIR)/splashpackversion.hh | $(BUILD)
+$(SHADOW_BIN): test_shadow.cpp testing.hh compat.hh $(SRC_DIR)/shadowmath.hh $(SRC_DIR)/flatclip.hh $(SRC_DIR)/otdepth.hh $(SRC_DIR)/splashpackversion.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_shadow.cpp
 $(DECAL_BIN): test_decal.cpp testing.hh compat.hh $(SRC_DIR)/otdepth.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_decal.cpp

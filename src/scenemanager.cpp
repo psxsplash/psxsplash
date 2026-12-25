@@ -322,13 +322,15 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
 #endif
 
 #if PSXSPLASH_FEATURE_SHADOWS
-    // Blob shadows (v28+), copied out of splashpack data. They land on the nav
+    // Shadows (v28+), copied out of splashpack data. They land on the nav
     // floor when the scene has one.
     m_shadowCount = sceneSetup.shadowTable
                         ? shadowmath::parseTable(sceneSetup.shadowTable, uint16_t(m_gameObjects.size()), m_shadows,
                                                  MAX_SCENE_SHADOWS)
                         : 0;
-    Renderer::GetInstance().SetShadows(m_shadowCount > 0 ? m_shadows : nullptr, m_shadowCount);
+    int32_t sunX = 0, sunZ = 0;
+    if (sceneSetup.shadowTable) shadowmath::sunSlopes(sceneSetup.shadowTable, sunX, sunZ);
+    Renderer::GetInstance().SetShadows(m_shadowCount > 0 ? m_shadows : nullptr, m_shadowCount, sunX, sunZ);
     Renderer::GetInstance().SetShadowFloor(&m_navRegions);
 #endif
 
