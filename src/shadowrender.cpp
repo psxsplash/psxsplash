@@ -135,7 +135,7 @@ void psxsplash::Renderer::prepareShadows(eastl::vector<GameObject*>& objects, co
         if (!isShadow(rec.mode) || rec.gameObjectIndex >= objects.size())
             continue;
         GameObject* obj = objects[rec.gameObjectIndex];
-        if (obj == nullptr || !obj->isActive()) continue;
+        if (obj == nullptr || !obj->castsShadow()) continue;
         // Its room is hidden (Room.SetVisible): no shadow, moving or static.
         if (inHiddenRoom(obj)) continue;
 
@@ -173,7 +173,7 @@ void psxsplash::Renderer::prepareShadows(eastl::vector<GameObject*>& objects, co
         if (region == NAV_NO_REGION) {
             for (size_t oi = 0; oi < objects.size(); oi++) {
                 const GameObject* o = objects[oi];
-                if (o == obj || !o->isActive()) continue;
+                if (o == obj || !o->castsShadow()) continue;
                 const int32_t dy = o->aabbMinY - floorY;
                 if (dy < -kSupportTolerance || dy > kSupportTolerance) continue;
                 if (cx < o->aabbMinX || cx > o->aabbMaxX || cz < o->aabbMinZ || cz > o->aabbMaxZ) continue;

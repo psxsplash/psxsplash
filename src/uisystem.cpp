@@ -11,6 +11,8 @@
 #include <psyqo/xprintf.h>
 #include "screenmode.hh"
 #include "streq.hh"
+#include "uilayout.hh"
+#include "uitriangledraw.hh"
 
 namespace psxsplash {
 
@@ -48,6 +50,8 @@ void UISystem::relocate(intptr_t delta) {
     for (int ei = 0; ei < m_elementCount; ei++) {
         if (m_elements[ei].name && m_elements[ei].name[0] != '\0')
             m_elements[ei].name = reinterpret_cast<const char*>(reinterpret_cast<intptr_t>(m_elements[ei].name) + delta);
+        if (m_elements[ei].type == UIElementType::Triangle && m_elements[ei].triangle.data)
+            m_elements[ei].triangle.data = reinterpret_cast<const UITriangleData*>(reinterpret_cast<intptr_t>(m_elements[ei].triangle.data) + delta);
     }
     for (int fi = 0; fi < m_fontCount; fi++) {
         m_fontDescs[fi].pixelData = nullptr;
@@ -239,6 +243,11 @@ void UISystem::loadFromSplashpack(uint8_t* data, uint16_t canvasCount,
                 el.lineData.y2 = *reinterpret_cast<uint16_t*>(&typeData[6]);
 
                 break;
+            case UIElementType::Triangle: {
+                const uint32_t recordOff = *reinterpret_cast<uint32_t*>(&typeData[0]);
+                el.triangle = {recordOff ? reinterpret_cast<const UITriangleData*>(data + recordOff) : nullptr, {}};
+                break;
+            }
             default:
                 break;
             }
@@ -288,17 +297,15 @@ void UISystem::resolveLayout(const UIElement& el,
     outY = (int16_t)(ay + el.y);
 
     // Stretch: anchorMax != anchorMin means width/height is determined by span + offset
-    if (el.anchorMaxX != el.anchorMinX) {
-        int bx = ((int)el.anchorMaxX * screenW) >> 8;
-        outW = (int16_t)(bx - ax + el.w);
-    } else {
-        outW = el.w;
-    }
-    if (el.anchorMaxY != el.anchorMinY) {
-        int by = ((int)el.anchorMaxY * screenH) >> 8;
-        outH = (int16_t)(by - ay + el.h);
-    } else {
-        outH = el.h;
+    outW = (int16_t)uilayout::stretchedSize(el.anchorMinX, el.anchorMaxX, screenW, el.w);
+    outH = (int16_t)uilayout::stretchedSize(el.anchorMinY, el.anchorMaxY, screenH, el.h);
+
+    // A triangle keeps its shape past the screen's edges: the drawing area
+    // cuts it there, where a clamped rect would squash it.
+    if (el.type == UIElementType::Triangle) {
+        if (outW <= 0) outW = 1;
+        if (outH <= 0) outH = 1;
+        return;
     }
 
     // Clamp to screen bounds (never draw outside the framebuffer)
@@ -546,6 +553,23 @@ void UISystem::renderElement(UIElement& el,
         }
     }
     break;
+
+    case UIElementType::Triangle: {
+        uitriangle::Shape shape;
+        if (!resolveTriangle(el, x, y, w, h, shape)) break;
+        uitriangle::sendTriangle(shape, *el.triangle.data, el.blend, [&]<typename Prim>(const Prim& prim) {
+            auto& frag = balloc.allocateFragment<Prim>();
+            frag.primitive = prim;
+            ot.insert(frag, 0);
+        });
+        // LIFO, as insertBlendMode: the TPage inserted last runs first.
+        if (uitriangle::needsDrawMode(shape, el.blend)) {
+            auto& tp = balloc.allocateFragment<uitriangle::Packet<1>>();
+            tp.primitive = uitriangle::drawMode(shape, *el.triangle.data, el.blend);
+            ot.insert(tp, 0);
+        }
+        break;
+    }
 
     }
 }
@@ -803,14 +827,7 @@ void UISystem::getColor(int handle, uint8_t& r, uint8_t& g, uint8_t& b) const {
 
 void UISystem::setPosition(int handle, int16_t x, int16_t y) {
     if (handle < 0 || handle >= m_elementCount) return;
-    UIElement& el = m_elements[handle];
-    el.x = x;
-    el.y = y;
-    // Zero out anchors to make position absolute
-    el.anchorMinX = 0;
-    el.anchorMinY = 0;
-    el.anchorMaxX = 0;
-    el.anchorMaxY = 0;
+    uilayout::moveTo(m_elements[handle], x, y, currentScreen().width, currentScreen().height);
 }
 
 void UISystem::getPosition(int handle, int16_t& x, int16_t& y) const {
@@ -925,6 +942,31 @@ const UIImageData* UISystem::getImageData(int handle) const {
     const UIElement& el = m_elements[handle];
     if (el.type != UIElementType::Image) return nullptr;
     return &el.image;
+}
+
+bool UISystem::resolveTriangle(UIElement& el, int16_t x, int16_t y, int16_t w, int16_t h, uitriangle::Shape& shape) {
+    const UITriangleData* t = el.triangle.data;
+    if (!t || !uitriangle::resolve(*t, x, y, w, h, el.colorR, el.colorG, el.colorB, shape)) return false;
+    if (!shape.textured) return true;
+    uitriangle::fitTexels(*t, w, h, el.triangle.texels);
+    for (int i = 0; i < 3; i++)
+        for (int a = 0; a < 2; a++) shape.uv[i][a] = el.triangle.texels.uv[i][a];
+    return true;
+}
+
+bool UISystem::getTriangle(int handle, const UITriangleData*& data, uitriangle::Shape& shape) {
+    if (handle < 0 || handle >= m_elementCount) return false;
+    UIElement& el = m_elements[handle];
+    if (el.type != UIElementType::Triangle) return false;
+    int16_t x, y, w, h;
+    resolveLayout(el, x, y, w, h);
+    data = el.triangle.data;
+    return resolveTriangle(el, x, y, w, h, shape);
+}
+
+UIBlend UISystem::getBlend(int handle) const {
+    if (handle < 0 || handle >= m_elementCount) return UIBlend::Opaque;
+    return m_elements[handle].blend;
 }
 
 const UIFontDesc* UISystem::getFontDesc(int fontIdx) const {

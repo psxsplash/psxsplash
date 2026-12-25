@@ -1,0 +1,1172 @@
+{
+ "format": "splashedit-ng/scene",
+ "version": 1,
+ "settings": {
+  "gteScaling": 100.0,
+  "sceneType": "exterior",
+  "fog": {
+   "enabled": false,
+   "color": [
+    0.5,
+    0.5,
+    0.6
+   ],
+   "density": 5
+  },
+  "networkId": "",
+  "script": null
+ },
+ "objects": [
+  {
+   "name": "Environment",
+   "active": true,
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "components": [],
+   "children": [
+    {
+     "name": "Floor",
+     "active": true,
+     "transform": {
+      "position": [
+       0.0,
+       -0.1,
+       1.5
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "mesh",
+       "mesh": "meshes/floor.mesh",
+       "materials": [
+        {
+         "texture": null,
+         "color": [
+          0.62,
+          0.58,
+          0.52,
+          1.0
+         ]
+        }
+       ],
+       "bitDepth": 8,
+       "vertexColors": "baked",
+       "flatColor": [
+        128,
+        128,
+        128
+       ],
+       "smoothNormals": true,
+       "uvOffsetMaterial": 0
+      },
+      {
+       "type": "collider",
+       "kind": "static",
+       "platform": false
+      }
+     ],
+     "children": []
+    },
+    {
+     "name": "Back Wall",
+     "active": true,
+     "transform": {
+      "position": [
+       0.0,
+       2.25,
+       -6.15
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "mesh",
+       "mesh": "meshes/back_wall.mesh",
+       "materials": [
+        {
+         "texture": null,
+         "color": [
+          0.55,
+          0.5,
+          0.47,
+          1.0
+         ]
+        }
+       ],
+       "bitDepth": 8,
+       "vertexColors": "baked",
+       "flatColor": [
+        128,
+        128,
+        128
+       ],
+       "smoothNormals": true,
+       "uvOffsetMaterial": 0
+      },
+      {
+       "type": "collider",
+       "kind": "static",
+       "platform": false
+      }
+     ],
+     "children": []
+    },
+    {
+     "name": "Side Wall",
+     "active": true,
+     "transform": {
+      "position": [
+       -7.15,
+       2.25,
+       -0.5
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "mesh",
+       "mesh": "meshes/side_wall.mesh",
+       "materials": [
+        {
+         "texture": null,
+         "color": [
+          0.55,
+          0.5,
+          0.47,
+          1.0
+         ]
+        }
+       ],
+       "bitDepth": 8,
+       "vertexColors": "baked",
+       "flatColor": [
+        128,
+        128,
+        128
+       ],
+       "smoothNormals": true,
+       "uvOffsetMaterial": 0
+      },
+      {
+       "type": "collider",
+       "kind": "static",
+       "platform": false
+      }
+     ],
+     "children": []
+    },
+    {
+     "name": "Pillar",
+     "active": true,
+     "transform": {
+      "position": [
+       -3.5,
+       1.8,
+       -3.5
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "mesh",
+       "mesh": "meshes/pillar.mesh",
+       "materials": [
+        {
+         "texture": null,
+         "color": [
+          0.62,
+          0.58,
+          0.52,
+          1.0
+         ]
+        }
+       ],
+       "bitDepth": 8,
+       "vertexColors": "baked",
+       "flatColor": [
+        128,
+        128,
+        128
+       ],
+       "smoothNormals": true,
+       "uvOffsetMaterial": 0
+      },
+      {
+       "type": "collider",
+       "kind": "static",
+       "platform": false
+      }
+     ],
+     "children": []
+    },
+    {
+     "name": "Pillar (2)",
+     "active": true,
+     "transform": {
+      "position": [
+       3.0,
+       1.8,
+       -4.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "mesh",
+       "mesh": "meshes/pillar.mesh",
+       "materials": [
+        {
+         "texture": null,
+         "color": [
+          0.62,
+          0.58,
+          0.52,
+          1.0
+         ]
+        }
+       ],
+       "bitDepth": 8,
+       "vertexColors": "baked",
+       "flatColor": [
+        128,
+        128,
+        128
+       ],
+       "smoothNormals": true,
+       "uvOffsetMaterial": 0
+      },
+      {
+       "type": "collider",
+       "kind": "static",
+       "platform": false
+      }
+     ],
+     "children": []
+    },
+    {
+     "name": "Platform",
+     "active": true,
+     "transform": {
+      "position": [
+       4.0,
+       0.4,
+       -5.3
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "mesh",
+       "mesh": "meshes/platform.mesh",
+       "materials": [
+        {
+         "texture": null,
+         "color": [
+          0.62,
+          0.58,
+          0.52,
+          1.0
+         ]
+        }
+       ],
+       "bitDepth": 8,
+       "vertexColors": "baked",
+       "flatColor": [
+        128,
+        128,
+        128
+       ],
+       "smoothNormals": true,
+       "uvOffsetMaterial": 0
+      },
+      {
+       "type": "collider",
+       "kind": "static",
+       "platform": false
+      }
+     ],
+     "children": []
+    }
+   ]
+  },
+  {
+   "name": "Crates",
+   "active": true,
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "components": [],
+   "children": [
+    {
+     "name": "Crate",
+     "active": true,
+     "transform": {
+      "position": [
+       0.0,
+       0.5,
+       -1.0
+      ],
+      "rotation": [
+       0.0,
+       0.13052619,
+       0.0,
+       0.9914449
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "mesh",
+       "mesh": "meshes/crate.mesh",
+       "materials": [
+        {
+         "texture": "textures/crate.png",
+         "color": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+         ]
+        }
+       ],
+       "bitDepth": 8,
+       "vertexColors": "baked",
+       "flatColor": [
+        128,
+        128,
+        128
+       ],
+       "smoothNormals": true,
+       "uvOffsetMaterial": 0
+      },
+      {
+       "type": "collider",
+       "kind": "static",
+       "platform": false
+      },
+      {
+       "type": "script",
+       "lua": "scripts/uitriangle_check.lua"
+      }
+     ],
+     "children": []
+    },
+    {
+     "name": "Crate (2)",
+     "active": true,
+     "transform": {
+      "position": [
+       -1.7,
+       0.5,
+       -1.9
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "mesh",
+       "mesh": "meshes/crate.mesh",
+       "materials": [
+        {
+         "texture": "textures/crate.png",
+         "color": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+         ]
+        }
+       ],
+       "bitDepth": 8,
+       "vertexColors": "baked",
+       "flatColor": [
+        128,
+        128,
+        128
+       ],
+       "smoothNormals": true,
+       "uvOffsetMaterial": 0
+      },
+      {
+       "type": "collider",
+       "kind": "static",
+       "platform": false
+      }
+     ],
+     "children": []
+    },
+    {
+     "name": "Crate (3)",
+     "active": true,
+     "transform": {
+      "position": [
+       -1.65,
+       1.35,
+       -1.85
+      ],
+      "rotation": [
+       0.0,
+       -0.087155744,
+       0.0,
+       0.9961947
+      ],
+      "scale": [
+       0.7,
+       0.7,
+       0.7
+      ]
+     },
+     "components": [
+      {
+       "type": "mesh",
+       "mesh": "meshes/crate.mesh",
+       "materials": [
+        {
+         "texture": "textures/crate.png",
+         "color": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+         ]
+        }
+       ],
+       "bitDepth": 8,
+       "vertexColors": "baked",
+       "flatColor": [
+        128,
+        128,
+        128
+       ],
+       "smoothNormals": true,
+       "uvOffsetMaterial": 0
+      },
+      {
+       "type": "collider",
+       "kind": "static",
+       "platform": false
+      }
+     ],
+     "children": []
+    }
+   ]
+  },
+  {
+   "name": "Player Start",
+   "active": true,
+   "transform": {
+    "position": [
+     1.6,
+     0.0,
+     2.2
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "components": [],
+   "children": []
+  },
+  {
+   "name": "Main Camera",
+   "active": true,
+   "transform": {
+    "position": [
+     7.6,
+     5.2,
+     9.2
+    ],
+    "rotation": [
+     0.046900615,
+     -0.93790716,
+     0.14017116,
+     0.31381935
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "components": [],
+   "children": []
+  },
+  {
+   "name": "Torch Light",
+   "active": true,
+   "transform": {
+    "position": [
+     -2.6,
+     2.4,
+     -5.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "components": [
+    {
+     "type": "light",
+     "kind": "point",
+     "color": [
+      1.0,
+      0.63,
+      0.32
+     ],
+     "intensity": 1.6,
+     "range": 8.0,
+     "spotAngle": 30.0,
+     "innerSpotAngle": 0.0,
+     "enabled": true
+    }
+   ],
+   "children": []
+  },
+  {
+   "name": "Ambience",
+   "active": false,
+   "transform": {
+    "position": [
+     -4.8,
+     1.2,
+     1.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "components": [],
+   "children": []
+  }
+ ],
+ "canvases": [
+  {
+   "name": "tri",
+   "visible": true,
+   "sortOrder": 0,
+   "defaultFont": null,
+   "elements": [
+    {
+     "type": "box",
+     "name": "back",
+     "visible": true,
+     "rect": [
+      0,
+      0,
+      320,
+      240
+     ],
+     "anchorMin": [
+      0,
+      0
+     ],
+     "anchorMax": [
+      0,
+      0
+     ],
+     "color": [
+      0.094118,
+      0.12549,
+      0.219608
+     ]
+    },
+    {
+     "type": "box",
+     "name": "wide",
+     "visible": true,
+     "rect": [
+      0,
+      226,
+      0,
+      8
+     ],
+     "anchorMin": [
+      0.25,
+      0
+     ],
+     "anchorMax": [
+      0.75,
+      0
+     ],
+     "color": [
+      0.094118,
+      0.12549,
+      0.219608
+     ]
+    },
+    {
+     "type": "box",
+     "name": "stripe",
+     "visible": true,
+     "rect": [
+      90,
+      150,
+      130,
+      24
+     ],
+     "anchorMin": [
+      0,
+      0
+     ],
+     "anchorMax": [
+      0,
+      0
+     ],
+     "color": [
+      0.784314,
+      0.784314,
+      0.784314
+     ]
+    },
+    {
+     "type": "triangle",
+     "name": "flat",
+     "visible": true,
+     "rect": [
+      20,
+      20,
+      80,
+      60
+     ],
+     "anchorMin": [
+      0,
+      0
+     ],
+     "anchorMax": [
+      0,
+      0
+     ],
+     "color": [
+      0.941176,
+      0.627451,
+      0.156863
+     ],
+     "points": [
+      [
+       0.5,
+       0
+      ],
+      [
+       1,
+       1
+      ],
+      [
+       0,
+       1
+      ]
+     ],
+     "texture": null,
+     "bitDepth": 8,
+     "cutout": true
+    },
+    {
+     "type": "triangle",
+     "name": "gouraud",
+     "visible": true,
+     "rect": [
+      120,
+      20,
+      80,
+      60
+     ],
+     "anchorMin": [
+      0,
+      0
+     ],
+     "anchorMax": [
+      0,
+      0
+     ],
+     "color": [
+      1,
+      1,
+      1
+     ],
+     "points": [
+      [
+       0.5,
+       0
+      ],
+      [
+       1,
+       1
+      ],
+      [
+       0,
+       1
+      ]
+     ],
+     "vertexColors": [
+      [
+       0.5,
+       0,
+       0
+      ],
+      [
+       0,
+       0.5,
+       0
+      ],
+      [
+       0,
+       0,
+       0.5
+      ]
+     ],
+     "texture": null,
+     "bitDepth": 8,
+     "cutout": true
+    },
+    {
+     "type": "triangle",
+     "name": "textured",
+     "visible": true,
+     "rect": [
+      20,
+      110,
+      64,
+      64
+     ],
+     "anchorMin": [
+      0,
+      0
+     ],
+     "anchorMax": [
+      0,
+      0
+     ],
+     "color": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "points": [
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       1
+      ]
+     ],
+     "texture": "textures/crate.png",
+     "bitDepth": 4,
+     "cutout": true
+    },
+    {
+     "type": "triangle",
+     "name": "half",
+     "visible": true,
+     "rect": [
+      100,
+      100,
+      100,
+      100
+     ],
+     "anchorMin": [
+      0,
+      0
+     ],
+     "anchorMax": [
+      0,
+      0
+     ],
+     "color": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "points": [
+      [
+       0.5,
+       0
+      ],
+      [
+       1,
+       1
+      ],
+      [
+       0,
+       1
+      ]
+     ],
+     "uv": [
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       1
+      ]
+     ],
+     "blend": "half",
+     "texture": "textures/crate.png",
+     "bitDepth": 4,
+     "cutout": true
+    },
+    {
+     "type": "triangle",
+     "name": "shaded",
+     "visible": true,
+     "rect": [
+      220,
+      20,
+      80,
+      90
+     ],
+     "anchorMin": [
+      0,
+      0
+     ],
+     "anchorMax": [
+      0,
+      0
+     ],
+     "color": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "points": [
+      [
+       0.1,
+       0
+      ],
+      [
+       1,
+       0.3
+      ],
+      [
+       0.4,
+       1
+      ]
+     ],
+     "vertexColors": [
+      [
+       1,
+       1,
+       1
+      ],
+      [
+       0.5,
+       0.25,
+       0.25
+      ],
+      [
+       0.1,
+       0.2,
+       0.5
+      ]
+     ],
+     "texture": "textures/crate.png",
+     "bitDepth": 4,
+     "cutout": true
+    },
+    {
+     "type": "triangle",
+     "name": "edge",
+     "visible": true,
+     "rect": [
+      -30,
+      190,
+      80,
+      40
+     ],
+     "anchorMin": [
+      0,
+      0
+     ],
+     "anchorMax": [
+      0,
+      0
+     ],
+     "color": [
+      0.470588,
+      0.784314,
+      0.941176
+     ],
+     "points": [
+      [
+       0,
+       0.5
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       1,
+       1
+      ]
+     ],
+     "texture": null,
+     "bitDepth": 8,
+     "cutout": true
+    },
+    {
+     "type": "triangle",
+     "name": "late",
+     "visible": false,
+     "rect": [
+      60,
+      205,
+      120,
+      30
+     ],
+     "anchorMin": [
+      0,
+      0
+     ],
+     "anchorMax": [
+      0,
+      0
+     ],
+     "color": [
+      0.313725,
+      0.156863,
+      0.470588
+     ],
+     "points": [
+      [
+       0,
+       1
+      ],
+      [
+       0.5,
+       0
+      ],
+      [
+       1,
+       1
+      ]
+     ],
+     "blend": "add",
+     "texture": null,
+     "bitDepth": 8,
+     "cutout": true
+    }
+   ]
+  }
+ ],
+ "cutscenes": [
+  {
+   "name": "tracks",
+   "durationFrames": 30,
+   "audioEvents": [],
+   "tracks": [
+    {
+     "type": "uiPosition",
+     "target": "tri/flat",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": [
+        20,
+        20,
+        0
+       ],
+       "interp": "linear"
+      },
+      {
+       "frame": 28,
+       "value": [
+        230,
+        130,
+        0
+       ],
+       "interp": "linear"
+      }
+     ]
+    },
+    {
+     "type": "uiColor",
+     "target": "tri/flat",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": [
+        0.941176,
+        0.627451,
+        0.156863
+       ],
+       "interp": "linear"
+      },
+      {
+       "frame": 28,
+       "value": [
+        0.156863,
+        0.784314,
+        0.313725
+       ],
+       "interp": "linear"
+      }
+     ]
+    },
+    {
+     "type": "uiElementVisible",
+     "target": "tri/late",
+     "keyframes": [
+      {
+       "frame": 0,
+       "value": [
+        0,
+        0,
+        0
+       ],
+       "interp": "step"
+      },
+      {
+       "frame": 20,
+       "value": [
+        1,
+        0,
+        0
+       ],
+       "interp": "step"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -195,6 +195,11 @@ struct State {
         setTrail(on);
         driven |= kDrivenTrail;
     }
+    // A held cutscene keeps its fade, bars and trail on the screen, but a
+    // screen that goes on shaking under a pause menu is no pause.
+    void stopDrivenShake() {
+        if (driven & kDrivenShake) shake.set(0);
+    }
     // A stopped cutscene puts back what it drove: no fade, bars, shake or trail.
     void resetDriven() {
         if (driven & kDrivenFade) fade.set(0);
