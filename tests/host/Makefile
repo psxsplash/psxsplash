@@ -59,12 +59,16 @@ REVERB_BIN := $(BUILD)/reverb_tests
 PARTICLE_BIN := $(BUILD)/particle_tests
 PEVENT_BIN := $(BUILD)/particleevent_tests
 CMDKEYS_BIN := $(BUILD)/commandkeys_tests
+SPAWNPOOL_BIN := $(BUILD)/spawnpool_tests
 CDDA_BIN   := $(BUILD)/cdda_tests
 MOVE_BIN   := $(BUILD)/move_tests
 ACTIONS_BIN := $(BUILD)/playeractions_tests
 NAVMATH_BIN := $(BUILD)/navmath_tests
 AGENT_BIN  := $(BUILD)/agent_tests
 INTERACT_BIN := $(BUILD)/interact_tests
+SOUND_BIN  := $(BUILD)/sound_tests
+PLATFORM_BIN := $(BUILD)/platform_tests
+HITBOX_BIN := $(BUILD)/hitbox_tests
 GEN_BIN    := $(BUILD)/gen_vectors
 
 .PHONY: all test vectors clean
@@ -154,6 +158,14 @@ $(AGENT_BIN): test_agent.cpp testing.hh $(SRC_DIR)/agentmath.hh | $(BUILD)
 $(INTERACT_BIN): test_interact.cpp testing.hh $(SRC_DIR)/interactmath.hh $(SRC_DIR)/triggershape.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_interact.cpp
 
+$(SOUND_BIN): test_sound.cpp testing.hh $(SRC_DIR)/soundmath.hh isqrt_host.cpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ test_sound.cpp isqrt_host.cpp
+
+$(PLATFORM_BIN): test_platform.cpp testing.hh $(SRC_DIR)/platformmath.hh $(SRC_DIR)/navmath.hh isqrt_host.cpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ test_platform.cpp isqrt_host.cpp
+$(HITBOX_BIN): test_hitbox.cpp testing.hh $(SRC_DIR)/hitbox.hh $(SRC_DIR)/triggershape.hh | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ test_hitbox.cpp
+
 # particlemath.hh is header-only.
 $(PARTICLE_BIN): test_particle.cpp testing.hh compat.hh $(SRC_DIR)/particlemath.hh $(SRC_DIR)/splashpackversion.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_particle.cpp
@@ -165,6 +177,10 @@ $(PEVENT_BIN): test_particleevent.cpp testing.hh $(SRC_DIR)/particleevent.hh $(S
 # commandkeys.hh is header-only.
 $(CMDKEYS_BIN): test_commandkeys.cpp testing.hh $(SRC_DIR)/commandkeys.hh $(SRC_DIR)/keyframe.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_commandkeys.cpp
+
+# spawnpool.cpp carries no psyqo dependency.
+$(SPAWNPOOL_BIN): test_spawnpool.cpp testing.hh compat.hh $(SRC_DIR)/spawnpool.cpp $(SRC_DIR)/spawnpool.hh $(SRC_DIR)/splashpackversion.hh | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ test_spawnpool.cpp $(SRC_DIR)/spawnpool.cpp
 
 $(PCNET_BIN): test_pcdrvsocket.cpp mocktransport.hh testing.hh compat.hh $(NET_SRCS) $(SRC_DIR)/pcdrvsocket.cpp $(SRC_DIR)/pcdrvsocket.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_pcdrvsocket.cpp $(SRC_DIR)/pcdrvsocket.cpp $(NET_SRCS)
@@ -183,7 +199,7 @@ $(ROOMHIDE_BIN): test_roomhide.cpp testing.hh compat.hh $(SRC_DIR)/roommath.hh |
 $(GEN_BIN): gen_vectors.cpp mocktransport.hh compat.hh $(NET_SRCS) | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ gen_vectors.cpp $(NET_SRCS)
 
-test: $(TEST_BIN) $(SPRITE_BIN) $(TILE_BIN) $(LIGHT_BIN) $(STREAM_BIN) $(SCREEN_BIN) $(BG_BIN) $(PERFMAP_BIN) $(FADE_BIN) $(JUMP_BIN) $(SHADOW_BIN) $(SHINE_BIN) $(REVERB_BIN) $(DECAL_BIN) $(SCREENFX_BIN) $(INPUT_BIN) $(PALCYCLE_BIN) $(PARTICLE_BIN) $(PEVENT_BIN) $(CMDKEYS_BIN) $(LUADEBUG_BIN) $(PCNET_BIN) $(SRT_BIN) $(BLEND_BIN) $(TEXTRI_BIN) $(SKIN_BIN) $(CDDA_BIN) $(MOVE_BIN) $(ACTIONS_BIN) $(NAVMATH_BIN) $(CAMROT_BIN) $(ROOMHIDE_BIN) $(INTERACT_BIN) $(AGENT_BIN)
+test: $(TEST_BIN) $(SPRITE_BIN) $(TILE_BIN) $(LIGHT_BIN) $(STREAM_BIN) $(SCREEN_BIN) $(BG_BIN) $(PERFMAP_BIN) $(FADE_BIN) $(JUMP_BIN) $(SHADOW_BIN) $(SHINE_BIN) $(REVERB_BIN) $(DECAL_BIN) $(SCREENFX_BIN) $(INPUT_BIN) $(PALCYCLE_BIN) $(PARTICLE_BIN) $(PEVENT_BIN) $(CMDKEYS_BIN) $(SPAWNPOOL_BIN) $(LUADEBUG_BIN) $(PCNET_BIN) $(SRT_BIN) $(BLEND_BIN) $(TEXTRI_BIN) $(SKIN_BIN) $(CDDA_BIN) $(MOVE_BIN) $(ACTIONS_BIN) $(NAVMATH_BIN) $(CAMROT_BIN) $(ROOMHIDE_BIN) $(INTERACT_BIN) $(SOUND_BIN) $(PLATFORM_BIN) $(HITBOX_BIN) $(AGENT_BIN)
 	@echo "== netlink =="
 	@$(TEST_BIN)
 	@echo "== pcdrvsocket =="
@@ -232,6 +248,8 @@ test: $(TEST_BIN) $(SPRITE_BIN) $(TILE_BIN) $(LIGHT_BIN) $(STREAM_BIN) $(SCREEN_
 	@$(PEVENT_BIN)
 	@echo "== commandkeys =="
 	@$(CMDKEYS_BIN)
+	@echo "== spawnpool =="
+	@$(SPAWNPOOL_BIN)
 	@echo "== uitextri =="
 	@$(TEXTRI_BIN)
 	@echo "== skinpose =="
@@ -248,6 +266,12 @@ test: $(TEST_BIN) $(SPRITE_BIN) $(TILE_BIN) $(LIGHT_BIN) $(STREAM_BIN) $(SCREEN_
 	@$(ROOMHIDE_BIN)
 	@echo "== interact =="
 	@$(INTERACT_BIN)
+	@echo "== sound =="
+	@$(SOUND_BIN)
+	@echo "== platform =="
+	@$(PLATFORM_BIN)
+	@echo "== hitbox =="
+	@$(HITBOX_BIN)
 	@echo "== agent =="
 	@$(AGENT_BIN)
 
