@@ -147,9 +147,10 @@ class Renderer final {
                          const TriangleRef* roomTriRefs,
                          const RoomCell* cells = nullptr,
                          const RoomPortalRef* roomPortalRefs = nullptr,
-                         int cameraRoom = -1);
-    // The room the last RenderWithRooms drew from (after its AABB fallback),
-    // -1 when none contained the camera.
+                         int cameraRoom = -1, int32_t roomMargin = 0);
+    // The room the last RenderWithRooms drew from (after its AABB fallback, to
+    // which roomMargin is how far outside a room still counts as in it), -1 when
+    // none contained the camera.
     int lastCameraRoom() const { return m_lastCameraRoom; }
     // One roommath::RoomState byte per room (Room.SetVisible). A hidden room's
     // geometry is not drawn and portals do not lead into it, nor are the

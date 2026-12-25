@@ -10,6 +10,13 @@
 namespace psxsplash {
 namespace roommath {
 
+// Whether (x, y, z) is in the room's AABB, grown by margin on every side.
+template <typename Room>
+inline bool roomHolds(const Room& rm, int32_t x, int32_t y, int32_t z, int32_t margin = 0) {
+    return x >= rm.aabbMinX - margin && x <= rm.aabbMaxX + margin && y >= rm.aabbMinY - margin &&
+           y <= rm.aabbMaxY + margin && z >= rm.aabbMinZ - margin && z <= rm.aabbMaxZ + margin;
+}
+
 // The smallest room in rooms[0..count) whose AABB, grown by margin on every
 // side, contains (x, y, z); -1 when none does. "Smallest" is by half the
 // surface area, the same measure the camera fallback has always used, so a
@@ -20,9 +27,7 @@ inline int roomContaining(const Room* rooms, int count, int32_t x, int32_t y, in
     int64_t bestVolume = 0x7FFFFFFFFFFFFFFFLL;
     for (int r = 0; r < count; r++) {
         const Room& rm = rooms[r];
-        if (x >= rm.aabbMinX - margin && x <= rm.aabbMaxX + margin &&
-            y >= rm.aabbMinY - margin && y <= rm.aabbMaxY + margin &&
-            z >= rm.aabbMinZ - margin && z <= rm.aabbMaxZ + margin) {
+        if (roomHolds(rm, x, y, z, margin)) {
             int64_t dx = (int64_t)(rm.aabbMaxX - rm.aabbMinX);
             int64_t dy = (int64_t)(rm.aabbMaxY - rm.aabbMinY);
             int64_t dz = (int64_t)(rm.aabbMaxZ - rm.aabbMinZ);
@@ -31,6 +36,17 @@ inline int roomContaining(const Room* rooms, int count, int32_t x, int32_t y, in
         }
     }
     return best;
+}
+
+// The room of a camera a cutscene moves: the room of the floor below it when
+// that room's box holds it. floorRoom, -1 for none, was looked up without the
+// height, so it may be another storey's: then the room around the camera, and
+// only without one the floor's after all.
+template <typename Room>
+inline int cutsceneRoom(const Room* rooms, int count, int floorRoom, int32_t x, int32_t y, int32_t z) {
+    if (floorRoom >= 0 && floorRoom < count && roomHolds(rooms[floorRoom], x, y, z)) return floorRoom;
+    const int around = roomContaining(rooms, count, x, y, z);
+    return around >= 0 ? around : floorRoom;
 }
 
 // Per-room state: RoomData::startState when the scene loads, then what

@@ -824,30 +824,26 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
 
     if (m_roomCount > 0 && m_rooms != nullptr) {
 
-        int camRoom = -1;
+        const auto& camPos = m_currentCamera.GetPosition();
+        const int32_t camX = camPos.x.value, camY = camPos.y.value, camZ = camPos.z.value;
+        const bool cutscene = cutsceneDrivesCamera();
+        // The room of the floor the player is on, or below a cutscene's camera.
+        int room = -1;
         if (m_navRegions.isLoaded()) {
-            if (cutsceneDrivesCamera()) {
-                auto& camPos = m_currentCamera.GetPosition();
-                uint16_t camRegion = m_navRegions.findRegion(camPos.x.value, camPos.z.value);
-                if (camRegion != NAV_NO_REGION) {
-                    uint8_t ri = m_navRegions.getRoomIndex(camRegion);
-                    if (ri != 0xFF) camRoom = (int)ri;
-                }
-            }
-            else if (m_playerNavRegion != NAV_NO_REGION) {
-                uint8_t ri = m_navRegions.getRoomIndex(m_playerNavRegion);
-                if (ri != 0xFF) camRoom = (int)ri;
-            }
+            const uint16_t region = cutscene ? m_navRegions.findRegion(camX, camZ) : m_playerNavRegion;
+            const uint8_t ri = region == NAV_NO_REGION ? 0xFF : m_navRegions.getRoomIndex(region);
+            if (ri < roomCount()) room = ri;
         }
+        if (cutscene) room = roommath::cutsceneRoom(m_rooms, roomCount(), room, camX, camY, camZ);
+        else if (room < 0) room = roommath::roomContaining(m_rooms, roomCount(), camX, camY, camZ);
         // With no room hidden or forced the renderer skips the room tests.
         renderer.SetRoomStates(m_roomStates.data(), m_hiddenRoomCount, m_forcedRoomCount);
         renderer.RenderWithRooms(m_gameObjects, m_rooms, m_roomCount,
             m_portals, m_portalCount, m_roomTriRefs,
-            m_roomCells, m_roomPortalRefs, camRoom);
+            m_roomCells, m_roomPortalRefs, room, m_playerRadius);
 
-        // The room the renderer drew from; the catch-all is no room.
-        int room = renderer.lastCameraRoom();
-        if (room < 0 || room >= roomCount()) room = -1;
+        // Scripts are told of no room where the renderer still draws from one the
+        // camera is within the player's radius of.
         if (room != m_currentRoom) {
             int oldRoom = m_currentRoom;
             m_currentRoom = room;
@@ -902,7 +898,7 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
 #endif
     if (m_anyLeaveWalkable) checkLeaveWalkable();
     {
-        // Innermost reverb zone, else the camera's room, else the scene default.
+        // Innermost reverb zone, else the room drawn from, else the scene default.
         uint8_t roomPreset = 0;
         int room = (m_roomCount > 0 && m_rooms) ? renderer.lastCameraRoom() : -1;
         if (room >= 0 && room < m_roomCount) roomPreset = m_rooms[room].reverbPreset;
@@ -2408,20 +2404,7 @@ int psxsplash::SceneManager::startRoom() const {
         uint8_t ri = m_navRegions.getRoomIndex(m_playerNavRegion);
         if (ri != 0xFF && ri < catchAll) return ri;
     }
-    // Renderer::RenderWithRooms' fallback, at the player: the smallest room
-    // whose box (with its margin) holds the point.
-    constexpr int32_t ROOM_MARGIN = 2048;
-    int32_t x = m_playerPosition.x.raw(), y = m_playerPosition.y.raw(), z = m_playerPosition.z.raw();
-    int best = -1;
-    uint32_t bestSize = 0xFFFFFFFFu;
-    for (int r = 0; r < catchAll; r++) {
-        const RoomData& rd = m_rooms[r];
-        if (x < rd.aabbMinX - ROOM_MARGIN || x > rd.aabbMaxX + ROOM_MARGIN || y < rd.aabbMinY - ROOM_MARGIN ||
-            y > rd.aabbMaxY + ROOM_MARGIN || z < rd.aabbMinZ - ROOM_MARGIN || z > rd.aabbMaxZ + ROOM_MARGIN) continue;
-        uint32_t size = reverb::zoneSize(rd.aabbMinX, rd.aabbMinY, rd.aabbMinZ, rd.aabbMaxX, rd.aabbMaxY, rd.aabbMaxZ);
-        if (size < bestSize) { bestSize = size; best = r; }
-    }
-    return best;
+    return roommath::roomContaining(m_rooms, catchAll, m_playerPosition.x.raw(), m_playerPosition.y.raw(), m_playerPosition.z.raw());
 }
 
 void psxsplash::SceneManager::uploadSpuData(uint8_t* spuData, int spuSize) {

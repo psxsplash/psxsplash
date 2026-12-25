@@ -100,6 +100,13 @@ from the start and the red one only after that. Build it with
 
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-rooms 'BOOT OK: rooms'
 
+`fixture-roomgap/` has two rooms either side of a floor that is in none, and a smaller room 20 m off.
+A script puts the player on each floor in turn: on the middle one `Room.GetCurrent` must be nil, and
+`onRoomChange` must have been told nil for it each time. Build it from
+`tests/boot/scene/roomgap.scene` as the one above:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-roomgap 'BOOT OK: roomgap'
+
 A fourth, `fixture-movie/`, plays `CLIP` with `Movie.Play`, then `TV` on a crate with
 `Movie.PlayOn`, and prints `BOOT OK: movies`. Movies stream off the drive (over PCdrv, off a disc of movies in it, as SplashEdit's Play mounts), and
 the engine finds `MOVIES/CLIP.STR` as a stream entry of the archive (raw Form 2 sectors, so its

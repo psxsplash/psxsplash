@@ -29,9 +29,20 @@ TEST(position_picks_its_room) {
     // Outside every room.
     CHECK_EQ(roomContaining(kRooms, 3, 5 * U, -U, 0, 0), -1);
     CHECK_EQ(roomContaining(kRooms, 3, 0, U, 0, 0), -1);
-    // The margin grows the box (the camera fallback's 0.5 unit).
+    // The margin grows the box (the renderer's, the player's radius).
     CHECK_EQ(roomContaining(kRooms, 3, 4 * U, -U, 0, 0), -1);
     CHECK_EQ(roomContaining(kRooms, 3, 3 * U + U / 4, -U, -7 * U / 4, U / 2), 1);  // off the closet
+}
+
+TEST(cutscene_camera_picks_its_room) {
+    // Over East's floor, in the closet's box too: East, whose geometry it films.
+    CHECK_EQ(cutsceneRoom(kRooms, 3, 1, 2 * U + U / 2, -U / 2, 0), 1);
+    // The floor is another room's, a storey away: the room around the camera.
+    CHECK_EQ(cutsceneRoom(kRooms, 3, 0, U, -U, 0), 1);
+    CHECK_EQ(cutsceneRoom(kRooms, 3, -1, U, -U, 0), 1);
+    // Above every room: the floor's, or none.
+    CHECK_EQ(cutsceneRoom(kRooms, 3, 1, U, -9 * U, 0), 1);
+    CHECK_EQ(cutsceneRoom(kRooms, 3, -1, U, -9 * U, 0), -1);
 }
 
 TEST(hidden_room_hides_only_its_objects) {
