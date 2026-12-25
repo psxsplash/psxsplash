@@ -666,6 +666,11 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
 
     L.OnSceneCreationEnd();
 
+#if PSXSPLASH_FEATURE_LIGHTS
+    // Last of all, so it only takes what the scene and its scripts left.
+    Renderer::GetInstance().allocateLightCache(m_gameObjects.data(), m_gameObjects.size());
+#endif
+
     g_inspect.loads = g_inspect.loads + 1;
     g_inspect.scene = m_currentSceneIndex;
     g_inspect.table = m_gameObjects.data();
@@ -2540,6 +2545,7 @@ void psxsplash::SceneManager::clearScene() {
 #if PSXSPLASH_FEATURE_LIGHTS
     m_pointLightCount = 0;
     Renderer::GetInstance().SetPointLights(nullptr, 0);
+    Renderer::GetInstance().freeLightCache();
 #endif
 #if PSXSPLASH_FEATURE_SHADOWS
     m_shadowCount = 0;
