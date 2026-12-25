@@ -86,6 +86,7 @@ uint32_t AudioManager::reserveSong(unsigned voices, uint32_t bytes) {
   if (m_ramEnd > addr) m_ramEnd = addr;
   s_placed &= ownVoices();
   s_following &= ownVoices();
+  m_stopped &= ownVoices();
   // Clips on these voices are cut, and their reverb send with them.
   m_reverbSend &= ownVoices();
   SPU_REVERB_EN_LOW = static_cast<uint16_t>(m_reverbSend);
@@ -191,7 +192,8 @@ int AudioManager::start(int clipIndex, uint16_t leftVol, uint16_t rightVol) {
   // same script starts after this clip.
   int ch = MAX_VOICES - 1;
   while (ch >= static_cast<int>(m_songVoices) &&
-         ((started >> ch & 1) || SPU_VOICES[ch].currentVolume != 0))
+         ((started >> ch & 1) ||
+          (!(m_stopped >> ch & 1) && SPU_VOICES[ch].currentVolume != 0)))
     ch--;
   if (ch < static_cast<int>(m_songVoices))
     return -1;
@@ -203,11 +205,8 @@ int AudioManager::start(int clipIndex, uint16_t leftVol, uint16_t rightVol) {
   s_following &= ~(1u << ch);
 
   constexpr uint16_t DUMMY_SPU_ADDR = 0x1000;
-  if (clip.loop) {
-    SPU_VOICES[ch].sampleRepeatAddr = static_cast<uint16_t>(clip.spuAddr / 8);
-  } else {
-    SPU_VOICES[ch].sampleRepeatAddr = DUMMY_SPU_ADDR / 8;
-  }
+  const uint16_t repeatAddr =
+      static_cast<uint16_t>((clip.loop ? clip.spuAddr : DUMMY_SPU_ADDR) / 8);
 
   psyqo::SPU::ChannelPlaybackConfig config;
   config.sampleRate.value =
@@ -225,14 +224,20 @@ int AudioManager::start(int clipIndex, uint16_t leftVol, uint16_t rightVol) {
 
   // playADPCM keeps key-ons in a row from replacing each other. It does not
   // know about the ones of a song.
-  const auto start = [ch, &clip, &config]() {
+  const auto start = [ch, repeatAddr, &clip, &config]() {
+    SPU_VOICES[ch].sampleRepeatAddr = repeatAddr;
     psyqo::SPU::playADPCM(ch, clip.spuAddr, config, true);
+    // Again: a voice stopped a moment ago may not have read its silent block
+    // before, whose loop start flag sets the address too. playADPCM waits for
+    // that. The first write is for an interrupt that comes in between.
+    SPU_VOICES[ch].sampleRepeatAddr = repeatAddr;
   };
   if (m_songAddr) {
     KeyOnTurn::run(start);
   } else {
     start();
   }
+  m_stopped &= ~(1u << ch);
   m_started |= 1u << ch;
   m_startedLine = KeyOnTurn::hblanks();
   m_startedFrame = psyqoFrameCounter;
@@ -253,6 +258,7 @@ void AudioManager::silence(uint32_t voices) {
   m_started &= ~voices;
   s_placed &= ~voices;
   s_following &= ~voices;
+  m_stopped |= voices;
   if (m_songAddr) {
     KeyOnTurn::run([voices]() { psyqo::SPU::silenceChannels(voices); });
   } else {

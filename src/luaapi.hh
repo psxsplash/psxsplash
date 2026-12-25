@@ -600,6 +600,7 @@ private:
     static int Audio_Stop(lua_State* L);
     
     // Audio.SetVolume(channelId, volume [, pan])
+    // Changes a sound while it plays; without pan it goes back to the center.
     // For a sound of Audio.PlayAt, volume is the loudest it gets, and pan is not used.
     static int Audio_SetVolume(lua_State* L);
     

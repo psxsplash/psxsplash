@@ -211,6 +211,9 @@ private:
   static Place s_places[MAX_VOICES];
   static uint32_t s_placed;     // voices playAt started, s_places is theirs
   static uint32_t s_following;  // of those, the ones not detached
+  // The voices silence() stopped and play() has not started since: free, though
+  // ENVX is not 0 while they play the silent block.
+  uint32_t m_stopped = 0;
 
   // The voices play() started within the last STARTED_LINES scanlines.
   static constexpr uint16_t STARTED_LINES = 6;

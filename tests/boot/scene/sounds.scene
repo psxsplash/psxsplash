@@ -677,6 +677,40 @@
     }
    ],
    "children": []
+  },
+  {
+   "name": "Blip",
+   "active": true,
+   "transform": {
+    "position": [
+     -4.8,
+     1.2,
+     1.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "components": [
+    {
+     "type": "audio",
+     "clip": "sounds/tone.wav",
+     "clipName": "blip",
+     "sampleRate": 11025,
+     "loop": false,
+     "defaultVolume": 100,
+     "trimLeadingSilence": false
+    }
+   ],
+   "children": []
   }
  ]
 }
