@@ -48,6 +48,8 @@ CAMROT_BIN := $(BUILD)/camrot_tests
 ROOMHIDE_BIN := $(BUILD)/roomhide_tests
 BLEND_BIN  := $(BUILD)/uiblend_tests
 TEXTRI_BIN := $(BUILD)/uitextri_tests
+TRIANGLE_BIN := $(BUILD)/uitriangle_tests
+UILAYOUT_BIN := $(BUILD)/uilayout_tests
 SRT_BIN    := $(BUILD)/srt_tests
 PCNET_BIN  := $(BUILD)/pcdrvsocket_tests
 LUADEBUG_BIN := $(BUILD)/luadebug_tests
@@ -122,6 +124,12 @@ $(BLEND_BIN): test_uiblend.cpp testing.hh compat.hh $(SRC_DIR)/uiblend.hh | $(BU
 # uitextri.hh is header-only.
 $(TEXTRI_BIN): test_uitextri.cpp testing.hh compat.hh $(SRC_DIR)/uitextri.hh $(SRC_DIR)/uiblend.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_uitextri.cpp
+# uitriangle.hh and uitriangledraw.hh are header-only.
+$(TRIANGLE_BIN): test_uitriangle.cpp testing.hh compat.hh $(SRC_DIR)/uitriangle.hh $(SRC_DIR)/uitriangledraw.hh $(SRC_DIR)/uiblend.hh | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ test_uitriangle.cpp
+# uilayout.hh is header-only.
+$(UILAYOUT_BIN): test_uilayout.cpp testing.hh compat.hh $(SRC_DIR)/uilayout.hh | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ test_uilayout.cpp
 # luadebugmath.hh is header-only.
 $(LUADEBUG_BIN): test_luadebug.cpp testing.hh compat.hh $(SRC_DIR)/luadebugmath.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_luadebug.cpp
@@ -199,7 +207,7 @@ $(ROOMHIDE_BIN): test_roomhide.cpp testing.hh compat.hh $(SRC_DIR)/roommath.hh |
 $(GEN_BIN): gen_vectors.cpp mocktransport.hh compat.hh $(NET_SRCS) | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ gen_vectors.cpp $(NET_SRCS)
 
-test: $(TEST_BIN) $(SPRITE_BIN) $(TILE_BIN) $(LIGHT_BIN) $(STREAM_BIN) $(SCREEN_BIN) $(BG_BIN) $(PERFMAP_BIN) $(FADE_BIN) $(JUMP_BIN) $(SHADOW_BIN) $(SHINE_BIN) $(REVERB_BIN) $(DECAL_BIN) $(SCREENFX_BIN) $(INPUT_BIN) $(PALCYCLE_BIN) $(PARTICLE_BIN) $(PEVENT_BIN) $(CMDKEYS_BIN) $(SPAWNPOOL_BIN) $(LUADEBUG_BIN) $(PCNET_BIN) $(SRT_BIN) $(BLEND_BIN) $(TEXTRI_BIN) $(SKIN_BIN) $(CDDA_BIN) $(MOVE_BIN) $(ACTIONS_BIN) $(NAVMATH_BIN) $(CAMROT_BIN) $(ROOMHIDE_BIN) $(INTERACT_BIN) $(SOUND_BIN) $(PLATFORM_BIN) $(HITBOX_BIN) $(AGENT_BIN)
+test: $(TEST_BIN) $(SPRITE_BIN) $(TILE_BIN) $(LIGHT_BIN) $(STREAM_BIN) $(SCREEN_BIN) $(BG_BIN) $(PERFMAP_BIN) $(FADE_BIN) $(JUMP_BIN) $(SHADOW_BIN) $(SHINE_BIN) $(REVERB_BIN) $(DECAL_BIN) $(SCREENFX_BIN) $(INPUT_BIN) $(PALCYCLE_BIN) $(PARTICLE_BIN) $(PEVENT_BIN) $(CMDKEYS_BIN) $(SPAWNPOOL_BIN) $(LUADEBUG_BIN) $(PCNET_BIN) $(SRT_BIN) $(BLEND_BIN) $(TEXTRI_BIN) $(TRIANGLE_BIN) $(UILAYOUT_BIN) $(SKIN_BIN) $(CDDA_BIN) $(MOVE_BIN) $(ACTIONS_BIN) $(NAVMATH_BIN) $(CAMROT_BIN) $(ROOMHIDE_BIN) $(INTERACT_BIN) $(SOUND_BIN) $(PLATFORM_BIN) $(HITBOX_BIN) $(AGENT_BIN)
 	@echo "== netlink =="
 	@$(TEST_BIN)
 	@echo "== pcdrvsocket =="
@@ -252,6 +260,10 @@ test: $(TEST_BIN) $(SPRITE_BIN) $(TILE_BIN) $(LIGHT_BIN) $(STREAM_BIN) $(SCREEN_
 	@$(SPAWNPOOL_BIN)
 	@echo "== uitextri =="
 	@$(TEXTRI_BIN)
+	@echo "== uitriangle =="
+	@$(TRIANGLE_BIN)
+	@echo "== uilayout =="
+	@$(UILAYOUT_BIN)
 	@echo "== skinpose =="
 	@$(SKIN_BIN)
 	@echo "== cdda =="
