@@ -54,7 +54,7 @@ move, no event may fire, and each must go on from there with its `onComplete` an
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-pause 'BOOT OK: pause'
 
 `fixture-colliders/` has a crate with a dynamic collider that a script puts on the player, away and
-back: its collision box must go along. Built from `tests/boot/scene/colliders.scene` as the one above:
+back: its collision box must go along, and stay while `Entity.SetVisible` hides the crate. Built from `tests/boot/scene/colliders.scene` as the one above:
 
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-colliders 'BOOT OK: colliders'
 

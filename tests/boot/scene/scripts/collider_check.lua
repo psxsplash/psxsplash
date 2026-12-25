@@ -1,5 +1,6 @@
 -- On the Crate (a dynamic collider) in colliders.scene: its collision box goes
--- where the script puts the crate. Prints BOOT OK: colliders.
+-- where the script puts the crate, and is there while the crate is hidden.
+-- Prints BOOT OK: colliders.
 local n, hits, failed, home, start = 0, 0, false, nil, nil
 
 local function check(ok, what)
@@ -29,6 +30,13 @@ function onUpdate(self, dt)
         Entity.SetPosition(self, home)
     elseif n == 42 then
         check(hits > 0, "a crate put back does not touch the player")
+        check(Entity.IsVisible(self), "a crate loads hidden")
+        Entity.SetVisible(self, false)
+        check(not Entity.IsVisible(self) and Entity.IsActive(self), "SetVisible(false) did not hide the crate alone")
+    elseif n == 52 then
+        check(hits > 0, "a hidden crate does not touch the player")
+        Entity.SetVisible(self, true)
+        check(Entity.IsVisible(self), "SetVisible(true) did not show the crate")
         if not failed then Debug.Log("BOOT OK: colliders") end
     end
 end

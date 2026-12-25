@@ -349,6 +349,12 @@ void LuaAPI::RegisterAll(psyqo::Lua& L, SceneManager* scene, CutscenePlayer* cut
     L.push(Entity_IsActive);
     L.setField(-2, "IsActive");
     
+    L.push(Entity_SetVisible);
+    L.setField(-2, "SetVisible");
+    
+    L.push(Entity_IsVisible);
+    L.setField(-2, "IsVisible");
+    
     L.push(Entity_GetPosition);
     L.setField(-2, "GetPosition");
     
@@ -1549,6 +1555,28 @@ int LuaAPI::Entity_IsActive(lua_State* L) {
         lua.push(false);
     }
     
+    return 1;
+}
+
+int LuaAPI::Entity_SetVisible(lua_State* L) {
+    psyqo::Lua lua(L);
+    if (!lua.isTable(1)) return 0;
+    lua.getField(1, "__cpp_ptr");
+    auto go = lua.toUserdata<GameObject>(-1);
+    lua.pop();
+    if (go) go->setVisible(lua.toBoolean(2));
+    return 0;
+}
+
+int LuaAPI::Entity_IsVisible(lua_State* L) {
+    psyqo::Lua lua(L);
+    GameObject* go = nullptr;
+    if (lua.isTable(1)) {
+        lua.getField(1, "__cpp_ptr");
+        go = lua.toUserdata<GameObject>(-1);
+        lua.pop();
+    }
+    lua.push(go && go->isVisible());
     return 1;
 }
 
