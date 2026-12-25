@@ -232,6 +232,8 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
     // Audio clip names are stored in the splashpack. ADPCM data is loaded
     // separately via uploadSpuData() before InitializeScene() is called.
     m_audioClipNames = std::move(sceneSetup.audioClipNames);
+    for (size_t i = 0; i < sceneSetup.audioClips.size(); i++)
+        m_audio.setClipDistances(int(i), sceneSetup.audioClips[i].nearRaw, sceneSetup.audioClips[i].farRaw);
 
 #if PSXSPLASH_FEATURE_AGENTS
     initializeAgentStates(sceneSetup);
@@ -1156,6 +1158,9 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
                                         static_cast<psyqo::Angle>(actorRot.z));
         }
     }
+
+    // Sounds with a place in the scene, as heard from this frame's camera.
+    m_audio.updatePlaced(m_currentCamera);
 
     // Streamed world regions, then gameplay CD reads (at most one started per
     // frame). After the camera has been placed for this frame: on the first

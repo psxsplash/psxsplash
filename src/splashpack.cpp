@@ -431,18 +431,21 @@ void SplashPackLoader::LoadSplashpack(uint8_t *data, SplashpackSceneSetup &setup
         setup.audioClips.reserve(header->audioClipCount);
         setup.audioClipNames.reserve(header->audioClipCount);
         for (uint16_t i = 0; i < header->audioClipCount; i++) {
-            uint32_t dataOff   = *reinterpret_cast<uint32_t*>(audioTable); audioTable += 4;
+            uint16_t nearRaw   = *reinterpret_cast<uint16_t*>(audioTable); audioTable += 2;
+            uint16_t farRaw    = *reinterpret_cast<uint16_t*>(audioTable); audioTable += 2;
             uint32_t size      = *reinterpret_cast<uint32_t*>(audioTable); audioTable += 4;
             uint16_t rate      = *reinterpret_cast<uint16_t*>(audioTable); audioTable += 2;
             uint8_t  loop      = *audioTable++;
             uint8_t  nameLen   = *audioTable++;
             uint32_t nameOff   = *reinterpret_cast<uint32_t*>(audioTable); audioTable += 4;
             SplashpackSceneSetup::AudioClipSetup clip;
-            // v20: ADPCM data is in a separate .spu file; dataOff is 0.
+            // The ADPCM data is in a separate .spu file.
             clip.adpcmData = nullptr;
             clip.sizeBytes = size;
             clip.sampleRate = rate;
             clip.loop = (loop != 0);
+            clip.nearRaw = nearRaw;
+            clip.farRaw = farRaw;
             clip.name = (nameLen > 0 && nameOff != 0) ? reinterpret_cast<const char*>(data + nameOff) : nullptr;
             setup.audioClips.push_back(clip);
             setup.audioClipNames.push_back(clip.name);

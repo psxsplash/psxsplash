@@ -574,6 +574,24 @@ private:
     // soundId can be a number (clip index) or string (clip name)
     static int Audio_Play(lua_State* L);
     
+    // Audio.PlayAt(soundId, where [, options]) -> channelId
+    // Plays a clip from a place in the scene, as heard from the camera: where is an entity or the
+    // player's actor, which the sound then follows, or a Vec3. options: near, full volume up to this
+    // distance, and far, silent from this one, both in world units; without them the clip's own, or
+    // 2 m and 12 m at a GTE scaling of 100 when it has none. One alone that leaves the other no room
+    // moves it, far being 6 times near. volume, 0-128 (100); falloff, "linear" (default) or
+    // "squared"; pan, false to keep it in the middle (true). -1 when all voices are busy, or for a
+    // clip that does not loop when it starts out of earshot.
+    static int Audio_PlayAt(lua_State* L);
+
+    // Audio.Attach(channelId, where)
+    // Moves the source of a sound Audio.PlayAt started to an entity, the player's actor or a Vec3.
+    static int Audio_Attach(lua_State* L);
+
+    // Audio.Detach(channelId)
+    // The sound no longer follows its source or the camera, and keeps the volume it has.
+    static int Audio_Detach(lua_State* L);
+
     // Audio.Find(name) -> clipIndex or nil
     // Finds audio clip by name, returns its index for use with Play/Stop/etc.
     static int Audio_Find(lua_State* L);
@@ -582,6 +600,7 @@ private:
     static int Audio_Stop(lua_State* L);
     
     // Audio.SetVolume(channelId, volume [, pan])
+    // For a sound of Audio.PlayAt, volume is the loudest it gets, and pan is not used.
     static int Audio_SetVolume(lua_State* L);
     
     // Audio.StopAll()
@@ -1105,6 +1124,9 @@ private:
 
     // Read an actor id from a handle table. Returns 0xFFFF if invalid.
     static uint16_t ReadActorId(psyqo::Lua& L, int idx);
+
+    // Reads where a sound comes from, for as long as point lasts when it is one. Null for no place.
+    static const psyqo::Vec3* soundSourceArg(psyqo::Lua& L, int idx, psyqo::Vec3& point, bool& follow);
     static int ReadSkin(psyqo::Lua& L, int idx);
     static void PauseSkins(psyqo::Lua lua, bool paused);
     

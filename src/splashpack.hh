@@ -142,6 +142,8 @@ struct SplashpackSceneSetup {
         uint32_t sizeBytes;
         uint16_t sampleRate;
         bool loop;
+        uint16_t nearRaw;   // Audio.PlayAt's distances, 20.12; both 0 = the engine's
+        uint16_t farRaw;
         const char* name;   // Points into splashpack data (null-terminated)
     };
     eastl::vector<AudioClipSetup> audioClips;

@@ -2,7 +2,13 @@
 
 #include <stdint.h>
 
+#include <psyqo/vector.hh>
+
+#include "soundmath.hh"
+
 namespace psxsplash {
+
+class Camera;
 
 static constexpr int MAX_AUDIO_CLIPS = 32;
 
@@ -17,6 +23,11 @@ static constexpr uint32_t SONG_CEILING = SPU_RAM_END - 0x18040;
 
 static constexpr uint32_t DEFAULT_ADSR = 0x000A000F;
 
+// The distances of a clip that has none of its own, 20.12: 2 m and 12 m at a GTE
+// scaling of 100.
+static constexpr uint16_t DEFAULT_NEAR = 82;
+static constexpr uint16_t DEFAULT_FAR = 492;
+
 struct AudioClip {
   uint32_t spuAddr;
   uint32_t size;
@@ -24,6 +35,8 @@ struct AudioClip {
   bool loop;
   bool loaded;
   bool reverbSend;  // voices playing this clip feed the reverb (EON)
+  uint16_t nearRaw;  // Audio.PlayAt's distances, 20.12
+  uint16_t farRaw;
 };
 
 /// Manages SPU voices and audio clip playback.
@@ -35,6 +48,7 @@ struct AudioClip {
 ///   stopVoice(channel)
 ///   stopAll()
 ///   setVoiceVolume(channel, vol, pan)
+///   playAt(clipIndex, object, at, params, camera) -> channel
 ///
 /// Volume is 0-128 (0=silent, 128=max). Pan is 0-127 (64=center).
 class AudioManager {
@@ -56,6 +70,22 @@ public:
   /// Data must be 16-byte aligned. Returns true on success.
   bool loadClip(int clipIndex, const uint8_t *adpcmData, uint32_t sizeBytes,
                 uint16_t sampleRate, bool loop, bool reverbSend = false);
+
+  /// The distances Audio.PlayAt uses for a loaded clip when it is given none,
+  /// 20.12. Far 0 leaves the defaults loadClip gave it.
+  void setClipDistances(int clipIndex, uint16_t nearRaw, uint16_t farRaw) {
+    if (clipIndex < 0 || clipIndex >= MAX_AUDIO_CLIPS || farRaw == 0) return;
+    m_clips[clipIndex].nearRaw = nearRaw;
+    m_clips[clipIndex].farRaw = farRaw;
+  }
+
+  /// A clip's full-volume and silence distances. False for an unknown clip.
+  bool getClipDistances(int clipIndex, int32_t &nearRaw, int32_t &farRaw) const {
+    if (clipIndex < 0 || clipIndex >= MAX_AUDIO_CLIPS || !m_clips[clipIndex].loaded) return false;
+    nearRaw = m_clips[clipIndex].nearRaw;
+    farRaw = m_clips[clipIndex].farRaw;
+    return true;
+  }
 
   // Keeps the top `bytes` of sound RAM for the reverb work area: a clip that
   // would reach into it is refused. Set before the clips are loaded.
@@ -83,7 +113,43 @@ public:
   /// Stop all playing channels
   void stopAll();
 
-  /// Set volume/pan on a playing channel
+  /// How a sound with a place in the scene is heard. The radii are 20.12.
+  struct PlaceParams {
+    int32_t nearRaw;  // full volume up to here
+    int32_t farRaw;   // silence from here on
+    int volume;       // 0-128, the loudest it gets
+    bool squared;     // falls off with the square between the two
+    bool pan;         // left and right follow the camera
+  };
+
+  /// Play a clip from a place in the scene, as heard from the camera. With
+  /// `follow`, `at` is read again every frame and has to last as long as the
+  /// scene. Returns the channel, or -1 if full. A clip that does not loop is not
+  /// played when it starts out of earshot (-1), one that loops goes on at volume 0.
+  ///
+  /// An object that is switched off or goes back to its spawn pool leaves its
+  /// sounds behind: they play on from where it was (GameObject::setActive).
+  int playAt(int clipIndex, const psyqo::Vec3 &at, bool follow,
+             const PlaceParams &params, Camera &camera);
+
+  /// Move the source of a sound playAt started, also after detach.
+  void attach(int channel, const psyqo::Vec3 &at, bool follow);
+
+  /// Leave a sound at the volume it has now: it no longer follows anything.
+  void detach(int channel);
+
+  /// Sounds that follow `position` stay where it is now.
+  static void leaveBehind(const psyqo::Vec3 &position) {
+    if (s_following) stopFollowing(position);
+  }
+
+  /// Once per frame, with the camera in place: the volumes of placed sounds.
+  void updatePlaced(Camera &camera) {
+    if (s_following) updateFollowing(camera);
+  }
+
+  /// Set volume/pan on a playing channel. On a placed sound the volume is the
+  /// loudest it gets, and the pan is not used.
   void setVoiceVolume(int channel, int volume, int pan = 64);
 
   /// Get total SPU RAM used by loaded clips
@@ -101,7 +167,35 @@ public:
 private:
   uint32_t ownVoices() const { return 0x00FFFFFFu & ~((1u << m_songVoices) - 1); }
 
+  bool isOwnVoice(int channel) const {
+    return channel >= static_cast<int>(m_songVoices) && channel < MAX_VOICES;
+  }
+
   void silence(uint32_t voices);
+
+  /// The voices started so recently that ENVX may still read 0.
+  uint32_t justStarted();
+
+  int start(int clipIndex, uint16_t leftVol, uint16_t rightVol);
+
+  /// Where a sound comes from, one per voice.
+  struct Place {
+    const psyqo::Vec3 *followed;  // or null for `at`
+    psyqo::Vec3 at;
+    soundmath::Range range;
+    uint8_t volume;
+    bool squared;
+    bool pan;
+
+    void from(const psyqo::Vec3 &source, bool follow) {
+      at = source;
+      followed = follow ? &source : nullptr;
+    }
+  };
+  static void stopFollowing(const psyqo::Vec3 &position);
+  void updateFollowing(Camera &camera);
+  static bool placeVolumes(const Place &place, const soundmath::Listener &listener,
+                           uint16_t &leftVol, uint16_t &rightVol);
 
   /// Convert 0-128 volume to hardware 0-0x3FFF (fixed-volume mode)
   static uint16_t volToHw(int v);
@@ -112,6 +206,11 @@ private:
   uint32_t m_songAddr = 0;    // start of a song's samples, 0 without one
   unsigned m_songVoices = 0;  // its voices, from 0 up
   uint32_t m_reverbSend = 0;  // EON, one bit per voice
+
+  // Static: there is one SPU, and GameObject::setActive has no manager at hand.
+  static Place s_places[MAX_VOICES];
+  static uint32_t s_placed;     // voices playAt started, s_places is theirs
+  static uint32_t s_following;  // of those, the ones not detached
 
   // The voices play() started within the last STARTED_LINES scanlines.
   static constexpr uint16_t STARTED_LINES = 6;
