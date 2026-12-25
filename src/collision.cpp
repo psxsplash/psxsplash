@@ -125,13 +125,18 @@ int SpatialGrid::queryAABB(const AABB& bounds, uint16_t* output, int maxResults)
 // CollisionSystem Implementation
 // ============================================================================
 
-void CollisionSystem::init(int colliderCount, int triggerBoxCount) {
+void CollisionSystem::init(int colliderCount, int triggerBoxCount, int hitBoxCount) {
     release();
     if (colliderCount > MAX_COLLIDERS) colliderCount = MAX_COLLIDERS;
     if (triggerBoxCount > MAX_TRIGGER_BOXES) triggerBoxCount = MAX_TRIGGER_BOXES;
     if (colliderCount <= 0) colliderCount = 0;
     if (triggerBoxCount <= 0) triggerBoxCount = 0;
-    if (colliderCount == 0 && triggerBoxCount == 0) return;
+    if (hitBoxCount > HitBoxes::MAX) {
+        printf("Collision: %d hit boxes, only the first %d work\n", hitBoxCount, HitBoxes::MAX);
+        hitBoxCount = HitBoxes::MAX;
+    }
+    if (hitBoxCount <= 0) hitBoxCount = 0;
+    if (colliderCount == 0 && triggerBoxCount == 0 && hitBoxCount == 0) return;
 
     static_assert(alignof(SpatialGrid) <= 8 && alignof(CollisionResult) <= 4 && alignof(CollisionData) <= 4 &&
                       alignof(TriggerBoxData) <= 4 && alignof(TriggerPair) <= 4,
@@ -139,11 +144,12 @@ void CollisionSystem::init(int colliderCount, int triggerBoxCount) {
     const uint32_t gridBytes = colliderCount ? sizeof(SpatialGrid) : 0;
     const uint32_t resultBytes = colliderCount ? MAX_COLLISION_RESULTS * sizeof(CollisionResult) : 0;
     const uint32_t bytes = gridBytes + resultBytes + colliderCount * sizeof(CollisionData) +
-                           triggerBoxCount * (sizeof(TriggerBoxData) + sizeof(TriggerPair));
+                           triggerBoxCount * (sizeof(TriggerBoxData) + sizeof(TriggerPair)) +
+                           (hitBoxCount ? HitBoxes::bytesFor(hitBoxCount) : 0);
     m_storage = psyqo_malloc(bytes);
     if (!m_storage) {
-        printf("Collision: no heap for %d colliders / %d triggers (%u bytes), collision disabled\n", colliderCount,
-               triggerBoxCount, (unsigned)bytes);
+        printf("Collision: no heap for %d colliders / %d triggers / %d hit boxes (%u bytes), collision disabled\n",
+               colliderCount, triggerBoxCount, hitBoxCount, (unsigned)bytes);
         return;
     }
     m_storageBytes = bytes;
@@ -160,7 +166,9 @@ void CollisionSystem::init(int colliderCount, int triggerBoxCount) {
         m_triggerBoxes = reinterpret_cast<TriggerBoxData*>(p);
         p += triggerBoxCount * sizeof(TriggerBoxData);
         m_triggerPairs = reinterpret_cast<TriggerPair*>(p);
+        p += triggerBoxCount * sizeof(TriggerPair);
     }
+    if (hitBoxCount) m_hitBoxes.attach(p, hitBoxCount);
     m_colliderCapacity = colliderCount;
     m_triggerBoxCapacity = triggerBoxCount;
     reset();
@@ -175,6 +183,7 @@ void CollisionSystem::release() {
     m_grid = nullptr;
     m_results = nullptr;
     m_triggerPairs = nullptr;
+    m_hitBoxes.detach();
     m_colliderCapacity = 0;
     m_triggerBoxCapacity = 0;
     reset();
@@ -210,6 +219,39 @@ void CollisionSystem::registerTriggerBox(const AABB& bounds, int16_t luaFileInde
     tb.followObject = followObject;
     tb.flags = 0;
     tb.shape = shape;
+}
+
+void CollisionSystem::registerHitBox(uint16_t gameObjectIndex, const AABB& localBounds, uint8_t shape, uint8_t groups,
+                                     uint8_t hits) {
+    const int32_t lo[3] = {localBounds.min.x.value, localBounds.min.y.value, localBounds.min.z.value};
+    const int32_t hi[3] = {localBounds.max.x.value, localBounds.max.y.value, localBounds.max.z.value};
+    m_hitBoxes.add(gameObjectIndex, lo, hi, shape, groups, hits);
+}
+
+void CollisionSystem::detectHits(const AABB& playerAABB, SceneManager& scene) {
+    if (!m_hitBoxes.count()) return;
+    const int32_t lo[3] = {playerAABB.min.x.value, playerAABB.min.y.value, playerAABB.min.z.value};
+    const int32_t hi[3] = {playerAABB.max.x.value, playerAABB.max.y.value, playerAABB.max.z.value};
+    m_hitBoxes.update(
+        [&scene](uint32_t object, int32_t* at, bool& wasOff) {
+            GameObject* go = scene.getGameObject(object);
+            if (!go) return false;
+            wasOff = go->wasTurnedOff();
+            go->clearTurnedOff();
+            if (!go->isActive()) return false;
+            at[0] = go->position.x.value;
+            at[1] = go->position.y.value;
+            at[2] = go->position.z.value;
+            return true;
+        },
+        lo, hi);
+    auto isOn = [&scene](uint32_t object) {
+        const GameObject* go = scene.getGameObject(object);
+        return go && go->isActive() && !go->wasTurnedOff();
+    };
+    m_hitBoxes.dispatch(isOn, [&scene](uint32_t self, uint32_t other) { scene.fireCollision(self, other, true); },
+                        [&scene](uint32_t self, uint32_t other) { scene.fireCollision(self, other, false); },
+                        [&scene](uint32_t self) { scene.fireCollideWithPlayer(self); });
 }
 
 int CollisionSystem::detectCollisions(const AABB& playerAABB, psyqo::Vec3& pushBack, SceneManager& scene) {

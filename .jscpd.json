@@ -7,7 +7,6 @@
     "**/*.yml",
     "**/*.yaml",
     "**/*.txt",
-    "**/src/fixedpoint_patch.h",
     "**/src/gameobject_bytecode.h",
     "**/tests/boot/**/*.splashpack",
     "**/tests/boot/**/*.spu",

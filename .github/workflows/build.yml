@@ -75,6 +75,15 @@ jobs:
       - name: Trigger box and interactable queries
         run: |
           tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 120 tests/boot/fixture-triggers 'BOOT OK: triggers'
+      - name: Music through a scene load
+        run: |
+          tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 120 tests/boot/fixture-music 'BOOT OK: music'
+      - name: Many sounds at once
+        run: |
+          tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 120 tests/boot/fixture-sounds 'BOOT OK: sounds'
+      - name: Sounds with a place in the scene
+        run: |
+          BOOT_DOFILE=tests/boot/playat.lua tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 120 tests/boot/fixture-playat 'BOOT OK: playat'
       - name: Full heap
         run: |
           tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 300 tests/boot/fixture-memfull 'BOOT OK: memory full'
@@ -90,9 +99,27 @@ jobs:
       - name: Callbacks of animations, cutscenes and agents
         run: |
           tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 300 tests/boot/fixture-callbacks 'BOOT OK: callbacks'
+      - name: Pause and resume
+        run: |
+          tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 120 tests/boot/fixture-pause 'BOOT OK: pause'
       - name: Colliders of moved objects
         run: |
           tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 120 tests/boot/fixture-colliders 'BOOT OK: colliders'
+      - name: Spawn pools
+        run: |
+          tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 120 tests/boot/fixture-spawnpool 'BOOT OK: spawn pools'
+      - name: Hit boxes and the walkable area
+        run: |
+          tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 120 tests/boot/fixture-collisions 'BOOT OK: collisions'
+      - name: Walking by a set yaw
+        run: |
+          BOOT_DOFILE=tests/boot/pad/moveyaw_walk.lua tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 180 tests/boot/fixture-moveyaw 'BOOT OK: moveyaw'
+      - name: Jumping onto a platform
+        run: |
+          BOOT_DOFILE=tests/boot/pad/platform_jump.lua tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 180 tests/boot/fixture-platform 'BOOT OK: platform'
+      - name: One storey over another
+        run: |
+          BOOT_DOFILE=tests/boot/pad/storeys_walk.lua tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 180 tests/boot/fixture-storeys 'BOOT OK: storeys'
       - name: Rooms hidden or always drawn at load
         run: |
           tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 120 tests/boot/fixture-rooms 'BOOT OK: rooms'

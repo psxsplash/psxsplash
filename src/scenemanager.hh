@@ -38,6 +38,7 @@
 #include "tilesystem.hh"
 #include "backgroundsystem.hh"
 #include "particlesystem.hh"
+#include "spawnpool.hh"
 #include "uisystem.hh"
 #include "movieplayer.hh"
 #include "movietexture.hh"
@@ -85,6 +86,11 @@ namespace psxsplash {
         // Trigger event callbacks (called by CollisionSystem for trigger boxes)
         void fireTriggerEnter(int16_t luaFileIndex, uint16_t triggerIndex);
         void fireTriggerExit(int16_t luaFileIndex, uint16_t triggerIndex);
+
+        // Hit box events (called by CollisionSystem): onCollision when the two
+        // start to touch, onCollisionEnd when they stop, onCollideWithPlayer.
+        void fireCollision(uint16_t self, uint16_t other, bool begins);
+        void fireCollideWithPlayer(uint16_t self);
 
         // Get game object by index (for collision callbacks)
         GameObject* getGameObject(uint16_t index) {
@@ -150,6 +156,7 @@ namespace psxsplash {
             outPosition = go->position;
             return true;
         }
+        const psyqo::Vec3& getPlayerActorPosition() const { return m_playerPosition; }
         bool setActorPosition(uint16_t actorId, const psyqo::Vec3& position) {
             if (actorId == PLAYER_ACTOR_ID) {
                 setPlayerPosition(position.x, position.y, position.z);
@@ -458,6 +465,7 @@ namespace psxsplash {
 #if PSXSPLASH_FEATURE_SKIN
         // Skinned mesh accessors (for Lua API and renderer)
         int findSkinAnimByObjectName(const char* name) const;
+        int skinAnimOfObject(uint16_t objectIndex) const;  // -1 when it is not skinned
         SkinAnimSet& getSkinAnimSet(int index) { return m_skinAnimSets[index]; }
         SkinAnimState& getSkinAnimState(int index) { return m_skinAnimStates[index]; }
         int getSkinnedMeshCount() const { return m_skinnedMeshCount; }
@@ -487,6 +495,12 @@ namespace psxsplash {
 
         // GameObject state control with events
         void setObjectActive(GameObject* go, bool active);
+
+        // Spawn pools (v35+). Always built: the table is a few bytes and the
+        // Lua functions answer nil / false / 0, 0 when a scene has none.
+        const SpawnPools& spawnPools() const { return m_spawnPools; }
+        // Index of `go` in the object table, or -1 for a pointer that is not one of its objects.
+        int objectIndexOf(const GameObject* go) const;
 
         // Public accessors for Lua API
 #if PSXSPLASH_FEATURE_MOVIE
@@ -537,6 +551,24 @@ namespace psxsplash {
             m_gravityPerSec2 = gravityPerSec2;
             m_terminalVelocity = jumpmath::terminalVelocity(m_gravityPerSec2, m_jumpVelocityPerSec);
         }
+
+        // Player.SetMoveYaw: the way Forward walks, instead of the way the player
+        // faces, until cleared or the next scene.
+        void setPlayerMoveYaw(psyqo::Angle yaw) {
+            m_moveYaw = yaw;
+            m_hasMoveYaw = true;
+        }
+        void clearPlayerMoveYaw() { m_hasMoveYaw = false; }
+
+        // The way the player walked in the last frame. False when standing.
+        bool getPlayerMoveDirection(psyqo::Angle& yaw) const;
+
+        // m_isGrounded is what a jump needs, and stays true for a moment past a
+        // ledge. This is false there.
+        bool isPlayerGrounded() const;
+        // Units (raw 20.12) per second, up positive. 0 on the ground.
+        int32_t getPlayerVerticalSpeed() const { return isPlayerGrounded() ? 0 : -m_vertical.velocity; }
+        void setPlayerVerticalSpeed(int32_t upPerSec);
 
         // Controls enable/disable (Lua-driven)
         void setControlsEnabledPlayer1(bool enabled) { m_controlsEnabled[0] = enabled; }
@@ -642,6 +674,10 @@ namespace psxsplash {
         // The scene's video mode while a movie plays in its place at 320x240.
         uint8_t m_movieSceneVideoMode = VIDEO_MODE_320x240;
 #endif
+#if PSXSPLASH_FEATURE_MUSIC
+        // Does what Music.Play or Music.Stop asked for since the last frame.
+        void serviceSong(psyqo::GPU& gpu);
+#endif
         void settleDrive(psyqo::GPU& gpu);
 
         // Hot reload for an editor that runs the game over PCdrv: when the
@@ -713,6 +749,7 @@ namespace psxsplash {
         // Component arrays
         eastl::vector<Interactable*> m_interactables;
         Interactable* m_interactTarget = nullptr;
+        bool m_anyLeaveWalkable = false;  // some object's script has onLeaveWalkable
         eastl::vector<Interactable> m_legacyInteractables;  // pre-v27 packs only
 
         // Audio system
@@ -761,6 +798,7 @@ namespace psxsplash {
 #if PSXSPLASH_FEATURE_PARTICLES
         ParticleSystem m_particleSystem;
 #endif
+        SpawnPools m_spawnPools;
         uint32_t m_authoredSceneHash = 0;
 
 #if PSXSPLASH_FEATURE_LIGHTS
@@ -793,6 +831,10 @@ namespace psxsplash {
         int32_t m_playerRadius;
         // Splashpack units: velocities per second, gravity per second^2 (see jumpmath.hh).
         jumpmath::VerticalMotion m_vertical;
+        psyqo::Angle m_moveYaw;
+        bool m_hasMoveYaw = false;
+        int32_t m_playerWalkX = 0, m_playerWalkY = 0;  // Controls::walkX, walkY of the last frame
+        psyqo::Angle m_playerWalkYaw;                  // and the yaw they went by
         int32_t m_gravityPerSec2;
         int32_t m_jumpVelocityPerSec;
         int32_t m_terminalVelocity;
@@ -897,6 +939,7 @@ namespace psxsplash {
         // System update methods (called from GameTick)
         void updateInteractionSystem();
         void processEnableDisableEvents();
+        void checkLeaveWalkable();
         // Drive a non-player actor's transform from a controller (actor-parented input).
         void driveActorWithController(int controllerIndex, uint16_t actorId);
         void initializeAgentStates(const SplashpackSceneSetup& sceneSetup);
