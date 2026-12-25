@@ -9,6 +9,7 @@
 
 #include <initializer_list>
 
+#include "lightcache.hh"
 #include "lightmath.hh"
 #include "vertexnormal.hh"
 
@@ -308,6 +309,80 @@ TEST(vertex_normal_unpacks_every_component) {
     }
     for (int i = -31; i <= 31; i++)
         CHECK_EQ(vertexnormal::z((0xFFFu << 20) | ((uint32_t)(i & 0x3F) << 14) | 0x3FFF), i * 132);
+}
+
+TEST(light_cache_reads_back_only_what_still_stands) {
+    PointLight lights[3] = {makeLight(0, -4096, 0, 8192), makeLight(4096, 0, 0, 8192), makeLight(900000, 0, 0, 4096)};
+    int32_t pos[3] = {10, 20, 30}, rot[9] = {4096, 0, 0, 0, 4096, 0, 0, 0, 4096};
+    int32_t mn[3] = {-4096, -4096, -4096}, mx[3] = {4096, 4096, 4096};
+    const void* triangles = lights;
+    lightcache::Lit lit[2] = {};
+    lightcache::Entry e{};
+    e.triangles = lit;
+    e.triCount = 2;
+    e.generation = 1;
+    uint32_t frame = 1;
+    auto draw = [&] { lightcache::begin(e, frame++, lights, 3, pos, rot, mn, mx, triangles); };
+    auto fresh = [&] { return e.reached && e.ready && lightcache::find(e, 1) != nullptr; };
+    draw();
+    CHECK(e.reached && !e.ready);  // new: not worth keeping until it has stood for a frame
+    draw();
+    CHECK(e.ready && !lightcache::find(e, 0) && !lightcache::find(e, 1));
+    lightcache::store(e, 1, 0xAB010203, 0x040506, 0x070809);
+    const lightcache::Lit* l = lightcache::find(e, 1);
+    CHECK(l && (l->c[0] & 0xFFFFFF) == 0x010203 && l->c[1] == 0x040506 && l->c[2] == 0x070809);
+    CHECK(!lightcache::find(e, 0));
+
+    // Each input on its own, there and back: never fresh again until stored again.
+    int stale = 0;
+    auto change = [&](auto& what, int by) {
+        const auto was = what;
+        what += by;
+        draw();
+        CHECK(!fresh());
+        draw();
+        CHECK(!fresh());
+        what = was;
+        draw();
+        CHECK(!fresh());
+        draw();
+        CHECK(!fresh() && e.ready);
+        lightcache::store(e, 1, 1, 2, 3);
+        draw();
+        CHECK(fresh());
+        stale++;
+    };
+    for (int i = 0; i < 2; i++) {
+        PointLight& p = lights[i];
+        change(p.x, 1), change(p.y, -1), change(p.z, 1), change(p.radius, 1), change(p.intensity, 1);
+        change(p.r, -1), change(p.g, 1), change(p.b, 1), change(p.enabled, -1);
+    }
+    for (int i = 0; i < 9; i++) change(rot[i], 1);
+    for (int i = 0; i < 3; i++) change(pos[i], 1), change(mn[i], -1), change(mx[i], 1);
+    triangles = pos;
+    draw();
+    CHECK(!fresh());
+    draw();
+    lightcache::store(e, 1, 1, 2, 3);
+    CHECK_EQ(stale, 36);
+
+    // A light out of reach does not spend them, nor all of them going off and on.
+    lights[2].intensity -= 100;
+    draw();
+    CHECK(fresh());
+    lights[0].enabled = lights[1].enabled = 0;
+    draw();
+    CHECK(!e.reached);
+    lights[0].enabled = lights[1].enabled = 1;
+    draw();
+    CHECK(fresh());
+
+    // However many changes follow, past the 255 generations.
+    for (int k = 0; k < 600; k++) {
+        lights[0].x++;
+        draw();
+        CHECK(!e.ready && !lightcache::find(e, 1) && !lightcache::find(e, 0));
+    }
 }
 
 TEST(add_clamp_saturates) {

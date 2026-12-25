@@ -90,7 +90,7 @@ $(SPRITE_BIN): test_sprite.cpp testing.hh compat.hh $(SPRITE_SRCS) | $(BUILD)
 $(TILE_BIN): test_tile.cpp testing.hh compat.hh $(TILE_SRCS) | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_tile.cpp $(TILE_SRCS)
 
-$(LIGHT_BIN): test_light.cpp testing.hh compat.hh $(LIGHT_SRCS) $(SRC_DIR)/lightmath.hh | $(BUILD)
+$(LIGHT_BIN): test_light.cpp testing.hh compat.hh $(LIGHT_SRCS) $(SRC_DIR)/lightmath.hh $(SRC_DIR)/lightcache.hh $(SRC_DIR)/vertexnormal.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_light.cpp $(LIGHT_SRCS)
 
 $(STREAM_BIN): test_stream.cpp testing.hh compat.hh $(STREAM_SRCS) | $(BUILD)

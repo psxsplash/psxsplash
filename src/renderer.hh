@@ -18,6 +18,7 @@
 #include "capturetag.hh"
 #include "gameobject.hh"
 #include "features.hh"
+#include "lightcache.hh"
 #include "lightmath.hh"
 #include "roommath.hh"
 #include "screenmode.hh"
@@ -189,6 +190,11 @@ class Renderer final {
     void SetPointLights(const PointLight* lights, int count) {
         m_lights = lights; m_lightCount = count;
     }
+    /// Memory for the lit colours of the scene's meshes (lightcache.hh), after
+    /// SetPointLights() and before freeLightCache() at the scene's end. All of a
+    /// scene's objects are one array in splashpack data.
+    void allocateLightCache(GameObject* const* objects, uint32_t count);
+    void freeLightCache();
 #endif
 
 #if PSXSPLASH_FEATURE_SHADOWS
@@ -310,10 +316,23 @@ class Renderer final {
 #if PSXSPLASH_FEATURE_LIGHTS
     const PointLight* m_lights = nullptr;
     int m_lightCount = 0;
-    // Lights reaching the object setupObjectTransform last loaded. Count 0
-    // leaves processTriangle on the unlit path.
+    // Whether a light reaches the object setupObjectTransform last loaded, and
+    // those that do. With its colours in the cache they are prepared only when a
+    // triangle is missing there.
     lightmath::ObjectLights m_objLights;
+    bool m_objLit = false;
     bool m_objLightsSmooth = false;
+
+    // The lit colours kept from frame to frame, by object, nullptr for one that
+    // has none. The most they take, and what they leave of the heap to the rest
+    // of the game.
+    static constexpr uint32_t LIGHT_CACHE_MAX = 64 * 1024;
+    static constexpr uint32_t LIGHT_CACHE_LEAVE_FREE = 256 * 1024;
+    lightcache::Entry** m_litByObject = nullptr;
+    const GameObject* m_litFirstObject = nullptr;
+    uint32_t m_litObjectCount = 0;
+    lightcache::Entry* m_objCache = nullptr;  // this object's, while its colours stand
+    const GameObject* m_litObject = nullptr;
 
     // Per scene light, its colour for every quantised t
     // (lightmath::lutColour), rebuilt only when Lua changes its colour.
@@ -325,6 +344,7 @@ class Renderer final {
     ColourLut m_colourLuts[MAX_SCENE_LIGHTS];
     const uint32_t* colourLutFor(int sceneIndex);
     void prepareObjectLights(const GameObject* obj, const psyqo::Matrix33& drawn);
+    void beginObjectLights(const GameObject* obj, const psyqo::Matrix33& drawn);
     void lightTriangle(const Tri& tri, psyqo::Color c[3]);
 #endif
 
