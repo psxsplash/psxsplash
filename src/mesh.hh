@@ -28,14 +28,14 @@ namespace psxsplash {
   // Some texels of a blended triangle have no STP and are drawn opaque: in the
   // fog it is drawn as an opaque triangle is, or those would go black.
   static constexpr uint16_t BLEND_MIXED_FLAG = 0x80;
-  // Set by the renderer only, on the children of a split triangle, whose
+  // Set by the renderer only, on the pieces of a split or clipped triangle, whose
   // corner colours already carry the point lights. Never in a splashpack.
   static constexpr uint16_t SPLIT_LIT_FLAG = 0x8000;
 
   class Tri final {
     public:
       psyqo::GTE::PackedVec3 v0, v1, v2;  
-      psyqo::GTE::PackedVec3 normal;      
+      psyqo::GTE::PackedVec3 normal;  // for the point lights; v1's and v2's own may be in vertexnormal.hh's bytes
   
       psyqo::Color colorA, colorB, colorC; 
   

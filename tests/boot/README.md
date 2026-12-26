@@ -100,6 +100,13 @@ from the start and the red one only after that. Build it with
 
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-rooms 'BOOT OK: rooms'
 
+`fixture-roomgap/` has two rooms either side of a floor that is in none, and a smaller room 20 m off.
+A script puts the player on each floor in turn: on the middle one `Room.GetCurrent` must be nil, and
+`onRoomChange` must have been told nil for it each time. Build it from
+`tests/boot/scene/roomgap.scene` as the one above:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-roomgap 'BOOT OK: roomgap'
+
 `fixture-terrain/` (splashpack v36) has a player on a 32 x 32 cell heightmap terrain with a slab over
 it. A script puts the player down on eight spots of the ground and on the slab, moves the terrain and
 does the eight again, and prints `BOOT OK: terrain` when the player stood on the grid's triangles
