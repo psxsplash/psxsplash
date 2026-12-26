@@ -114,7 +114,7 @@ class GameObject final {
     // are raw masks written by the exporter, clear of the low flag bits.
     static constexpr uint32_t DYNAMIC_LIT_BIT = 0x10000;
     bool isDynamicLit() const { return (flagsAsInt & DYNAMIC_LIT_BIT) != 0; }
-    // Bit 17: light per vertex instead of per triangle. About 9x the cost per
+    // Bit 17: light per vertex instead of per triangle. About 3x the cost per
     // lit triangle in pcsx-redux; only meaningful with bit 16.
     static constexpr uint32_t DYNAMIC_LIT_SMOOTH_BIT = 0x20000;
     bool isDynamicLitSmooth() const { return (flagsAsInt & DYNAMIC_LIT_SMOOTH_BIT) != 0; }
