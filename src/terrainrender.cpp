@@ -153,7 +153,7 @@ void Renderer::renderTerrains(eastl::vector<GameObject*>& objects, const Frustum
         m_casterCap = kNoCasterCap;
 #endif
 #if PSXSPLASH_FEATURE_LIGHTS
-        m_objLights.count = 0;
+        m_objLit = false;
 #endif
 #if PSXSPLASH_FEATURE_SHINE
         m_objShine = nullptr;
