@@ -466,7 +466,7 @@ void Renderer::drawSlowTerrainQuad(const SlowQuad& q, int32_t fogFarSZ, OT& ot, 
         set(tri.v0, tri.colorA, tri.uvA.u, tri.uvA.v, k0);
         set(tri.v1, tri.colorB, tri.uvB.u, tri.uvB.v, 1);
         set(tri.v2, tri.colorC, tri.uvC.u, tri.uvC.v, k2);
-        processTriangle(tri, fogFarSZ, ot, balloc);
+        processTriangle(tri, fogFarSZ, ot, balloc, {0, 0});
     }
 }
 

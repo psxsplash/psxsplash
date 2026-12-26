@@ -41,14 +41,16 @@ TEST(version_gate) {
     CHECK(splashpackVersionSupported(20));
     // Every format the loader has a reader for: v30 shine, v31 (skins with
     // more than 16 clips, the v30 header), v32 particles, v33 player
-    // controls, v34 blended triangles and v35 spawn pools, the newest.
+    // controls, v34 blended triangles, v35 spawn pools, v36 terrain and v37
+    // compact meshes, the newest.
     CHECK(splashpackVersionSupported(30));
     CHECK(splashpackVersionSupported(31));
     CHECK(splashpackVersionSupported(32));
     CHECK(splashpackVersionSupported(33));
     CHECK(splashpackVersionSupported(34));
     CHECK(splashpackVersionSupported(35));
-    CHECK_EQ(kSplashpackNewestVersion, 36);
+    CHECK(splashpackVersionSupported(36));
+    CHECK_EQ(kSplashpackNewestVersion, 37);
     CHECK_EQ(PSXSPLASH_SPLASHPACK_NEWEST, kSplashpackNewestVersion);
     // A pack from a newer editor is refused, not parsed with this header.
     CHECK(!splashpackVersionSupported(kSplashpackNewestVersion + 1));
