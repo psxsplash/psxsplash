@@ -21,6 +21,7 @@ static constexpr uint32_t kSplashpackHeaderSizeV30 = 168;  // + shineTableOffset
 static constexpr uint32_t kSplashpackHeaderSizeV32 = 172;  // + particleTableOffset
 static constexpr uint32_t kSplashpackHeaderSizeV33 = 176;  // + turnSpeed, sprintMode, stickThreshold, v33..v34
 static constexpr uint32_t kSplashpackHeaderSizeV35 = 180;  // + spawnPoolTableOffset
+static constexpr uint32_t kSplashpackHeaderSizeV36 = 184;  // + terrainTableOffset
 
 // The oldest and newest formats this engine reads. A newer pack has fields
 // this engine does not know where to find, so it is refused rather than
@@ -29,7 +30,7 @@ static constexpr uint32_t kSplashpackHeaderSizeV35 = 180;  // + spawnPoolTableOf
 // SKINMESH_MAX_CLIPS). Nor does v34: a triangle may carry BLEND_FLAG and a
 // blend mode (mesh.hh), which an older engine would draw opaque.
 static constexpr uint16_t kSplashpackOldestVersion = 20;
-#define PSXSPLASH_SPLASHPACK_NEWEST 35
+#define PSXSPLASH_SPLASHPACK_NEWEST 36
 static constexpr uint16_t kSplashpackNewestVersion = PSXSPLASH_SPLASHPACK_NEWEST;
 
 constexpr bool splashpackVersionSupported(uint16_t version) {
@@ -37,6 +38,7 @@ constexpr bool splashpackVersionSupported(uint16_t version) {
 }
 
 constexpr uint32_t splashpackHeaderSize(uint16_t version) {
+    if (version >= 36) return kSplashpackHeaderSizeV36;
     if (version >= 35) return kSplashpackHeaderSizeV35;
     if (version >= 33) return kSplashpackHeaderSizeV33;
     if (version >= 32) return kSplashpackHeaderSizeV32;

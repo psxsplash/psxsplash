@@ -258,6 +258,10 @@ struct SplashpackSceneSetup {
     // --- v35 ---
     // Spawn pool table (v35+, spawnpool.hh), validated, or nullptr.
     const uint8_t* spawnPoolTable = nullptr;
+
+    // --- v36 ---
+    // Terrain table (v36+, terrain.hh) as an offset into the pack, 0 = none.
+    uint32_t terrainTableOffset = 0;
 };
 
 class SplashPackLoader {
