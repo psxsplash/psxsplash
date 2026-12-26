@@ -3,17 +3,16 @@
 #include <stdint.h>
 
 // Dynamic point-light arithmetic, free of psyqo and the GTE so that
-// tests/host/test_light.cpp can compile this exact code natively. The renderer
-// (renderer.cpp) feeds it dot products it computes on the GTE; everything else
-// about a light - culling, the object-space transform, falloff and N.L - is here.
+// tests/host/test_light.cpp can compile this exact code natively. lightgte.hh
+// feeds it dot products it computes on the GTE; everything else about a light -
+// culling, the object-space transform, falloff and N.L - is here.
 //
-// Model, per vertex:
+// Model, per lit point:
 //
 //   colour = clamp(baked + sum_i colour_i * intensity_i * (1 - d/r) * max(0, N.L))
 //
-// d is the vertex-to-light distance, r the light radius. N is the triangle's
-// stored normal, which the splashpack carries ONCE per triangle (the normal of
-// its first vertex), so all three vertices share it.
+// d is the point-to-light distance, r the light radius. A flat mesh is lit at
+// each triangle's first vertex, a smooth one at every vertex with its own normal.
 
 namespace psxsplash {
 
@@ -21,8 +20,7 @@ namespace psxsplash {
 static constexpr int MAX_SCENE_LIGHTS = 16;
 
 /// Lights that can affect one mesh at once. A mesh touched by more keeps the
-/// first four in scene order. Four is what the GTE can dot against a vertex in
-/// two MVMVAs: three rows of the light matrix and one row of the colour matrix.
+/// first four in scene order.
 static constexpr int MAX_LIGHTS_PER_MESH = 4;
 
 /// A point light in world space. Positions and radius share the fixed-point
@@ -37,30 +35,32 @@ struct PointLight {
 
 namespace lightmath {
 
-/// Positions are shifted right until every coordinate and radius is at most
-/// this, which keeps every operand inside a GTE matrix entry and every sum in
-/// term() inside 32 bits (12 * 8192^2 < 2^31). The shift is never less than 2,
-/// so the int16 vertex coordinates fit too.
+/// Positions are scaled by a power of two, per object, so that the largest
+/// coordinate or radius in it is as big as it can be and at most this, which
+/// keeps light - vertex inside the GTE's 16-bit IR registers and its squared
+/// length inside 32 bits (12 * 8192^2 < 2^31). At the default scale of 100 a
+/// metre is 41 units, so small rooms scale up: the shift goes down to -3, where
+/// the scale reaches the end of a GTE matrix entry.
 static constexpr int32_t kOperandMax = 8191;
-static constexpr int kMinShift = 2;
+static constexpr int kMinShift = -3;
 
-/// Rounding arithmetic shift, used for every position that goes into the dot
-/// products so the light and the vertex are quantised the same way.
-inline int32_t shiftRound(int32_t v, int shift) { return (v + (1 << (shift - 1))) >> shift; }
+/// v >> shift rounded, or v << -shift, for the light's position.
+inline int32_t shiftRound(int32_t v, int shift) {
+    return shift > 0 ? (v + (1 << (shift - 1))) >> shift : v * (1 << -shift);
+}
 
 /// One light prepared for one object: moved into the object's local space and
 /// scaled by that object's shift.
 struct ObjectLight {
-    int32_t lx, ly, lz;     ///< object-local position, >> shift
-    int32_t lenSq;          ///< lx*lx + ly*ly + lz*lz
-    int32_t radius;         ///< radius >> shift, at least 1
+    int32_t lx, ly, lz;     ///< object-local position, shifted
+    int32_t radius;         ///< shifted, at least 1
     int32_t radiusSq;       ///< radius * radius
     uint8_t tShift;         ///< radiusSq << tShift lands in [2^31, 2^32)
     uint32_t invRadiusSq;   ///< 2^52 / (radiusSq << tShift)
     uint32_t invRadius;     ///< 0xFFFFFFFF / radius
     int32_t cr, cg, cb;     ///< colour * intensity, 0..4080
     uint8_t sceneIndex;     ///< which PointLight this came from
-    /// flatColour() for every t >> kColourLutShift, or null to compute it.
+    /// lutColour() for every t >> kColourLutShift.
     const uint32_t* colourLut;
 };
 
@@ -68,15 +68,15 @@ struct ObjectLights {
     ObjectLight lights[MAX_LIGHTS_PER_MESH];
     int count = 0;
     int shift = kMinShift;
-    /// -(4096 >> shift): the diagonal of the GTE matrix that takes a raw vertex
-    /// to shifted units in the flat path.
-    int32_t flatScale = 0;
+    /// -4096 / 2^shift: the diagonal of the GTE matrix that takes a raw vertex
+    /// to shifted units.
+    int32_t vertexScale = 0;
 };
 
 /// light - vertex on one axis, in shifted units, rounded the way the GTE's
-/// MVMVA does it (sf=1): ((L << 12) + flatScale * v) >> 12.
-inline int32_t flatDelta(const ObjectLights& ol, int32_t l, int32_t v) {
-    return ((l << 12) + ol.flatScale * v) >> 12;
+/// MVMVA does it (sf=1): ((L << 12) + vertexScale * v) >> 12.
+inline int32_t lightDelta(const ObjectLights& ol, int32_t l, int32_t v) {
+    return ((l << 12) + ol.vertexScale * v) >> 12;
 }
 
 /// True if the sphere (cx,cy,cz,radius) reaches the box. All 20.12.
@@ -107,23 +107,14 @@ inline uint32_t mulhi(uint32_t a, uint32_t b) { return (uint32_t)(((uint64_t)a *
 /// a square root and two divides.
 int32_t termExact(const ObjectLight& light, int32_t distSq, int32_t nd);
 
-/// Falloff times cosine for one vertex and one light, 4.12 (0..4096), or 0 if
-/// the vertex is out of range or faces away. The dot products are the ones the
-/// renderer gets from the GTE, all on shifted operands:
-///   lDotV = L.v, vLenSq = v.v, nDotL = N.L, nDotV = N.v
-/// with N the 4.12 normal and L, v the shifted light and vertex positions.
-///
-/// The table multiplies k by (N.d) / r, which is cos * sqrt(t), so the product
-/// is cos * (1 - d/r) with no square root and no divide.
-/// The same, from the squared distance and N.d (d = light - point, shifted).
-/// The flat path's colour quantises t to 129 steps, so a light's whole colour
-/// response is a 129-entry table the renderer keeps per light.
+/// t = falloff times cosine, 4.12 (0..4096), is quantised to 129 steps, so a
+/// light's whole colour response is a 129-entry table the renderer keeps per light.
 static constexpr int kColourLutShift = 5;
 static constexpr int kColourLutSize = (4096 >> kColourLutShift) + 1;
 
 /// Packed 0x00BBGGRR of colour * t, each channel saturated to 255, with t
 /// quantised to the colour table's step.
-inline uint32_t flatColour(int32_t cr, int32_t cg, int32_t cb, int32_t t) {
+inline uint32_t lutColour(int32_t cr, int32_t cg, int32_t cb, int32_t t) {
     const int32_t tq = (t >> kColourLutShift) << kColourLutShift;
     int32_t r = (cr * tq) >> 12, g = (cg * tq) >> 12, b = (cb * tq) >> 12;
     if (r > 255) r = 255;
@@ -132,7 +123,12 @@ inline uint32_t flatColour(int32_t cr, int32_t cg, int32_t cb, int32_t t) {
     return (uint32_t)r | ((uint32_t)g << 8) | ((uint32_t)b << 16);
 }
 
-/// shade() for a caller that has already checked distSq < radiusSq.
+/// Falloff times cosine for one point and one light, or 0 if the point faces
+/// away, for a caller that has checked distSq < radiusSq. d = light - point,
+/// shifted: distSq = d.d and nd = N.d with N the 4.12 normal.
+///
+/// The table multiplies k by (N.d) / r, which is cos * sqrt(t), so the product
+/// is cos * (1 - d/r) with no square root and no divide.
 [[gnu::always_inline]] inline int32_t shadeInRange(const ObjectLight& light, int32_t distSq, int32_t nd) {
     if (nd < 0) return 0;
     // 1024 * distSq / radiusSq, under 1024 since distSq < radiusSq; the
@@ -148,11 +144,6 @@ inline uint32_t flatColour(int32_t cr, int32_t cg, int32_t cb, int32_t t) {
 [[gnu::always_inline]] inline int32_t shade(const ObjectLight& light, int32_t distSq, int32_t nd) {
     if (distSq >= light.radiusSq) return 0;
     return shadeInRange(light, distSq, nd);
-}
-
-inline int32_t term(const ObjectLight& light, int32_t lDotV, int32_t vLenSq, int32_t nDotL,
-                    int32_t nDotV) {
-    return shade(light, light.lenSq - 2 * lDotV + vLenSq, nDotL - nDotV);
 }
 
 /// Saturating add of a packed 0x00BBGGRR (each byte <= 255) to the colour
@@ -173,29 +164,21 @@ inline uint32_t addClampPackedSlow(uint32_t c, uint32_t p) {
     return addClampPackedSlow(c, p);
 }
 
-/// Flat shading: one term per light at the triangle's first vertex, as a
-/// packed 0x00BBGGRR to add to all three vertex colours, or 0 when no light
-/// reaches it. Positions are the raw int16 vertex coordinates, the normal is
-/// 4.12. This is the CPU statement of what applyPointLightsFlat() in
-/// lightgte.hh computes on the GTE; the two must agree exactly.
-inline uint32_t shadeFlat(const ObjectLights& ol, const int16_t x[3], const int16_t y[3],
-                          const int16_t z[3], int32_t nx, int32_t ny, int32_t nz) {
+/// What the lights add at one point, as a packed 0x00BBGGRR, or 0 when none
+/// reaches it. v is a raw int16 vertex, n a 4.12 normal. This is the CPU
+/// statement of what pointLightsAt() in lightgte.hh computes on the GTE; the two
+/// must agree exactly.
+inline uint32_t pointLightsAt(const ObjectLights& ol, const int16_t v[3], const int16_t n[3]) {
     uint32_t p = 0;
     for (int i = 0; i < ol.count; i++) {
         const ObjectLight& l = ol.lights[i];
-        const int32_t dx = flatDelta(ol, l.lx, x[0]), dy = flatDelta(ol, l.ly, y[0]),
-                      dz = flatDelta(ol, l.lz, z[0]);
-        int32_t t = shade(l, dx * dx + dy * dy + dz * dz, nx * dx + ny * dy + nz * dz);
+        const int32_t dx = lightDelta(ol, l.lx, v[0]), dy = lightDelta(ol, l.ly, v[1]), dz = lightDelta(ol, l.lz, v[2]);
+        int32_t t = shade(l, dx * dx + dy * dy + dz * dz, n[0] * dx + n[1] * dy + n[2] * dz);
         if (t == 0) continue;
-        p = addClampPacked(p, flatColour(l.cr, l.cg, l.cb, t));
+        p = addClampPacked(p, lutColour(l.cr, l.cg, l.cb, t));
     }
     return p;
 }
-
-/// Bit i set if light i can reach the triangle, judged per axis against the
-/// triangle's box. Conservative: a clear bit is certain, a set bit is not. `v`
-/// holds the three shifted vertex positions.
-uint32_t reachMask(const ObjectLights& ol, const int32_t v[3][3]);
 
 /// baked + add, clamped to a colour byte.
 inline uint8_t addClamp(uint8_t baked, int32_t add) {

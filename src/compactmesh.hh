@@ -138,8 +138,14 @@ class CompactReader {
         out[2] = b.xy >> 16 | b.zColour << 16;
         out[3] = c.xy;
         tri.v2.z.value = int16_t(c.zColour);
-        if (r.m_normals) tri.normal = r.m_normals[r.m_source - reinterpret_cast<CompactMesh*>(r.m_mesh)->tris()];
+        if (r.m_normals) tri.normal = r.m_normals[indexOf(tri)];
         tri.flags &= ~COMPACT_NO_POSITIONS_FLAG;
+    }
+
+    /// Which of the mesh's triangles this is, one that corners() returned.
+    static uint32_t indexOf(const Tri& tri) {
+        const CompactReader& r = of(const_cast<Tri&>(tri));
+        return r.m_source - reinterpret_cast<CompactMesh*>(r.m_mesh)->tris();
     }
 
     /// The whole of triangle i. Changes V0-V2.
