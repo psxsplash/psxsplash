@@ -18,12 +18,14 @@
 #include "capturetag.hh"
 #include "gameobject.hh"
 #include "features.hh"
+#include "lightcache.hh"
 #include "lightmath.hh"
 #include "roommath.hh"
 #include "screenmode.hh"
 #include "shadowmath.hh"
 #include "shinemath.hh"
 #include "skinmesh.hh"
+#include "terrain.hh"
 #include "triclip.hh"
 
 namespace psxsplash {
@@ -146,9 +148,10 @@ class Renderer final {
                          const TriangleRef* roomTriRefs,
                          const RoomCell* cells = nullptr,
                          const RoomPortalRef* roomPortalRefs = nullptr,
-                         int cameraRoom = -1);
-    // The room the last RenderWithRooms drew from (after its AABB fallback),
-    // -1 when none contained the camera.
+                         int cameraRoom = -1, int32_t roomMargin = 0);
+    // The room the last RenderWithRooms drew from (after its AABB fallback, to
+    // which roomMargin is how far outside a room still counts as in it), -1 when
+    // none contained the camera.
     int lastCameraRoom() const { return m_lastCameraRoom; }
     // One roommath::RoomState byte per room (Room.SetVisible). A hidden room's
     // geometry is not drawn and portals do not lead into it, nor are the
@@ -189,6 +192,11 @@ class Renderer final {
     void SetPointLights(const PointLight* lights, int count) {
         m_lights = lights; m_lightCount = count;
     }
+    /// Memory for the lit colours of the scene's meshes (lightcache.hh), after
+    /// SetPointLights() and before freeLightCache() at the scene's end. All of a
+    /// scene's objects are one array in splashpack data.
+    void allocateLightCache(GameObject* const* objects, uint32_t count);
+    void freeLightCache();
 #endif
 
 #if PSXSPLASH_FEATURE_SHADOWS
@@ -201,6 +209,11 @@ class Renderer final {
     /// The floor shadows land on. nullptr (or nav not loaded) puts each blob
     /// flat under its object's bounds.
     void SetShadowFloor(const NavRegionSystem* nav) { m_shadowNav = nav; }
+#endif
+
+#if PSXSPLASH_FEATURE_TERRAIN
+    /// The scene's heightmap terrains (terrain.hh). nullptr / 0 draws none.
+    void SetTerrains(const Terrain* terrains, int count) { m_terrains = terrains; m_terrainCount = count; }
 #endif
 
 #if PSXSPLASH_FEATURE_SHINE
@@ -310,13 +323,26 @@ class Renderer final {
 #if PSXSPLASH_FEATURE_LIGHTS
     const PointLight* m_lights = nullptr;
     int m_lightCount = 0;
-    // Lights reaching the object setupObjectTransform last loaded. Count 0
-    // leaves processTriangle on the unlit path.
+    // Whether a light reaches the object setupObjectTransform last loaded, and
+    // those that do. With its colours in the cache they are prepared only when a
+    // triangle is missing there.
     lightmath::ObjectLights m_objLights;
+    bool m_objLit = false;
     bool m_objLightsSmooth = false;
 
-    // Per scene light, its flat-path colour for every quantised t
-    // (lightmath::flatColour), rebuilt only when Lua changes its colour.
+    // The lit colours kept from frame to frame, by object, nullptr for one that
+    // has none. The most they take, and what they leave of the heap to the rest
+    // of the game.
+    static constexpr uint32_t LIGHT_CACHE_MAX = 64 * 1024;
+    static constexpr uint32_t LIGHT_CACHE_LEAVE_FREE = 256 * 1024;
+    lightcache::Entry** m_litByObject = nullptr;
+    const GameObject* m_litFirstObject = nullptr;
+    uint32_t m_litObjectCount = 0;
+    lightcache::Entry* m_objCache = nullptr;  // this object's, while its colours stand
+    const GameObject* m_litObject = nullptr;
+
+    // Per scene light, its colour for every quantised t
+    // (lightmath::lutColour), rebuilt only when Lua changes its colour.
     struct ColourLut {
         uint32_t key = 0xFFFFFFFF;  ///< r | g << 8 | b << 16, plus intensity below
         uint16_t intensity = 0;
@@ -325,6 +351,8 @@ class Renderer final {
     ColourLut m_colourLuts[MAX_SCENE_LIGHTS];
     const uint32_t* colourLutFor(int sceneIndex);
     void prepareObjectLights(const GameObject* obj, const psyqo::Matrix33& drawn);
+    void beginObjectLights(const GameObject* obj, const psyqo::Matrix33& drawn);
+    void lightTriangle(const Tri& tri, psyqo::Color c[3]);
 #endif
 
 #if PSXSPLASH_FEATURE_SHADOWS
@@ -375,6 +403,29 @@ class Renderer final {
     void prepareShadows(eastl::vector<GameObject*>& objects, const psyqo::Vec3& cameraPosition, int32_t fogFarSZ);
     // After the meshes: the blobs prepareShadows kept.
     void renderShadows(OT& ot, Balloc& balloc);
+#endif
+
+#if PSXSPLASH_FEATURE_TERRAIN
+    const Terrain* m_terrains = nullptr;
+    int m_terrainCount = 0;
+    static constexpr int kMaxTerrainPatches = 128;
+    TerrainPatch m_terrainPatches[kMaxTerrainPatches];
+    void renderTerrains(eastl::vector<GameObject*>& objects, const Frustum& frustum, int32_t fogFarSZ, OT& ot,
+                        Balloc& balloc);
+    // baseX, baseZ: what the GTE's translation stands for, from the grid's corner.
+    void renderTerrainPatch(const Terrain& t, const TerrainPatch& patch, int32_t baseX, int32_t baseZ,
+                            psyqo::PrimPieces::UVCoords scroll, int32_t fogFarSZ, OT& ot, Balloc& balloc);
+    // A quad processTriangle draws: its corners in drawing order.
+    struct SlowQuad {
+        const TerrainLayer* layer;
+        uint32_t rgb[4];
+        int16_t x[4], y[4], z[4];
+        uint8_t u[4], v[4];
+        uint8_t id[4];  // equal for corners a coarse side folded together
+    };
+    __attribute__((noinline)) void drawSlowTerrainQuad(const SlowQuad& q, int32_t fogFarSZ, OT& ot, Balloc& balloc);
+    __attribute__((noinline)) void tagTerrainQuad(psyqo::Fragments::ChainEntry& frag, unsigned bytes, int quad, int32_t zIndex,
+                                                  Balloc& balloc, int kind = kCaptureTagMain);
 #endif
 
 #if PSXSPLASH_FEATURE_SHINE
@@ -435,6 +486,10 @@ class Renderer final {
     // The palette cycler's CLUT uploads, first in the frame's chain.
     void emitPaletteUploads(OT& ot, Balloc& balloc);
     // One predictable branch per object while off.
+    void tagObject(size_t index, const GameObject* obj) {
+        const bool compact = obj->isCompact();
+        tagObject(index, compact ? nullptr : obj->polygons, compact ? 0 : obj->polyCount);
+    }
     void tagObject(size_t index, const Tri* polys, uint16_t polyCount) {
         if (__builtin_expect(m_tagOn, 0)) {
             m_tagObj = index > 0xffff ? 0xffff : (uint16_t)index;
@@ -465,10 +520,35 @@ class Renderer final {
     // A texture page that sets the blend mode, at zIndex.
     void insertBlend(psyqo::Prim::TPageAttr::SemiTrans mode, OT& ot, Balloc& balloc, int32_t zIndex);
 
-    void processTriangle(Tri& tri, int32_t fogFarSZ,
-                         OT& ot,
-                         Balloc& balloc,
-                         psyqo::PrimPieces::UVCoords uvOffset = { 0 }, int depth = 0, const EnvUV* env = nullptr);
+    // The object the last triangle reference was of, and whether it is drawn:
+    // then its transform is loaded.
+    struct RefObject {
+        int index = -1;
+        bool drawn = false;
+    };
+    // The triangles of a span of BVH or room references that are in view, by
+    // object. `last` carries the object from one span to the next.
+    void drawRefs(eastl::vector<GameObject*>& objects, const TriangleRef* refs, int count, RefObject& last,
+                  const Frustum& frustum, const psyqo::Vec3& cameraPosition, int32_t fogFarSZ, OT& ot, Balloc& balloc);
+    // Every triangle of obj, whose transform is loaded.
+    void drawObject(GameObject* obj, int32_t fogFarSZ, OT& ot, Balloc& balloc);
+    __attribute__((always_inline)) inline void processTriangle(Tri& tri, int32_t fogFarSZ, OT& ot, Balloc& balloc,
+                                                               psyqo::PrimPieces::UVCoords uvOffset, int depth = 0,
+                                                               const EnvUV* env = nullptr) {
+        loadCorners(tri);
+        processProjected(tri, fogFarSZ, ot, balloc, uvOffset, depth, env);
+    }
+    // Triangle i of the compact mesh open in reader.
+    __attribute__((always_inline)) inline void drawCompact(CompactReader& reader, uint32_t i, int32_t fogFarSZ, OT& ot,
+                                                           Balloc& balloc, psyqo::PrimPieces::UVCoords uvOffset,
+                                                           bool tagOn) {
+        // The reader reuses its one Tri, so a tag cannot tell the index from its address.
+        if (__builtin_expect(tagOn, 0)) m_tagRoot = uint16_t(i);
+        processProjected(reader.corners(i), fogFarSZ, ot, balloc, uvOffset);
+    }
+    // tri, whose corners are in V0-V2.
+    void processProjected(Tri& tri, int32_t fogFarSZ, OT& ot, Balloc& balloc, psyqo::PrimPieces::UVCoords uvOffset,
+                          int depth = 0, const EnvUV* env = nullptr);
     // Splits tri at the midpoints of the edges in `edges` (bit i: corner i to
     // corner i + 1) into 2, 3 or 4 children and draws them through
     // processTriangle at depth + 1; or returns false, leaving tri to the
