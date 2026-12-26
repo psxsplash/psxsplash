@@ -196,6 +196,8 @@ class ReverbSystem {
     // Once per frame.
     void update(uint8_t zonePreset, uint8_t roomPreset);
     uint8_t active() const { return m_switch.active; }
+    // A bank loaded or unloaded: where the clips end now.
+    void setClipsEnd(uint32_t clipsEnd) { m_clipsEnd = clipsEnd; }
 
   private:
     void program(uint8_t id);
