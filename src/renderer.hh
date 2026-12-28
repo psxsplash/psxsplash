@@ -504,6 +504,11 @@ class Renderer final {
             m_tagPolyCount = polyCount;
         }
     }
+    // tri is about to be split or clipped: its pieces are copies, tagged with
+    // the triangle they came from. A tri that is a piece itself changes nothing.
+    void tagPiecesOf(const Tri& tri) {
+        if (&tri >= m_tagPolys && &tri < m_tagPolys + m_tagPolyCount) m_tagRoot = uint16_t(&tri - m_tagPolys);
+    }
     // The two words appendCaptureTag adds after a fragment.
     struct CaptureTagWords {
         uint32_t w[2];

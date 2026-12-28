@@ -1058,9 +1058,7 @@ TRIANGLE_PATH bool psxsplash::Renderer::splitTriangle(const Tri& tri, unsigned e
     }
     m_splitKids += n;
     RENDER_LOST(m_lost.split++);
-    // The pieces are tagged with the triangle they came from.
-    if (UNLIKELY(m_tagOn) && depth == 0 && &tri >= m_tagPolys && &tri < m_tagPolys + m_tagPolyCount)
-        m_tagRoot = (uint16_t)(&tri - m_tagPolys);
+    if (UNLIKELY(m_tagOn)) tagPiecesOf(tri);
     SplitCorner c[6];
     c[0] = {tri.v0, tri.uvA.u, tri.uvA.v, tri.colorA};
     c[1] = {tri.v1, tri.uvB.u, tri.uvB.v, tri.colorB};
@@ -1297,6 +1295,7 @@ inline void setCorner(uint8_t& u, uint8_t& v, psyqo::Color& c, const ClipVert& f
 void psxsplash::Renderer::clipTriangle(const Tri& tri, const psyqo::Vertex projected[3], int32_t fogFarSZ,
                                        OT& ot, Balloc& balloc, psyqo::PrimPieces::UVCoords uvOffset,
                                        const EnvUV* env) {
+    if (UNLIKELY(m_tagOn)) tagPiecesOf(tri);
     // RTPT left the third corner's view position in MAC1-3: RT*V2 + TR, the
     // same as viewPosition<V2> would compute (nclip only writes MAC0).
     const int32_t v2x = (int32_t)readRaw<Register::MAC1, Safe>();
