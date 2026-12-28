@@ -353,6 +353,7 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
     int32_t sunX = 0, sunZ = 0;
     if (sceneSetup.shadowTable) shadowmath::sunSlopes(sceneSetup.shadowTable, sunX, sunZ);
     Renderer::GetInstance().SetShadows(m_shadowCount > 0 ? m_shadows : nullptr, m_shadowCount, sunX, sunZ);
+    Renderer::GetInstance().SetLods(m_lods, m_lodCount);
     Renderer::GetInstance().SetShadowFloor(&m_navRegions);
 #endif
 
@@ -2696,6 +2697,7 @@ void psxsplash::SceneManager::clearScene() {
 #if PSXSPLASH_FEATURE_SHADOWS
     m_shadowCount = 0;
     Renderer::GetInstance().SetShadows(nullptr, 0);
+    Renderer::GetInstance().SetLods(nullptr, 0);
 #endif
 #if PSXSPLASH_FEATURE_TERRAIN
     Renderer::GetInstance().SetTerrains(nullptr, 0);

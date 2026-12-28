@@ -215,7 +215,7 @@ triangles from which splashedit-ng writes compact meshes:
 
 `fixture-lod/` is one object with two versions (`src/lodmath.hh`), red near and blue from 10 m, gone from
 20 m. Its script moves the camera, turns the object, moves it, then switches it off; `lod_colours.lua` looks at the
-screen for the colours in that order:
+screen for the colours in that order, and for a version darkened by the object's own blob shadow:
 
     BOOT_DOFILE=tests/boot/lod_colours.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 180 tests/boot/fixture-lod 'BOOT OK: levels of detail'
     build/cli/splashpack-cli build tests/boot/scene/lod.scene -o <dir>

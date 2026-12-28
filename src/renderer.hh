@@ -20,6 +20,7 @@
 #include "features.hh"
 #include "lightcache.hh"
 #include "lightmath.hh"
+#include "lodmath.hh"
 #include "roommath.hh"
 #include "screenmode.hh"
 #include "shadowmath.hh"
@@ -209,6 +210,9 @@ class Renderer final {
     /// The floor shadows land on. nullptr (or nav not loaded) puts each blob
     /// flat under its object's bounds.
     void SetShadowFloor(const NavRegionSystem* nav) { m_shadowNav = nav; }
+    /// The scene's levels of detail: a shadow belongs to an object's first
+    /// version, and whichever version is drawn has to stay in front of it.
+    void SetLods(const LodRecord* lods, int count) { m_lods = lods; m_lodCount = count; }
 #endif
 
 #if PSXSPLASH_FEATURE_TERRAIN
@@ -360,11 +364,14 @@ class Renderer final {
     int m_shadowCount = 0;
     int32_t m_sunSlopeX = 0, m_sunSlopeZ = 0;
     const NavRegionSystem* m_shadowNav = nullptr;
+    const LodRecord* m_lods = nullptr;
+    int m_lodCount = 0;
     // A shadow that will be drawn this frame: its bucket and darkness, and for
     // a blob its fan, for a silhouette the flatten matrix and the floor point
     // it is relative to (shadowmath.hh).
     struct ShadowDraw {
         const GameObject* obj;
+        const GameObject* drawn;  // obj, or its version for this distance
         int32_t bucket;
         uint8_t dark;
         uint8_t mode;
@@ -395,7 +402,7 @@ class Renderer final {
     void setCasterCap(const GameObject* obj) {
         m_casterCap = kNoCasterCap;
         for (int i = 0; i < m_shadowDrawCount; i++)
-            if (m_shadowDraws[i].obj == obj && m_shadowDraws[i].bucket - 1 < m_casterCap)
+            if (m_shadowDraws[i].drawn == obj && m_shadowDraws[i].bucket - 1 < m_casterCap)
                 m_casterCap = m_shadowDraws[i].bucket - 1;
     }
     // Before the meshes: everything a blob needs but the ordering table, and

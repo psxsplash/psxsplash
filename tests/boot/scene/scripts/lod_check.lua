@@ -2,10 +2,11 @@
 -- from 20 m. Shows, 40 updates each: red, blue with the camera moved, nothing
 -- with the object turned edge on, blue turned back, nothing past 20 m, red,
 -- blue with the object moved, nothing with it switched off.
--- tests/boot/lod_colours.lua looks at the screen.
+-- The camera is higher for the first blue: the far half of the blob shadow is
+-- behind the tile there. tests/boot/lod_colours.lua looks at the screen.
 local n = 0
 local function m(v) return FixedPoint.new(v) / 100 end
-local function camera(z) Camera.SetPosition(Vec3.new(0, 0, m(z))) end
+local function camera(z, y) Camera.SetPosition(Vec3.new(0, m(y or 0), m(z))) end
 
 function onCreate(self)
     local seen = 0
@@ -15,7 +16,7 @@ end
 
 function onUpdate(self)
     n = n + 1
-    if n == 40 then camera(-8) end
+    if n == 40 then camera(-8, -4) end
     if n == 80 then Entity.SetRotationY(self, FixedPoint.new(1) / 2) end
     if n == 120 then Entity.SetRotationY(self, FixedPoint.new(0)) end
     if n == 160 then camera(-20) end

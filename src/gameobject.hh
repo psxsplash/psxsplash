@@ -117,6 +117,7 @@ class GameObject final {
     bool castsShadow() const { return (flagsAsInt & (kActive | kHidden)) == kActive; }
     bool isVisible() const { return !hasFlag(kHidden); }
     void setVisible(bool visible) { setFlag(kHidden, !visible); }
+    bool isOtherLod() const { return hasFlag(kOtherLod); }
     void setOtherLod(bool other) { setFlag(kOtherLod, other); }
     bool isLodVersion() const { return hasFlag(kLodVersion); }
     void setLodVersion() { setFlag(kLodVersion, true); }
