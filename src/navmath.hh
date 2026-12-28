@@ -78,21 +78,36 @@ int64_t nearestBoundaryPoint(int32_t x, int32_t z, const Region& reg, int32_t& o
     return bestDistSq;
 }
 
-/// True if somebody standing on region `home` cannot get to region `to` on foot:
-/// its floor is more than half their height above their feet, and no portal joins
-/// the two. Heights are Y down.
+/// True if region `to` is `home` or a few portals away from it, as clampNearby looks.
 template <class Region, class Portal>
-bool outOfReachOnFoot(const Region& home, int32_t homeFloor, uint16_t to, int32_t toFloor, int32_t feet, int32_t height,
-                      const Portal* portals, uint16_t portalCount) {
-    const int32_t half = height / 2;
-    if (feet - toFloor <= half) return false;
-    // Below its own floor it was put there, or has yet to be stood on it.
-    if (feet - homeFloor > half) return false;
-    for (int i = 0; i < home.portalCount; i++) {
-        const uint16_t p = home.portalStart + i;
-        if (p < portalCount && portals[p].neighborRegion == to) return false;
+bool nearByPortals(uint16_t home, uint16_t to, const Region* regions, uint16_t regionCount, const Portal* portals,
+                   uint16_t portalCount) {
+    uint16_t seen[CLAMP_REGIONS] = {home};
+    int seenCount = 1, ringStart = 0;
+    for (int ring = 0; ring < CLAMP_RINGS; ring++) {
+        const int ringEnd = seenCount;
+        for (int k = ringStart; k < ringEnd; k++) {
+            if (seen[k] == to) return true;
+            const Region& from = regions[seen[k]];
+            for (int i = 0; i < from.portalCount && from.portalStart + i < portalCount; i++) {
+                const uint16_t next = portals[from.portalStart + i].neighborRegion;
+                if (next == to) return true;
+                bool known = next >= regionCount || seenCount == CLAMP_REGIONS;
+                for (int s = 0; s < seenCount && !known; s++) known = seen[s] == next;
+                if (!known) seen[seenCount++] = next;
+            }
+        }
+        ringStart = ringEnd;
     }
-    return true;
+    return false;
+}
+
+/// True if a floor at toFloor is out of reach on foot for somebody whose own is at
+/// homeFloor: more than half their height above their feet, while they stand on
+/// their own. In a fall, or placed off it, any floor may take them. Y down.
+inline bool tooHighOnFoot(int32_t homeFloor, int32_t toFloor, int32_t feet, int32_t height) {
+    const int32_t half = height / 2, off = feet - homeFloor;
+    return off <= half && off >= -half && feet - toFloor > half;
 }
 
 /// Squared distance from (x, z) to a region's bounding box, never more than to

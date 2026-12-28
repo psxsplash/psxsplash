@@ -166,7 +166,8 @@ public:
     /// The region a player on the ground is over: `found`, which is findRegionClosest's
     /// for its eyes, unless that is a floor it cannot get to on foot from `home`, as
     /// the top of a shelf it walks into. Then the closest one that is no more than
-    /// half its height above its feet, or NAV_NO_REGION.
+    /// half its height above its feet, or NAV_NO_REGION. feet: before this frame's
+    /// fall, which tells standing from falling.
     uint16_t regionOnFoot(int32_t x, int32_t z, int32_t feet, uint16_t home, uint16_t found, int32_t playerHeight) const;
 
     /// findRegionClosest, falling back to the region whose centroid is nearest in

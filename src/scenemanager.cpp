@@ -1031,8 +1031,7 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
 
         uint16_t newNavRegion = m_navRegions.findRegionClosest(px, py, pz);
         if (m_isGrounded) {
-            newNavRegion = m_navRegions.regionOnFoot(px, pz, py + m_playerHeight.raw(), m_playerNavRegion, newNavRegion,
-                                                     m_playerHeight.raw());
+            newNavRegion = m_navRegions.regionOnFoot(px, pz, oldFeet, m_playerNavRegion, newNavRegion, m_playerHeight.raw());
         }
         // The storey below shows past the edges of this one.
         uint16_t below = NAV_NO_REGION;

@@ -177,8 +177,8 @@ uint16_t NavRegionSystem::findRegionClosest(int32_t x, int32_t y, int32_t z) con
 uint16_t NavRegionSystem::regionOnFoot(int32_t x, int32_t z, int32_t feet, uint16_t home, uint16_t found,
                                        int32_t playerHeight) const {
     if (found == home || found >= m_header.regionCount || home >= m_header.regionCount) return found;
-    if (!navmath::outOfReachOnFoot(m_regions[home], getFloorY(x, z, home), found, getFloorY(x, z, found), feet,
-                                   playerHeight, m_portals, m_header.portalCount))
+    if (!navmath::tooHighOnFoot(getFloorY(x, z, home), getFloorY(x, z, found), feet, playerHeight) ||
+        navmath::nearByPortals(home, found, m_regions, m_header.regionCount, m_portals, m_header.portalCount))
         return found;
     return findRegionClosest(x, feet - playerHeight / 2 + NAV_BELOW_SLACK, z);
 }
