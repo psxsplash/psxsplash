@@ -168,6 +168,8 @@ public:
     void getColor(int handle, uint8_t& r, uint8_t& g, uint8_t& b) const;
     void setPosition(int handle, int16_t x, int16_t y);
     void getPosition(int handle, int16_t& x, int16_t& y) const;
+    /// Where a Text's first character goes: its position, moved by its alignment.
+    void getTextPosition(int handle, int16_t& x, int16_t& y) const;
     void setSize(int handle, int16_t w, int16_t h);
     void getSize(int handle, int16_t& w, int16_t& h) const;
     void setProgressColors(int handle, uint8_t bgR, uint8_t bgG, uint8_t bgB,
@@ -232,6 +234,7 @@ private:
                          Renderer::OT& ot,
                          Renderer::Balloc& balloc);
 
+    int16_t textX(const UIElement& el, int16_t x) const;  // x: where its rect starts on the screen
     void renderProportionalText(int fontIdx, int16_t x, int16_t y,
                                 uint8_t r, uint8_t g, uint8_t b,
                                 UIBlend blend, const char* text,
