@@ -35,4 +35,22 @@ TEST(moving_keeps_the_size) {
     CHECK_EQ(p.x, 7); CHECK_EQ(p.w, 50); CHECK_EQ(p.h, 60);
 }
 
+TEST(a_text_is_as_wide_as_its_characters) {
+    CHECK_EQ(textWidth("", nullptr), 0);
+    CHECK_EQ(textWidth("Score 0", nullptr), 56);
+    uint8_t advances[96] = {};
+    advances[' ' - 32] = 3; advances['i' - 32] = 4; advances['M' - 32] = 9; advances['?' - 32] = 7;
+    CHECK_EQ(textWidth("Mi i", advances), 9 + 4 + 3 + 4);
+    CHECK_EQ(textWidth("\x01\xe9", advances), 14);  // drawn as question marks
+}
+
+TEST(a_text_is_aligned_in_its_rect) {
+    CHECK_EQ(alignedX(TextAlign::Left, 10, 100, 40), 10);
+    CHECK_EQ(alignedX(TextAlign::Centre, 10, 100, 40), 40);
+    CHECK_EQ(alignedX(TextAlign::Centre, 10, 100, 41), 39);
+    CHECK_EQ(alignedX(TextAlign::Right, 10, 100, 40), 70);
+    CHECK_EQ(alignedX(TextAlign::Centre, 10, 20, 40), 0);
+    CHECK_EQ(alignedX(TextAlign::Right, 10, 20, 40), -10);
+}
+
 int main() { return psxsplash::test::runAll(); }

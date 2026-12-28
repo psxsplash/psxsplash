@@ -17,6 +17,31 @@ constexpr int32_t stretchedSize(uint8_t anchorMin, uint8_t anchorMax, int32_t sc
     return ((anchorMax * screen) >> 8) - ((anchorMin * screen) >> 8) + size;
 }
 
+/// Where a text sits in its element's rect, as the splashpack has it. Packs from
+/// before it have 0 there.
+enum class TextAlign : uint8_t { Left = 0, Centre = 1, Right = 2 };
+
+/// How wide a text is drawn. `advances` are the font's 96 character widths from
+/// 0x20, or nullptr for the system font, whose characters are all 8 wide.
+constexpr int32_t textWidth(const char* text, const uint8_t* advances) {
+    int32_t width = 0;
+    for (; *text; text++) {
+        uint8_t c = (uint8_t)*text;
+        if (c < 32 || c > 127) c = '?';  // as it is drawn
+        width += advances ? advances[c - 32] : 8;
+    }
+    return width;
+}
+
+/// The x a text starts at in a rect from `left`, `width` pixels wide. One wider
+/// than the rect sticks out on both sides when centred, on the left when it is
+/// at the right.
+constexpr int32_t alignedX(TextAlign align, int32_t left, int32_t width, int32_t text) {
+    if (align == TextAlign::Centre) return left + ((width - text) >> 1);
+    if (align == TextAlign::Right) return left + width - text;
+    return left;
+}
+
 /// Puts `el` (a UIElement) at x, y on the screen, whatever it was anchored to.
 /// A stretched one keeps the size it has.
 template <typename Element>
