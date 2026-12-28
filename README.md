@@ -43,6 +43,8 @@ Every engine reads its scenes from one archive in a disc image that `tools/mkdis
 
 The Makefile still builds one engine at a time (`MEMOVERLAY=1`, `FPSOVERLAY=1`, `ROOMDEBUG=1`, `NOPARSER=1`, `FEATURES=...`), always as `psxsplash.ps-exe`, so each build replaces the last. CI builds with both.
 
+clangd works without setting anything up: `compile_flags.txt` and `.clangd` have the flags. It needs the submodules, `mipsel-none-elf-g++` on `PATH` (a link to `mipsel-linux-gnu-g++` with that name will do), and an editor that passes `--query-driver=**/mipsel-*-g*` to clangd, as `.vscode/` does.
+
 ## Contributing
 
 Pull requests are welcome. See the [contributing guide](https://psxsplash.github.io/docs/latest/reference/contributing/) for areas where help is needed.
