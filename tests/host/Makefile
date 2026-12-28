@@ -60,6 +60,7 @@ INPUT_BIN  := $(BUILD)/input_tests
 SCREENFX_BIN := $(BUILD)/screenfx_tests
 DECAL_BIN  := $(BUILD)/decal_tests
 REVERB_BIN := $(BUILD)/reverb_tests
+BANK_BIN   := $(BUILD)/soundbank_tests
 PARTICLE_BIN := $(BUILD)/particle_tests
 PEVENT_BIN := $(BUILD)/particleevent_tests
 CMDKEYS_BIN := $(BUILD)/commandkeys_tests
@@ -150,6 +151,10 @@ $(PALCYCLE_BIN): test_palcycle.cpp testing.hh compat.hh $(SRC_DIR)/palettecycle.
 $(SCREENFX_BIN): test_screenfx.cpp testing.hh compat.hh $(SRC_DIR)/screenfxmath.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_screenfx.cpp
 # reverb.hh is header-only for everything tested here (reverb.cpp is the SPU side).
+# soundbank.hh is header-only (audiomanager.cpp does the uploads).
+$(BANK_BIN): test_soundbank.cpp testing.hh compat.hh $(SRC_DIR)/soundbank.hh | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ test_soundbank.cpp
+
 $(REVERB_BIN): test_reverb.cpp testing.hh compat.hh $(SRC_DIR)/reverb.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_reverb.cpp
 
@@ -220,7 +225,7 @@ $(ROOMHIDE_BIN): test_roomhide.cpp testing.hh compat.hh $(SRC_DIR)/roommath.hh |
 $(GEN_BIN): gen_vectors.cpp mocktransport.hh compat.hh $(NET_SRCS) | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ gen_vectors.cpp $(NET_SRCS)
 
-test: $(TEST_BIN) $(SPRITE_BIN) $(TILE_BIN) $(LIGHT_BIN) $(STREAM_BIN) $(SCREEN_BIN) $(BG_BIN) $(PERFMAP_BIN) $(FADE_BIN) $(JUMP_BIN) $(FACING_BIN) $(SHADOW_BIN) $(SHINE_BIN) $(REVERB_BIN) $(DECAL_BIN) $(SCREENFX_BIN) $(INPUT_BIN) $(PALCYCLE_BIN) $(PARTICLE_BIN) $(PEVENT_BIN) $(CMDKEYS_BIN) $(SPAWNPOOL_BIN) $(TERRAIN_BIN) $(LUADEBUG_BIN) $(PCNET_BIN) $(SRT_BIN) $(BLEND_BIN) $(TEXTRI_BIN) $(TRIANGLE_BIN) $(UILAYOUT_BIN) $(SKIN_BIN) $(CDDA_BIN) $(MOVE_BIN) $(ACTIONS_BIN) $(NAVMATH_BIN) $(CAMROT_BIN) $(ROOMHIDE_BIN) $(INTERACT_BIN) $(SOUND_BIN) $(PLATFORM_BIN) $(HITBOX_BIN) $(AGENT_BIN) $(LOD_BIN)
+test: $(TEST_BIN) $(SPRITE_BIN) $(TILE_BIN) $(LIGHT_BIN) $(STREAM_BIN) $(SCREEN_BIN) $(BG_BIN) $(PERFMAP_BIN) $(FADE_BIN) $(JUMP_BIN) $(FACING_BIN) $(SHADOW_BIN) $(SHINE_BIN) $(REVERB_BIN) $(BANK_BIN) $(DECAL_BIN) $(SCREENFX_BIN) $(INPUT_BIN) $(PALCYCLE_BIN) $(PARTICLE_BIN) $(PEVENT_BIN) $(CMDKEYS_BIN) $(SPAWNPOOL_BIN) $(TERRAIN_BIN) $(LUADEBUG_BIN) $(PCNET_BIN) $(SRT_BIN) $(BLEND_BIN) $(TEXTRI_BIN) $(TRIANGLE_BIN) $(UILAYOUT_BIN) $(SKIN_BIN) $(CDDA_BIN) $(MOVE_BIN) $(ACTIONS_BIN) $(NAVMATH_BIN) $(CAMROT_BIN) $(ROOMHIDE_BIN) $(INTERACT_BIN) $(SOUND_BIN) $(PLATFORM_BIN) $(HITBOX_BIN) $(AGENT_BIN) $(LOD_BIN)
 	@echo "== netlink =="
 	@$(TEST_BIN)
 	@echo "== pcdrvsocket =="
@@ -265,6 +270,8 @@ test: $(TEST_BIN) $(SPRITE_BIN) $(TILE_BIN) $(LIGHT_BIN) $(STREAM_BIN) $(SCREEN_
 	@$(DECAL_BIN)
 	@echo "== reverb =="
 	@$(REVERB_BIN)
+	@echo "== soundbank =="
+	@$(BANK_BIN)
 	@echo "== particle =="
 	@$(PARTICLE_BIN)
 	@echo "== particleevent =="

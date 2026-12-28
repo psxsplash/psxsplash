@@ -1,0 +1,25 @@
+# compile_flags.txt has the flags for the PlayStation. clangd asks this compiler for its headers
+# only when started with --query-driver, see .vscode/settings.json.
+If:
+  PathExclude: (tests/host/.*|.*\.c)
+CompileFlags:
+  Compiler: mipsel-none-elf-g++
+---
+# These run on the PC.
+If:
+  PathMatch: tests/host/.*
+CompileFlags:
+  Remove: [-march=*, -mabi=*, -ffreestanding, -fno-builtin]
+  Add: [-Isrc]
+---
+If:
+  PathMatch: .*\.c
+CompileFlags:
+  Remove: [-std=*]
+  Compiler: mipsel-none-elf-gcc
+---
+# clangd would take a .h for C.
+If:
+  PathMatch: src/.*\.h
+CompileFlags:
+  Add: [-xc++-header]

@@ -1,0 +1,4 @@
+{
+    "clangd.arguments": ["--query-driver=**/mipsel-*-g*"],
+    "C_Cpp.intelliSenseEngine": "disabled"
+}

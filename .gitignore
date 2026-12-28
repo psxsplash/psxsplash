@@ -9,7 +9,9 @@ PSX.Dev-README.md
 
 .cache/
 .vscode/*
+!.vscode/extensions.json
 !.vscode/launch.json
+!.vscode/settings.json
 !.vscode/tasks.json
 .editorconfig
 .clang-format
