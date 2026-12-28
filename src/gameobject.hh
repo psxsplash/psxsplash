@@ -36,6 +36,7 @@ constexpr uint16_t NO_COMPONENT = 0xFFFF;
  * Bit 10: lodVersion - runtime only: it is a farther version of another object;
  *        scripts do not see it
  * Bit 11: lodGone - runtime only: past its last distance, nothing of it is drawn
+ * Bit 12: ownPass - runtime only: drawn like a moved object, not from the BVH
  * Bit 16: dynamicLit - point lights are applied to this mesh at runtime
  * Bit 17: dynamicLitSmooth - ... per vertex rather than per triangle
  * Bits 18-19: facing - drawn turned to the camera (facing.hh Mode)
@@ -54,6 +55,7 @@ class GameObject final {
     static constexpr uint32_t kOtherLod = 0x200;
     static constexpr uint32_t kLodVersion = 0x400;
     static constexpr uint32_t kLodGone = 0x800;
+    static constexpr uint32_t kOwnPass = 0x1000;
 
     bool hasFlag(uint32_t f) const { return (flagsAsInt & f) != 0; }
     void setFlag(uint32_t f, bool on) { flagsAsInt = on ? (flagsAsInt | f) : (flagsAsInt & ~f); }
@@ -123,6 +125,11 @@ class GameObject final {
     void setLodVersion() { setFlag(kLodVersion, true); }
     bool isLodGone() const { return hasFlag(kLodGone); }
     void setLodGone(bool gone) { setFlag(kLodGone, gone); }
+    // Drawn by its own box and all its triangles, not by the BVH's: it moved, or
+    // it has levels of detail. Walking the BVH past the triangles of versions
+    // that are not drawn costs about as much as drawing them.
+    bool inOwnPass() const { return (flagsAsInt & (kDynamicMoved | kOwnPass)) != 0; }
+    void setOwnPass() { setFlag(kOwnPass, true); }
     void setBackgroundHidden(bool hidden) { setFlag(kBackgroundHidden, hidden); }
     bool isOverWalkable() const { return hasFlag(kOverWalkable); }
     void setOverWalkable(bool over) { setFlag(kOverWalkable, over); }

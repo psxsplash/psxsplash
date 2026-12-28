@@ -333,6 +333,8 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
             LodRecord& r = m_lods[i];
             if (!lodmath::valid(r, uint16_t(m_gameObjects.size()))) r.count = 0;
             r.current = 0;
+            // The exporter leaves them out of the BVH. Rooms have them, by triangle.
+            for (int v = 0; m_roomCount == 0 && v < r.count; v++) m_gameObjects[r.objects[v]]->setOwnPass();
             for (int v = 1; v < r.count; v++) {
                 GameObject* other = m_gameObjects[r.objects[v]];
                 other->setLodVersion();
