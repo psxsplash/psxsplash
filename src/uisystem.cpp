@@ -440,15 +440,7 @@ void UISystem::renderElement(UIElement& el,
     case UIElementType::Text: {
         uint8_t fi = el.textData.fontIndex;
         const bool custom = fi > 0 && fi <= m_fontCount;
-        if (el.textData.align != uilayout::TextAlign::Left) {
-            // Measured here, so a text a script sets stays aligned. In the rect
-            // as authored: resolveLayout's is cut at the screen's edges.
-            const int32_t screenW = currentScreen().width;
-            const int32_t left = ((el.anchorMinX * screenW) >> 8) + el.x;
-            const int32_t width = uilayout::stretchedSize(el.anchorMinX, el.anchorMaxX, screenW, el.w);
-            const int32_t text = uilayout::textWidth(el.textBuf, custom ? m_fontDescs[fi - 1].advanceWidths : nullptr);
-            x = (int16_t)uilayout::alignedX(el.textData.align, left, width, text);
-        }
+        x = textX(el, x);
         if (custom) {
             // Custom font: render proportionally into OT
             renderProportionalText(fi - 1, x, y,
@@ -758,6 +750,24 @@ void UISystem::getColor(int handle, uint8_t& r, uint8_t& g, uint8_t& b) const {
 void UISystem::setPosition(int handle, int16_t x, int16_t y) {
     if (handle < 0 || handle >= m_elementCount) return;
     uilayout::moveTo(m_elements[handle], x, y, currentScreen().width, currentScreen().height);
+}
+
+int16_t UISystem::textX(const UIElement& el, int16_t x) const {
+    if (el.textData.align == uilayout::TextAlign::Left) return x;
+    // Measured each time, so a text a script sets stays aligned. In the rect as
+    // authored: resolveLayout's is cut at the screen's edges.
+    const uint8_t fi = el.textData.fontIndex;
+    const int32_t screenW = currentScreen().width;
+    const int32_t left = ((el.anchorMinX * screenW) >> 8) + el.x;
+    const int32_t width = uilayout::stretchedSize(el.anchorMinX, el.anchorMaxX, screenW, el.w);
+    const int32_t text = uilayout::textWidth(el.textBuf, fi > 0 && fi <= m_fontCount ? m_fontDescs[fi - 1].advanceWidths : nullptr);
+    return (int16_t)uilayout::alignedX(el.textData.align, left, width, text);
+}
+
+void UISystem::getTextPosition(int handle, int16_t& x, int16_t& y) const {
+    getPosition(handle, x, y);
+    if (handle >= 0 && handle < m_elementCount && m_elements[handle].type == UIElementType::Text)
+        x = textX(m_elements[handle], x);
 }
 
 void UISystem::getPosition(int handle, int16_t& x, int16_t& y) const {

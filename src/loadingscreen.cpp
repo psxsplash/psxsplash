@@ -307,6 +307,7 @@ void LoadingScreen::renderToBuffer(psyqo::GPU& gpu, int16_t yOffset) {
                 break;
 
             case UIElementType::Text: {
+                m_ui.getTextPosition(handle, x, y);
                 uint8_t fontIdx = m_ui.getTextFontIndex(handle);
                 if (fontIdx > 0) {
                     drawCustomText(gpu, handle, x, y, r, g, b);
