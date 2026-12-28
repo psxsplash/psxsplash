@@ -45,15 +45,16 @@ struct Tree {
         }
     }
 
-    void everyNode(const Frustum& f, int i, std::vector<uint16_t>& out) const {
+    // Returns how many leaves it found.
+    int everyNode(const Frustum& f, int i, std::vector<uint16_t>& out) const {
         const BVHNode& n = nodes[size_t(i)];
-        if (!f.testAABB(n)) return;
+        if (!f.testAABB(n)) return 0;
         if (n.isLeaf()) {
             for (int t = 0; t < n.triangleCount; t++) out.push_back(uint16_t(n.firstTriangle + t));
-            return;
+            return 1;
         }
-        everyNode(f, n.leftChild, out);
-        everyNode(f, n.rightChild, out);
+        const int left = everyNode(f, n.leftChild, out);
+        return left + everyNode(f, n.rightChild, out);
     }
 };
 
@@ -71,7 +72,7 @@ TEST(finds_the_same_triangles_in_the_same_order) {
             for (auto& p : f.planes)
                 p = {between(-4096, 4096), between(-4096, 4096), between(-4096, 4096), between(view < 4 ? 80000 : -30000, 120000)};
             std::vector<uint16_t> want, got;
-            tree.everyNode(f, 0, want);
+            const int leaves = tree.everyNode(f, 0, want);
             std::vector<RefRange> ranges(size_t(bvh.getLeafCount()));
             const int n = bvh.cullFrustum(f, ranges.data(), int(ranges.size()));
             for (int i = 0; i < n; i++)
@@ -79,7 +80,7 @@ TEST(finds_the_same_triangles_in_the_same_order) {
             CHECK_EQ(got == want, true);
             some += !want.empty() && want.size() < tree.refs.size();
             inside += want.size() == tree.refs.size();
-            merged += n > 1 && n < bvh.getLeafCount();
+            merged += n < leaves;
         }
     }
     // The control: views that cut the tree, and ones that hold all of it.
