@@ -1,0 +1,379 @@
+{
+ "format": "splashedit-ng/scene",
+ "version": 1,
+ "settings": {
+  "gteScaling": 100.0,
+  "sceneType": "exterior",
+  "fog": {
+   "enabled": false,
+   "color": [
+    0,
+    0,
+    0
+   ],
+   "density": 5
+  },
+  "networkId": ""
+ },
+ "objects": [
+  {
+   "name": "Check",
+   "active": true,
+   "transform": {
+    "position": [
+     0,
+     0,
+     0
+    ],
+    "rotation": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "scale": [
+     1,
+     1,
+     1
+    ]
+   },
+   "components": [
+    {
+     "type": "script",
+     "lua": "scripts/textalign_check.lua"
+    }
+   ],
+   "children": []
+  }
+ ],
+ "fonts": [
+  {
+   "name": "blocks",
+   "bitmap": "fonts/blocks.png",
+   "glyphWidth": 8,
+   "glyphHeight": 8,
+   "advances": [
+    6,
+    7,
+    8,
+    4,
+    5,
+    6,
+    7,
+    8,
+    4,
+    5,
+    6,
+    7,
+    8,
+    4,
+    5,
+    6,
+    7,
+    8,
+    4,
+    5,
+    6,
+    7,
+    8,
+    4,
+    5,
+    6,
+    7,
+    8,
+    4,
+    5,
+    6,
+    7,
+    8,
+    4,
+    5,
+    6,
+    7,
+    8,
+    4,
+    5,
+    6,
+    7,
+    8,
+    4,
+    5,
+    6,
+    7,
+    8,
+    4,
+    5,
+    6,
+    7,
+    8,
+    4,
+    5,
+    6,
+    7,
+    8,
+    4,
+    5,
+    6,
+    7,
+    8,
+    4,
+    5,
+    6,
+    7,
+    8,
+    4,
+    5,
+    6,
+    7,
+    8,
+    4,
+    5,
+    6,
+    7,
+    8,
+    4,
+    5,
+    6,
+    7,
+    8,
+    4,
+    5,
+    6,
+    7,
+    8,
+    4,
+    5,
+    6,
+    7,
+    8,
+    4,
+    5,
+    6
+   ]
+  }
+ ],
+ "canvases": [
+  {
+   "name": "hud",
+   "visible": true,
+   "sortOrder": 0,
+   "defaultFont": null,
+   "elements": [
+    {
+     "type": "text",
+     "name": "sys_left",
+     "visible": true,
+     "rect": [
+      40,
+      20,
+      200,
+      16
+     ],
+     "anchorMin": [
+      0,
+      0
+     ],
+     "anchorMax": [
+      0,
+      0
+     ],
+     "color": [
+      1,
+      1,
+      1
+     ],
+     "text": "HH",
+     "font": null
+    },
+    {
+     "type": "text",
+     "name": "font_left",
+     "visible": true,
+     "rect": [
+      40,
+      90,
+      200,
+      16
+     ],
+     "anchorMin": [
+      0,
+      0
+     ],
+     "anchorMax": [
+      0,
+      0
+     ],
+     "color": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "text": "abc",
+     "font": "blocks"
+    },
+    {
+     "type": "text",
+     "name": "sys_center",
+     "visible": true,
+     "rect": [
+      40,
+      40,
+      200,
+      16
+     ],
+     "anchorMin": [
+      0,
+      0
+     ],
+     "anchorMax": [
+      0,
+      0
+     ],
+     "color": [
+      1,
+      1,
+      1
+     ],
+     "text": "HH",
+     "font": null,
+     "align": "center"
+    },
+    {
+     "type": "text",
+     "name": "font_center",
+     "visible": true,
+     "rect": [
+      40,
+      110,
+      200,
+      16
+     ],
+     "anchorMin": [
+      0,
+      0
+     ],
+     "anchorMax": [
+      0,
+      0
+     ],
+     "color": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "text": "abc",
+     "font": "blocks",
+     "align": "center"
+    },
+    {
+     "type": "text",
+     "name": "sys_right",
+     "visible": true,
+     "rect": [
+      40,
+      60,
+      200,
+      16
+     ],
+     "anchorMin": [
+      0,
+      0
+     ],
+     "anchorMax": [
+      0,
+      0
+     ],
+     "color": [
+      1,
+      1,
+      1
+     ],
+     "text": "HH",
+     "font": null,
+     "align": "right"
+    },
+    {
+     "type": "text",
+     "name": "font_right",
+     "visible": true,
+     "rect": [
+      40,
+      130,
+      200,
+      16
+     ],
+     "anchorMin": [
+      0,
+      0
+     ],
+     "anchorMax": [
+      0,
+      0
+     ],
+     "color": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "text": "abc",
+     "font": "blocks",
+     "align": "right"
+    },
+    {
+     "type": "text",
+     "name": "stretched",
+     "visible": true,
+     "rect": [
+      0,
+      150,
+      -20,
+      16
+     ],
+     "anchorMin": [
+      0,
+      0
+     ],
+     "anchorMax": [
+      1,
+      0
+     ],
+     "color": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "text": "abc",
+     "font": "blocks",
+     "align": "center"
+    },
+    {
+     "type": "text",
+     "name": "off",
+     "visible": true,
+     "rect": [
+      -60,
+      170,
+      200,
+      16
+     ],
+     "anchorMin": [
+      0,
+      0
+     ],
+     "anchorMax": [
+      0,
+      0
+     ],
+     "color": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "text": "abc",
+     "font": "blocks",
+     "align": "center"
+    }
+   ]
+  }
+ ]
+}

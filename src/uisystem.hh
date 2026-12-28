@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 #include "uiblend.hh"
+#include "uilayout.hh"
 #include "uitriangle.hh"
 #include "renderer.hh"
 #include <psyqo/font.hh>
@@ -63,6 +64,7 @@ struct UIProgressData {
 
 struct UITextData {
     uint8_t fontIndex; // 0 = system font, 1+ = custom font
+    uilayout::TextAlign align;
 };
 
 struct UILineData {
