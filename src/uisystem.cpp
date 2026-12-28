@@ -460,8 +460,8 @@ void UISystem::renderElement(UIElement& el,
         auto& lineEl = balloc.allocateFragment<psyqo::Prim::Line>();
 
         lineEl.primitive.setColor(psyqo::Color{ .r = el.colorR, .g = el.colorG, .b = el.colorB });
-        lineEl.primitive.pointA = psyqo::Vertex{ .x = el.lineData.x1, .y = el.lineData.y1 };
-        lineEl.primitive.pointB = psyqo::Vertex{ .x = el.lineData.x2, .y = el.lineData.y2 };
+        lineEl.primitive.pointA = psyqo::Vertex{ .x = int16_t(el.lineData.x1), .y = int16_t(el.lineData.y1) };
+        lineEl.primitive.pointB = psyqo::Vertex{ .x = int16_t(el.lineData.x2), .y = int16_t(el.lineData.y2) };
         if (el.blend == UIBlend::Opaque) {
             lineEl.primitive.setOpaque();
             ot.insert(lineEl, 0);
