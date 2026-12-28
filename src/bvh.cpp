@@ -11,80 +11,46 @@ void BVHManager::initialize(const BVHNode *nodes, uint16_t nodeCount,
   m_triangleRefCount = triangleRefCount;
 }
 
+int BVHManager::cullFrustum(const Frustum &frustum, RefRange *out,
+                            int maxRanges) const {
+  if (!isLoaded() || m_nodeCount == 0)
+    return 0;
 
-template <typename Test>
-int BVHManager::collect(const Test &test, TriangleRef *outRefs,
-                        int maxRefs) const {
-  // Iterative traversal using explicit stack.
-  uint16_t stack[32];
+  // Nodes to visit, each with the planes that cut its parent in the upper half.
+  uint32_t stack[32];
   int top = 0;
-  int currentCount = 0;
+  int count = 0;
+  stack[top++] = Frustum::ALL_PLANES << 16;
 
-  stack[top++] = 0;
-
-  while (top > 0 && currentCount < maxRefs) {
-    uint16_t idx = stack[--top];
-    const BVHNode &node = m_nodes[idx];
-
-    if (!test(node))
-      continue;
+  while (top > 0) {
+    const uint32_t entry = stack[--top];
+    const BVHNode &node = m_nodes[entry & 0xffff];
+    uint32_t planes = entry >> 16;
+    if (planes != 0) {
+      planes = frustum.cutBy(node, planes);
+      if (planes == Frustum::OUTSIDE)
+        continue;
+    }
 
     if (node.isLeaf()) {
-      int count = node.triangleCount;
-      int available = maxRefs - currentCount;
-      if (count > available)
-        count = available;
-      for (int i = 0; i < count; i++) {
-        outRefs[currentCount + i] = m_triangleRefs[node.firstTriangle + i];
+      if (count > 0 && out[count - 1].first + out[count - 1].count == node.firstTriangle) {
+        out[count - 1].count += node.triangleCount;
+      } else {
+        if (count == maxRanges)
+          break;
+        out[count++] = {node.firstTriangle, node.triangleCount};
       }
-      currentCount += count;
       continue;
     }
 
     // Push right first so left is processed first (stack is LIFO)
-    if (node.rightChild != 0xFFFF && top < 32) {
-      stack[top++] = node.rightChild;
-    }
-    if (node.leftChild != 0xFFFF && top < 32) {
-      stack[top++] = node.leftChild;
-    }
+    if (node.rightChild != 0xFFFF && top < 32)
+      stack[top++] = planes << 16 | node.rightChild;
+    if (node.leftChild != 0xFFFF && top < 32)
+      stack[top++] = planes << 16 | node.leftChild;
   }
 
-  return currentCount;
-}
-
-int BVHManager::cullFrustum(const Frustum &frustum, TriangleRef *outRefs,
-                            int maxRefs) const {
-  if (!isLoaded() || m_nodeCount == 0)
-    return 0;
-
-  return collect([&](const BVHNode &node) { return frustum.testAABB(node); },
-                 outRefs, maxRefs);
-}
-
-int BVHManager::queryRegion(int32_t minX, int32_t minY, int32_t minZ,
-                            int32_t maxX, int32_t maxY, int32_t maxZ,
-                            TriangleRef *outRefs, int maxRefs) const {
-  if (!isLoaded() || m_nodeCount == 0)
-    return 0;
-
-  return collect(
-      [&](const BVHNode &node) {
-        return aabbOverlap(node, minX, minY, minZ, maxX, maxY, maxZ);
-      },
-      outRefs, maxRefs);
-}
-
-bool BVHManager::aabbOverlap(const BVHNode &node, int32_t qMinX, int32_t qMinY,
-                             int32_t qMinZ, int32_t qMaxX, int32_t qMaxY,
-                             int32_t qMaxZ) {
-  if (node.maxX < qMinX || node.minX > qMaxX)
-    return false;
-  if (node.maxY < qMinY || node.minY > qMaxY)
-    return false;
-  if (node.maxZ < qMinZ || node.minZ > qMaxZ)
-    return false;
-  return true;
+  return count;
 }
 
 } // namespace psxsplash

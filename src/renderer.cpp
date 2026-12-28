@@ -96,8 +96,9 @@ using psxsplash::ScreenMode;
 // cache is 4 KB, and the paths of one triangle add up to more than twice that.
 #define UNLIKELY(x) __builtin_expect(!!(x), 0)
 // Functions a triangle goes through one after the other, next to each other in
-// RAM so that they do not evict each other either.
-#define TRIANGLE_PATH __attribute__((section(".text.psxsplash_triangle")))
+// RAM and in this order, so that they do not evict each other either: the loops
+// over triangles end where processProjected, which they call, begins.
+#define TRIANGLE_PATH __attribute__((section(".text.psxsplash_triangle"), no_reorder))
 
 psxsplash::Renderer* psxsplash::Renderer::instance = nullptr;
 
@@ -267,10 +268,10 @@ void psxsplash::Renderer::Configure(uint32_t otSize, uint32_t bumpSize) {
     write<Register::ZSF4, Safe>(m_otSize / 4);
 }
 
-void psxsplash::Renderer::ReserveVisibleTriangles(uint32_t count) {
+void psxsplash::Renderer::ReserveVisibleRanges(uint32_t count) {
     if (count <= m_visibleCapacity) return;
-    delete[] m_visibleRefs;
-    m_visibleRefs = new TriangleRef[count];
+    delete[] m_visibleRanges;
+    m_visibleRanges = new RefRange[count];
     m_visibleCapacity = count;
 }
 
@@ -773,8 +774,22 @@ inline int32_t clampTo(int32_t v, int32_t m) { return v < -m ? -m : v > m ? m : 
 
 }  // namespace
 
-TRIANGLE_PATH void psxsplash::Renderer::drawRefs(eastl::vector<GameObject*>& objects, const TriangleRef* refs, int count,
-                                   RefObject& last, const Frustum& frustum, const psyqo::Vec3& cameraPosition,
+TRIANGLE_PATH void psxsplash::Renderer::drawObject(GameObject* obj, int32_t fogFarSZ, OT& ot, Balloc& balloc) {
+    const uint32_t count = obj->polyCount;
+    const psyqo::PrimPieces::UVCoords uvOffset = obj->uvOffset;
+    if (!obj->isCompact()) {
+        for (Tri *tri = obj->polygons, *end = tri + count; tri != end; tri++)
+            processTriangle(*tri, fogFarSZ, ot, balloc, uvOffset);
+        return;
+    }
+    CompactReader reader;
+    reader.open(obj->compactMesh);
+    const bool tagOn = m_tagOn;
+    for (uint32_t i = 0; i < count; i++) drawCompact(reader, i, fogFarSZ, ot, balloc, uvOffset, tagOn);
+}
+
+TRIANGLE_PATH void psxsplash::Renderer::drawRefs(eastl::vector<GameObject*>& objects, const TriangleRef* refs, const RefRange* ranges,
+                                   int rangeCount, RefObject& last, const Frustum& frustum, const psyqo::Vec3& cameraPosition,
                                    int32_t fogFarSZ, OT& ot, Balloc& balloc) {
     // What the loop needs of the object it is in, read from RAM once.
     CompactReader reader;
@@ -793,9 +808,10 @@ TRIANGLE_PATH void psxsplash::Renderer::drawRefs(eastl::vector<GameObject*>& obj
     if (last.drawn) enter(objects[last.index]);
 
     RENDER_LOST(uint32_t submitted = 0);
-    for (const TriangleRef* end = refs + count; refs != end; refs++) {
-        const TriangleRef ref = *refs;
-        if (ref.objectIndex != last.index) {
+    for (const RefRange* const end = ranges + rangeCount; ranges != end; ranges++)
+    for (const TriangleRef *next = refs + ranges->first, *const stop = next + ranges->count; next != stop; next++) {
+        const TriangleRef ref = *next;
+        if (UNLIKELY(ref.objectIndex != last.index)) {
             last = {ref.objectIndex, false};
             if (ref.objectIndex >= objects.size()) continue;
             GameObject* obj = objects[ref.objectIndex];
@@ -1577,20 +1593,6 @@ void psxsplash::Renderer::endFrame(uint8_t parity) {
     m_frameCount++;
 }
 
-void psxsplash::Renderer::drawObject(GameObject* obj, int32_t fogFarSZ, OT& ot, Balloc& balloc) {
-    const uint32_t count = obj->polyCount;
-    const psyqo::PrimPieces::UVCoords uvOffset = obj->uvOffset;
-    if (!obj->isCompact()) {
-        for (Tri *tri = obj->polygons, *end = tri + count; tri != end; tri++)
-            processTriangle(*tri, fogFarSZ, ot, balloc, uvOffset);
-        return;
-    }
-    CompactReader reader;
-    reader.open(obj->compactMesh);
-    const bool tagOn = m_tagOn;
-    for (uint32_t i = 0; i < count; i++) drawCompact(reader, i, fogFarSZ, ot, balloc, uvOffset, tagOn);
-}
-
 void psxsplash::Renderer::renderMovedObjects(eastl::vector<GameObject*>& objects, const Frustum& frustum,
                                              const psyqo::Vec3& cameraPosition, int32_t fogFarSZ,
                                              OT& ot, Balloc& balloc) {
@@ -1666,7 +1668,7 @@ void psxsplash::Renderer::RenderWithBVH(eastl::vector<GameObject*>& objects, con
     auto& ot = *m_ots[parity]; auto& balloc = *m_ballocs[parity];
 
     Frustum frustum; m_currentCamera->ExtractFrustum(frustum);
-    int visibleCount = bvh.cullFrustum(frustum, m_visibleRefs, m_visibleCapacity);
+    int visibleCount = bvh.cullFrustum(frustum, m_visibleRanges, m_visibleCapacity);
     psyqo::Vec3 cameraPosition = computeCameraViewPos();
     int32_t fogFarSZ = m_fog.fogFarSZ;
     beginFade(fogFarSZ);
@@ -1677,7 +1679,7 @@ void psxsplash::Renderer::RenderWithBVH(eastl::vector<GameObject*>& objects, con
     prepareShadows(objects, cameraPosition, fogFarSZ);
 #endif
     RefObject last;
-    onScratchpadStack([&] { drawRefs(objects, m_visibleRefs, visibleCount, last, frustum, cameraPosition, fogFarSZ, ot, balloc); });
+    onScratchpadStack([&] { drawRefs(objects, bvh.triangleRefs(), m_visibleRanges, visibleCount, last, frustum, cameraPosition, fogFarSZ, ot, balloc); });
 
     // Second pass: render dynamically-moved objects (their BVH references are stale).
     // Uses per-object AABB frustum test then renders all triangles - like the non-BVH path.
@@ -1987,8 +1989,9 @@ void psxsplash::Renderer::RenderWithRooms(eastl::vector<GameObject*>& objects,
     struct Entry { int room; int depth; ScreenRect clip; };
     Entry stack[64]; int top = 0;
 
-    auto renderTriRefs = [&](const TriangleRef* refs, int count, RefObject& last) {
-        onScratchpadStack([&] { drawRefs(objects, refs, count, last, frustum, cameraPosition, fogFarSZ, ot, balloc); });
+    auto renderTriRefs = [&](uint16_t first, uint16_t count, RefObject& last) {
+        const RefRange range = {first, count};
+        onScratchpadStack([&] { drawRefs(objects, roomTriRefs, &range, 1, last, frustum, cameraPosition, fogFarSZ, ot, balloc); });
     };
 
     const ScreenMode& screen = currentScreen();
@@ -2024,11 +2027,11 @@ void psxsplash::Renderer::RenderWithRooms(eastl::vector<GameObject*>& objects,
                     if (!intersectRect(clipRect, cellRect, clipped)) continue;
                 }
 
-                renderTriRefs(&roomTriRefs[cell.firstTriRef], cell.triRefCount, last);
+                renderTriRefs(cell.firstTriRef, cell.triRefCount, last);
             }
         } else {
             // Fallback: render all tris in room (no cell data available)
-            renderTriRefs(&roomTriRefs[rm.firstTriRef], rm.triRefCount, last);
+            renderTriRefs(rm.firstTriRef, rm.triRefCount, last);
         }
     };
 
