@@ -122,4 +122,29 @@ TEST(a_corner_with_one_walkoff_edge_lets_go) {
     }
 }
 
+TEST(on_foot_not_up_to_a_floor_overhead) {
+    // A bookcase in The Stacks, at GTE scaling 100: a player 74 high walks in on
+    // its base, 8 up, with its top at 109 overhead. Y down.
+    const int32_t height = 74, base = -8, top = -109;
+    CHECK(tooHighOnFoot(base, top, base, height));
+    // A step up, a floor below and one just at half its height are reached.
+    CHECK(!tooHighOnFoot(-2, base, -2, height));
+    CHECK(!tooHighOnFoot(base, 200, base, height));
+    CHECK(!tooHighOnFoot(0, -height / 2, 0, height));
+    CHECK(tooHighOnFoot(0, -height / 2 - 1, 0, height));
+    // Well above or below its own floor it is not walking: any floor may take it.
+    CHECK(!tooHighOnFoot(base, top, base + height, height));
+    CHECK(!tooHighOnFoot(base, top, base - height / 2 - 1, height));
+}
+
+TEST(regions_a_few_portals_away) {
+    // The fan is a chain: 0 - 1 - 2 - 3.
+    for (uint16_t to = 0; to < 4; to++) CHECK(nearByPortals(0, to, kFan, 4, kFanPortals, 6));
+    CHECK(!nearByPortals(0, 4, kFan, 4, kFanPortals, 6));
+    // No portals at all: a shelf.
+    Region alone[2] = {kFan[0], kFan[1]};
+    alone[0].portalCount = alone[1].portalCount = 0;
+    CHECK(!nearByPortals(0, 1, alone, 2, kFanPortals, 0));
+}
+
 int main() { return psxsplash::test::runAll(); }
