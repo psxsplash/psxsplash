@@ -122,4 +122,22 @@ TEST(a_corner_with_one_walkoff_edge_lets_go) {
     }
 }
 
+TEST(on_foot_not_up_to_a_floor_overhead) {
+    // A bookcase in The Stacks, at GTE scaling 100: a player 74 high walks in on
+    // its base, 8 up, with its top at 109 overhead. Y down.
+    const Region home = {{}, {}, 0, 1, 0, 0};
+    const Portal toStairs[] = {{7}};
+    const int32_t height = 74, base = -8, top = -109;
+    CHECK(outOfReachOnFoot(home, base, 3, top, base, height, toStairs, 1));
+    // A step up, a floor below and one just at half its height are reached.
+    CHECK(!outOfReachOnFoot(home, -2, 3, base, -2, height, toStairs, 1));
+    CHECK(!outOfReachOnFoot(home, base, 3, 200, base, height, toStairs, 1));
+    CHECK(!outOfReachOnFoot(home, 0, 3, -height / 2, 0, height, toStairs, 1));
+    CHECK(outOfReachOnFoot(home, 0, 3, -height / 2 - 1, 0, height, toStairs, 1));
+    // So is a region a portal leads to, however steep.
+    CHECK(!outOfReachOnFoot(home, base, 7, top, base, height, toStairs, 1));
+    // Put far below its floor, it is lifted as before.
+    CHECK(!outOfReachOnFoot(home, base, 3, top, base + height, height, toStairs, 1));
+}
+
 int main() { return psxsplash::test::runAll(); }

@@ -157,7 +157,7 @@ uint16_t NavRegionSystem::findRegionClosest(int32_t x, int32_t y, int32_t z) con
             int32_t fy = getFloorY(x, z, i);
 
             // Player below the region so skip
-            if(y-32 > fy){
+            if(y - NAV_BELOW_SLACK > fy){
                 continue;
             }
             int32_t distance = getYDistance(y,fy);
@@ -172,6 +172,15 @@ uint16_t NavRegionSystem::findRegionClosest(int32_t x, int32_t y, int32_t z) con
         return NAV_NO_REGION;
     }
     return best;
+}
+
+uint16_t NavRegionSystem::regionOnFoot(int32_t x, int32_t z, int32_t feet, uint16_t home, uint16_t found,
+                                       int32_t playerHeight) const {
+    if (found == home || found >= m_header.regionCount || home >= m_header.regionCount) return found;
+    if (!navmath::outOfReachOnFoot(m_regions[home], getFloorY(x, z, home), found, getFloorY(x, z, found), feet,
+                                   playerHeight, m_portals, m_header.portalCount))
+        return found;
+    return findRegionClosest(x, feet - playerHeight / 2 + NAV_BELOW_SLACK, z);
 }
 
 uint16_t NavRegionSystem::findFloorUnder(int32_t x, int32_t z, int32_t yTop, int32_t yBottom, int32_t maxDrop,

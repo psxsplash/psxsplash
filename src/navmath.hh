@@ -78,6 +78,23 @@ int64_t nearestBoundaryPoint(int32_t x, int32_t z, const Region& reg, int32_t& o
     return bestDistSq;
 }
 
+/// True if somebody standing on region `home` cannot get to region `to` on foot:
+/// its floor is more than half their height above their feet, and no portal joins
+/// the two. Heights are Y down.
+template <class Region, class Portal>
+bool outOfReachOnFoot(const Region& home, int32_t homeFloor, uint16_t to, int32_t toFloor, int32_t feet, int32_t height,
+                      const Portal* portals, uint16_t portalCount) {
+    const int32_t half = height / 2;
+    if (feet - toFloor <= half) return false;
+    // Below its own floor it was put there, or has yet to be stood on it.
+    if (feet - homeFloor > half) return false;
+    for (int i = 0; i < home.portalCount; i++) {
+        const uint16_t p = home.portalStart + i;
+        if (p < portalCount && portals[p].neighborRegion == to) return false;
+    }
+    return true;
+}
+
 /// Squared distance from (x, z) to a region's bounding box, never more than to
 /// the region: the cheap test before nearestBoundaryPoint.
 template <class Region>

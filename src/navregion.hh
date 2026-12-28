@@ -31,6 +31,7 @@ static constexpr int NAV_MAX_PATH_STEPS = 32;         // Max A* path length
 static constexpr int NAV_MAX_SEARCH_REGIONS = 256;    // Max regions searched by runtime pathfinding
 static constexpr uint16_t NAV_NO_REGION = 0xFFFF;     // Sentinel: no region
 static constexpr int32_t NAV_ATTACH_DISTANCE = 512;
+static constexpr int32_t NAV_BELOW_SLACK = 32;        // findRegionClosest takes a floor this far above the point
 static constexpr uint8_t NAV_FLAG_PLATFORM = 0x01;
 static constexpr uint8_t NAV_FLAG_TERRAIN = 0x02;     // the floor is the heightmap terrain, not the plane
 // ============================================================================
@@ -161,6 +162,12 @@ public:
 
     /// Find which region contains a point (brute-force, for initialization).
     uint16_t findRegionClosest(int32_t x, int32_t y, int32_t z) const;
+
+    /// The region a player on the ground is over: `found`, which is findRegionClosest's
+    /// for its eyes, unless that is a floor it cannot get to on foot from `home`, as
+    /// the top of a shelf it walks into. Then the closest one that is no more than
+    /// half its height above its feet, or NAV_NO_REGION.
+    uint16_t regionOnFoot(int32_t x, int32_t z, int32_t feet, uint16_t home, uint16_t found, int32_t playerHeight) const;
 
     /// findRegionClosest, falling back to the region whose centroid is nearest in
     /// XZ when the point is on no region. Never NAV_NO_REGION while any region
