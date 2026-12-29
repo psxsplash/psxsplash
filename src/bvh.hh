@@ -2,8 +2,6 @@
 
 #include <stddef.h>
 #include <stdint.h>
-#include <psyqo/fixed-point.hh>
-#include <psyqo/vector.hh>
 
 namespace psxsplash {
 
@@ -16,6 +14,12 @@ struct TriangleRef {
     uint16_t triangleIndex;
 };
 static_assert(sizeof(TriangleRef) == 4, "TriangleRef must be 4 bytes");
+
+/// Neighbouring entries of a TriangleRef array.
+struct RefRange {
+    uint16_t first;
+    uint16_t count;
+};
 
 /// BVH Node - stored in binary file
 struct BVHNode {
@@ -66,6 +70,24 @@ struct Frustum {
         return true;
     }
 
+    static constexpr uint32_t ALL_PLANES = 0x3f, OUTSIDE = ~0u;
+    /// Tests the planes of `mask` (bit i: planes[i]) and returns those that
+    /// cut the box, or OUTSIDE when it is behind one. What is inside the box is
+    /// on the same side of every other plane, so it needs only these.
+    uint32_t cutBy(const BVHNode& node, uint32_t mask) const {
+        uint32_t cut = 0;
+        for (int i = 0; mask != 0; i++, mask >>= 1) {
+            if (!(mask & 1)) continue;
+            const Plane& p = planes[i];
+            if (!node.testPlane(p.nx, p.ny, p.nz, p.d)) return OUTSIDE;
+            // The corner farthest behind the plane, as testPlane takes the one farthest in front.
+            const int32_t x = p.nx >= 0 ? node.minX : node.maxX, y = p.ny >= 0 ? node.minY : node.maxY,
+                          z = p.nz >= 0 ? node.minZ : node.maxZ;
+            if ((((int64_t)x * p.nx + (int64_t)y * p.ny + (int64_t)z * p.nz) >> 12) + p.d < 0) cut |= 1u << i;
+        }
+        return cut;
+    }
+
     // RoomCell overload defined after RoomCell struct (see below)
     inline bool testAABB(const RoomCell& cell) const;
 };
@@ -77,17 +99,13 @@ public:
     void initialize(const BVHNode* nodes, uint16_t nodeCount,
                    const TriangleRef* triangleRefs, uint16_t triangleRefCount);
 
-    /// Traverse BVH and collect visible triangle references
-    /// Uses frustum culling to skip invisible branches
-    /// Returns number of visible triangle refs
-    int cullFrustum(const Frustum& frustum,
-                    TriangleRef* outRefs,
-                    int maxRefs) const;
+    /// The triangles in view, as ranges of triangleRefs(): one a leaf, or less,
+    /// where neighbours in the list are both in view. Returns how many ranges.
+    int cullFrustum(const Frustum& frustum, RefRange* out, int maxRanges) const;
+    /// The most ranges cullFrustum can return.
+    int getLeafCount() const { return (m_nodeCount + 1) / 2; }
 
-    int queryRegion(int32_t minX, int32_t minY, int32_t minZ,
-                    int32_t maxX, int32_t maxY, int32_t maxZ,
-                    TriangleRef* outRefs,
-                    int maxRefs) const;
+    const TriangleRef* triangleRefs() const { return m_triangleRefs; }
 
     /// Get node count
     int getNodeCount() const { return m_nodeCount; }
@@ -108,16 +126,6 @@ private:
     const TriangleRef* m_triangleRefs = nullptr;
     uint16_t m_nodeCount = 0;
     uint16_t m_triangleRefCount = 0;
-
-    /// Walk the tree from the root, skipping any subtree whose node fails
-    /// test, and copy the refs of each leaf that passes into outRefs.
-    template <typename Test>
-    int collect(const Test& test, TriangleRef* outRefs, int maxRefs) const;
-
-    /// Test if two AABBs overlap
-    static bool aabbOverlap(const BVHNode& node,
-                            int32_t qMinX, int32_t qMinY, int32_t qMinZ,
-                            int32_t qMaxX, int32_t qMaxY, int32_t qMaxZ);
 };
 
 // -- Room/portal data for interior scene occlusion --
