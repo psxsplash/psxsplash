@@ -231,6 +231,7 @@ void UISystem::loadFromSplashpack(uint8_t* data, uint16_t canvasCount,
                 break;
             case UIElementType::Text:
                 el.textData.fontIndex = typeData[0]; // 0=system, 1+=custom
+                el.textData.align = static_cast<uilayout::TextAlign>(typeData[1]);
                 break;
             case UIElementType::Line:
                 //el.lineData.colorR = typeData[0];
@@ -438,7 +439,17 @@ void UISystem::renderElement(UIElement& el,
 
     case UIElementType::Text: {
         uint8_t fi = el.textData.fontIndex;
-        if (fi > 0 && fi <= m_fontCount) {
+        const bool custom = fi > 0 && fi <= m_fontCount;
+        if (el.textData.align != uilayout::TextAlign::Left) {
+            // Measured here, so a text a script sets stays aligned. In the rect
+            // as authored: resolveLayout's is cut at the screen's edges.
+            const int32_t screenW = currentScreen().width;
+            const int32_t left = ((el.anchorMinX * screenW) >> 8) + el.x;
+            const int32_t width = uilayout::stretchedSize(el.anchorMinX, el.anchorMaxX, screenW, el.w);
+            const int32_t text = uilayout::textWidth(el.textBuf, custom ? m_fontDescs[fi - 1].advanceWidths : nullptr);
+            x = (int16_t)uilayout::alignedX(el.textData.align, left, width, text);
+        }
+        if (custom) {
             // Custom font: render proportionally into OT
             renderProportionalText(fi - 1, x, y,
                                    el.colorR, el.colorG, el.colorB,

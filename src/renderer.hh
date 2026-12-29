@@ -129,9 +129,9 @@ class Renderer final {
     /// never freed. Every scene of a game carries the same sizes, the largest
     /// any of them needs; a later scene asking for more is an export mistake.
     void Configure(uint32_t otSize, uint32_t bumpSize);
-    /// Sizes the frustum culling output for a scene's BVH, which never yields
-    /// more triangles than it references. The buffer only grows.
-    void ReserveVisibleTriangles(uint32_t count);
+    /// Sizes the frustum culling output for a scene's BVH, one range of
+    /// triangles a leaf. The buffer only grows.
+    void ReserveVisibleRanges(uint32_t count);
     uint32_t OrderingTableSize() const { return m_otSize; }
     uint32_t BumpAllocatorSize() const { return m_bumpSize; }
     /// Most bump allocator bytes any frame has used so far.
@@ -459,7 +459,7 @@ class Renderer final {
     void beginShineFrame(OT& ot, Balloc& balloc);
 #endif
 
-    TriangleRef* m_visibleRefs = nullptr;
+    RefRange* m_visibleRanges = nullptr;
     uint32_t m_visibleCapacity = 0;
     int m_frameCount = 0;
     int m_lastCameraRoom = -1;
@@ -538,9 +538,9 @@ class Renderer final {
         int index = -1;
         bool drawn = false;
     };
-    // The triangles of a span of BVH or room references that are in view, by
-    // object. `last` carries the object from one span to the next.
-    void drawRefs(eastl::vector<GameObject*>& objects, const TriangleRef* refs, int count, RefObject& last,
+    // The triangles of `ranges` of BVH or room references whose objects are in
+    // view. `last` carries the object from one call to the next.
+    void drawRefs(eastl::vector<GameObject*>& objects, const TriangleRef* refs, const RefRange* ranges, int rangeCount, RefObject& last,
                   const Frustum& frustum, const psyqo::Vec3& cameraPosition, int32_t fogFarSZ, OT& ot, Balloc& balloc);
     // Every triangle of obj, whose transform is loaded.
     void drawObject(GameObject* obj, int32_t fogFarSZ, OT& ot, Balloc& balloc);

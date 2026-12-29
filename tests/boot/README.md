@@ -307,6 +307,13 @@ the emulator and checks the left and right volume of each voice after every step
     BOOT_DOFILE=tests/boot/playat.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-playat 'BOOT OK: playat'
     build/cli/splashpack-cli export tests/boot/scene/playat.scene -o tests/boot/fixture-playat/scene_0.splashpack
 
+`fixture-textalign/` has texts at the left, the centre and the right of their rects, in the system font and
+in one whose glyphs are blocks. `textalign_look.lua` measures them on the screen before and after the
+script makes them longer:
+
+    BOOT_DOFILE=tests/boot/textalign_look.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-textalign 'BOOT OK: text alignment'
+    build/cli/splashpack-cli build tests/boot/scene/textalign.scene -o <dir>
+
 `fixture-uitriangle/` has a canvas of Triangle elements: flat, gouraud, textured, half-blended, one off
 the screen's left edge and one hidden. Its script checks their type (5), rect, colour and visibility,
 that a stretched box keeps its size when UI.SetPosition moves it,
