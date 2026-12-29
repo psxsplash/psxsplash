@@ -126,8 +126,8 @@ class GameObject final {
     bool isLodGone() const { return hasFlag(kLodGone); }
     void setLodGone(bool gone) { setFlag(kLodGone, gone); }
     // Drawn by its own box and all its triangles, not by the BVH's: it moved, or
-    // it has levels of detail. Walking the BVH past the triangles of versions
-    // that are not drawn costs about as much as drawing them.
+    // it has levels of detail, whose undrawn versions the BVH walk would have to
+    // step over triangle by triangle.
     bool inOwnPass() const { return (flagsAsInt & (kDynamicMoved | kOwnPass)) != 0; }
     void setOwnPass() { setFlag(kOwnPass, true); }
     void setBackgroundHidden(bool hidden) { setFlag(kBackgroundHidden, hidden); }
