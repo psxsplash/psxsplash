@@ -36,5 +36,34 @@ inline bool arrive(bool& arrived) {
     return true;
 }
 
+/// One tick of walking (dx, dz) toward a waypoint: `speed` raw units per 30 fps
+/// frame along the larger axis, the other in proportion. An agent's step is only
+/// a few units long, so what is left below one unit is kept in the carries (in
+/// 1/4096 unit) for the next tick: without them the speed depends on the frame
+/// rate, and the smaller axis stands still until the end of the way.
+inline void step(int32_t dx, int32_t dz, int32_t speed, int32_t dt12, uint16_t& carryX, uint16_t& carryZ,
+                 int32_t& moveX, int32_t& moveZ) {
+    int32_t distance = xzDistance(dx, dz);
+    int64_t reach = (int64_t)speed * dt12;
+    if (((int64_t)distance << 12) <= reach) {
+        moveX = dx;
+        moveZ = dz;
+        carryX = carryZ = 0;
+        return;
+    }
+    while (distance >= 1 << 19) {  // keeps the shift below in 32 bits: the console has no 64-bit division
+        distance >>= 1;
+        dx /= 2;
+        dz /= 2;
+    }
+    auto axis = [&](int32_t d, uint16_t& carry) {
+        int64_t part = ((reach * ((d * 4096) / distance)) >> 12) + carry;
+        carry = part & 4095;
+        return static_cast<int32_t>(part >> 12);
+    };
+    moveX = axis(dx, carryX);
+    moveZ = axis(dz, carryZ);
+}
+
 }  // namespace agentmath
 }  // namespace psxsplash

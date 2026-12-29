@@ -922,6 +922,8 @@ namespace psxsplash {
             // ---- Movement tuning ----
             psyqo::FixedPoint<12, uint16_t> moveSpeed    = 0;
             psyqo::FixedPoint<12, uint16_t> stopDistance = 0;
+            uint16_t carryX = 0;  // what agentmath::step has left below one unit
+            uint16_t carryZ = 0;
             // ---- Vision/hearing config ----
             psyqo::FixedPoint<12, uint16_t> visionRange  = 0;  // 0 = disabled
             int16_t  visionCosAngle   = 0;   // fp12 dot threshold (4096=0 deg, 0=90 deg, -4096=180 deg)

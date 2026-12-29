@@ -1,4 +1,5 @@
-// Host tests for onTargetReached on a followed actor (src/agentmath.hh), compiled natively.
+// Host tests for an agent's walk and for onTargetReached on a followed actor
+// (src/agentmath.hh), compiled natively.
 //
 // follow() runs the agent tick's follow step on one axis: track the separation,
 // park and arrive within the stop distance, else step toward the actor. An agent
@@ -6,6 +7,8 @@
 // only after the actor got away and was caught again.
 
 #include <stdint.h>
+
+#include <initializer_list>
 
 #include "agentmath.hh"
 
@@ -92,6 +95,68 @@ TEST(DistanceIsTheLargerAxis) {
     CHECK_EQ(xzDistance(-30, 20), 30);
     CHECK_EQ(xzDistance(5, -70), 70);
     CHECK_EQ(xzDistance(0, 0), 0);
+}
+
+namespace {
+
+// Walks toward a far waypoint for one second at `fps`, starting at the origin.
+void second(int fps, int32_t dx, int32_t dz, int32_t speed, int32_t& x, int32_t& z) {
+    uint16_t cx = 0, cz = 0;
+    x = z = 0;
+    for (int i = 0; i < fps; i++) {
+        int32_t mx, mz;
+        step(dx - x, dz - z, speed, 30 * 4096 / fps, cx, cz, mx, mz);
+        x += mx;
+        z += mz;
+    }
+}
+
+}  // namespace
+
+TEST(SpeedDoesNotDependOnTheFrameRate) {
+    // 1.5 m/s is 2 raw units per 30 fps frame: 60 a second
+    for (int fps : {20, 29, 30, 38, 47, 53, 60}) {
+        for (int sign : {1, -1}) {
+            int32_t x, z;
+            second(fps, sign * 100000, 0, 2, x, z);
+            CHECK(sign * x >= 59 && sign * x <= 60);
+            CHECK_EQ(z, 0);
+        }
+    }
+}
+
+TEST(TheSmallerAxisMovesAllAlong) {
+    int32_t x, z;
+    second(60, 40000, -10000, 8, x, z);
+    CHECK(x >= 239 && x <= 240);
+    CHECK(z >= -61 && z <= -58);
+}
+
+TEST(FarWaypoint) {
+    uint16_t cx = 0, cz = 0;
+    int32_t mx, mz;
+    step(-2000000000, 1000000000, 64, 4096, cx, cz, mx, mz);
+    CHECK_EQ(mx, -64);
+    CHECK(mz >= 31 && mz <= 32);
+}
+
+TEST(StepEndsOnTheWaypoint) {
+    for (int32_t dx = -40; dx <= 40; dx++) {
+        for (int32_t dz = -40; dz <= 40; dz++) {
+            uint16_t cx = 0, cz = 0;
+            int32_t x = 0, z = 0;
+            int ticks = 0;
+            while ((x != dx || z != dz) && ticks < 100) {
+                int32_t mx, mz;
+                step(dx - x, dz - z, 3, 2500, cx, cz, mx, mz);
+                CHECK(xzDistance(dx - x - mx, dz - z - mz) <= xzDistance(dx - x, dz - z));
+                x += mx;
+                z += mz;
+                ticks++;
+            }
+            CHECK(ticks <= xzDistance(dx, dz) * 4096 / 7500 + 2);
+        }
+    }
 }
 
 int main() { return psxsplash::test::runAll(); }
