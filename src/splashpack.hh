@@ -262,6 +262,11 @@ struct SplashpackSceneSetup {
     // --- v36 ---
     // Terrain table (v36+, terrain.hh) as an offset into the pack, 0 = none.
     uint32_t terrainTableOffset = 0;
+
+    // --- v38 ---
+    /// The levels of detail (lodmath.hh: u16 count, u16 pad, LodRecords), or
+    /// nullptr. Its records keep the version drawn, so it is written to.
+    uint8_t* lodTable = nullptr;
 };
 
 class SplashPackLoader {

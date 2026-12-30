@@ -815,9 +815,9 @@ TRIANGLE_PATH void psxsplash::Renderer::drawRefs(eastl::vector<GameObject*>& obj
             last = {ref.objectIndex, false};
             if (ref.objectIndex >= objects.size()) continue;
             GameObject* obj = objects[ref.objectIndex];
-            // Moved objects are drawn by renderMovedObjects, skinned ones in their
+            // Moved objects and ones with levels of detail are drawn by renderMovedObjects, skinned ones in their
             // own pass. polyCount is 0 while a streamed object is not resident.
-            if (!obj->isDrawn() || obj->isDynamicMoved() || obj->isSkinned() || obj->polyCount == 0) continue;
+            if (!obj->isDrawn() || obj->inOwnPass() || obj->isSkinned() || obj->polyCount == 0) continue;
             if (!inView(frustum, *obj)) continue;
             setupObjectTransform(obj, cameraPosition);
             tagObject(ref.objectIndex, obj);
@@ -1598,7 +1598,7 @@ void psxsplash::Renderer::renderMovedObjects(eastl::vector<GameObject*>& objects
                                              OT& ot, Balloc& balloc) {
     for (size_t oi = 0; oi < objects.size(); oi++) {
         GameObject* obj = objects[oi];
-        if (!obj->isDrawn() || !obj->isDynamicMoved()) continue;
+        if (!obj->isDrawn() || !obj->inOwnPass()) continue;
         if (obj->isSkinned()) continue;
         if (inHiddenRoom(obj)) continue;
         if (!inView(frustum, *obj)) continue;
@@ -1681,7 +1681,8 @@ void psxsplash::Renderer::RenderWithBVH(eastl::vector<GameObject*>& objects, con
     RefObject last;
     onScratchpadStack([&] { drawRefs(objects, bvh.triangleRefs(), m_visibleRanges, visibleCount, last, frustum, cameraPosition, fogFarSZ, ot, balloc); });
 
-    // Second pass: render dynamically-moved objects (their BVH references are stale).
+    // Second pass: render dynamically-moved objects (their BVH references are stale)
+    // and those with levels of detail, which have none.
     // Uses per-object AABB frustum test then renders all triangles - like the non-BVH path.
     renderMovedObjects(objects, frustum, cameraPosition, fogFarSZ, ot, balloc);
 #if PSXSPLASH_FEATURE_TERRAIN

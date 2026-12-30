@@ -31,6 +31,12 @@ constexpr uint16_t NO_COMPONENT = 0xFFFF;
  *        last check (kept for objects with onLeaveWalkable)
  * Bit 8: turnedOff - runtime only: switched off since the last hit box check, and
  *        maybe on again
+ * Bit 9: otherLod - runtime only: another version of it is drawn at this distance
+ *        (lodmath.hh)
+ * Bit 10: lodVersion - runtime only: it is a farther version of another object;
+ *        scripts do not see it
+ * Bit 11: lodGone - runtime only: past its last distance, nothing of it is drawn
+ * Bit 12: ownPass - runtime only: drawn like a moved object, not from the BVH
  * Bit 16: dynamicLit - point lights are applied to this mesh at runtime
  * Bit 17: dynamicLitSmooth - ... per vertex rather than per triangle
  * Bits 18-19: facing - drawn turned to the camera (facing.hh Mode)
@@ -46,6 +52,10 @@ class GameObject final {
     static constexpr uint32_t kHidden = 0x40;
     static constexpr uint32_t kOverWalkable = 0x80;
     static constexpr uint32_t kTurnedOff = 0x100;
+    static constexpr uint32_t kOtherLod = 0x200;
+    static constexpr uint32_t kLodVersion = 0x400;
+    static constexpr uint32_t kLodGone = 0x800;
+    static constexpr uint32_t kOwnPass = 0x1000;
 
     bool hasFlag(uint32_t f) const { return (flagsAsInt & f) != 0; }
     void setFlag(uint32_t f, bool on) { flagsAsInt = on ? (flagsAsInt | f) : (flagsAsInt & ~f); }
@@ -103,12 +113,23 @@ class GameObject final {
     bool isSkinned() const { return hasFlag(kSkinned); }
 
     // Drawn this frame: active, not hidden and not baked into the background
-    // showing. One mask test, so the render loops pay nothing for it.
-    bool isDrawn() const { return (flagsAsInt & (kActive | kBackgroundHidden | kHidden)) == kActive; }
+    // showing, and the version for this distance. One mask test, so the render loops pay nothing for it.
+    bool isDrawn() const { return (flagsAsInt & (kActive | kBackgroundHidden | kHidden | kOtherLod)) == kActive; }
     // Casts a shadow this frame: the baked background holds no shadow of it.
     bool castsShadow() const { return (flagsAsInt & (kActive | kHidden)) == kActive; }
     bool isVisible() const { return !hasFlag(kHidden); }
     void setVisible(bool visible) { setFlag(kHidden, !visible); }
+    bool isOtherLod() const { return hasFlag(kOtherLod); }
+    void setOtherLod(bool other) { setFlag(kOtherLod, other); }
+    bool isLodVersion() const { return hasFlag(kLodVersion); }
+    void setLodVersion() { setFlag(kLodVersion, true); }
+    bool isLodGone() const { return hasFlag(kLodGone); }
+    void setLodGone(bool gone) { setFlag(kLodGone, gone); }
+    // Drawn by its own box and all its triangles, not by the BVH's: it moved, or
+    // it has levels of detail, whose undrawn versions the BVH walk would have to
+    // step over triangle by triangle.
+    bool inOwnPass() const { return (flagsAsInt & (kDynamicMoved | kOwnPass)) != 0; }
+    void setOwnPass() { setFlag(kOwnPass, true); }
     void setBackgroundHidden(bool hidden) { setFlag(kBackgroundHidden, hidden); }
     bool isOverWalkable() const { return hasFlag(kOverWalkable); }
     void setOverWalkable(bool over) { setFlag(kOverWalkable, over); }

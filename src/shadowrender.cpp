@@ -132,6 +132,18 @@ void psxsplash::Renderer::prepareSilhouette(const ShadowRecord& rec, GameObject*
     m_shadowDrawCount++;
 }
 
+// The version of an object that is drawn this frame.
+static const psxsplash::GameObject* drawnVersion(const eastl::vector<psxsplash::GameObject*>& objects, uint16_t index,
+                                                 const psxsplash::LodRecord* lods, int lodCount) {
+    const psxsplash::GameObject* first = objects[index];
+    if (!first->isOtherLod()) return first;
+    for (int i = 0; i < lodCount; i++) {
+        const psxsplash::LodRecord& r = lods[i];
+        if (r.objects[0] == index && r.current < r.count) return objects[r.objects[r.current]];
+    }
+    return first;
+}
+
 void psxsplash::Renderer::prepareShadows(eastl::vector<GameObject*>& objects, const psyqo::Vec3& cameraPosition,
                                          int32_t fogFarSZ) {
     m_shadowDrawCount = 0;
@@ -143,7 +155,7 @@ void psxsplash::Renderer::prepareShadows(eastl::vector<GameObject*>& objects, co
         if (!isShadow(rec.mode) || rec.gameObjectIndex >= objects.size())
             continue;
         GameObject* obj = objects[rec.gameObjectIndex];
-        if (obj == nullptr || !obj->castsShadow()) continue;
+        if (obj == nullptr || !obj->castsShadow() || obj->isLodGone()) continue;
         // Its room is hidden (Room.SetVisible): no shadow, moving or static.
         if (inHiddenRoom(obj)) continue;
 
@@ -181,7 +193,7 @@ void psxsplash::Renderer::prepareShadows(eastl::vector<GameObject*>& objects, co
         if (region == NAV_NO_REGION) {
             for (size_t oi = 0; oi < objects.size(); oi++) {
                 const GameObject* o = objects[oi];
-                if (o == obj || !o->castsShadow()) continue;
+                if (o == obj || !o->castsShadow() || o->isLodVersion()) continue;
                 const int32_t dy = o->aabbMinY - floorY;
                 if (dy < -kSupportTolerance || dy > kSupportTolerance) continue;
                 if (cx < o->aabbMinX || cx > o->aabbMaxX || cz < o->aabbMinZ || cz > o->aabbMaxZ) continue;
@@ -254,10 +266,15 @@ void psxsplash::Renderer::prepareShadows(eastl::vector<GameObject*>& objects, co
         if (zIndex < WORLD_DEPTH_MIN) zIndex = WORLD_DEPTH_MIN;
         ShadowDraw& d = m_shadowDraws[m_shadowDrawCount++];
         d.obj = obj; d.bucket = zIndex; d.dark = dark; d.mode = SHADOW_BLOB;
+        d.objectIndex = rec.gameObjectIndex;
         for (int i = 0; i < 1 + shadowmath::kRimVerts; i++) {
             clampForRasterizer(sxy[i]);
             d.sxy[i] = sxy[i];
         }
+    }
+    for (int i = 0; i < m_shadowDrawCount; i++) {
+        ShadowDraw& d = m_shadowDraws[i];
+        d.drawn = drawnVersion(objects, d.objectIndex, m_lods, m_lodCount);
     }
 }
 

@@ -7,6 +7,7 @@
 #include <psyqo/gpu.hh>
 #include <psyqo/soft-math.hh>
 
+#include "lodmath.hh"
 #include "features.hh"
 #include "random.hh"
 #include "gtemath.hh"
@@ -101,6 +102,8 @@ namespace psxsplash {
 
         // Get total object count
         size_t getGameObjectCount() const { return m_gameObjects.size(); }
+        // The ones a script sees: without the farther versions of others.
+        size_t getScriptObjectCount() const { return m_gameObjects.size() - m_lodVersions; }
 
         // Actor access (player + object-backed actors).
         // Actor id space: 0 = player (PLAYER_ACTOR_ID); objectIndex + 1 = object-backed actors.
@@ -820,6 +823,9 @@ namespace psxsplash {
         const char* m_pointLightNames[MAX_SCENE_LIGHTS];
         int m_pointLightCount = 0;
 #endif
+        LodRecord* m_lods = nullptr;  // in the splashpack
+        uint16_t m_lodCount = 0;
+        uint16_t m_lodVersions = 0;  // game objects that are versions of others
 #if PSXSPLASH_FEATURE_SHADOWS
         ShadowRecord m_shadows[MAX_SCENE_SHADOWS];
         int m_shadowCount = 0;
@@ -954,6 +960,8 @@ namespace psxsplash {
 
         // System update methods (called from GameTick)
         void updateInteractionSystem();
+        // Picks the version of each object with levels of detail for this frame.
+        void updateLods();
         void processEnableDisableEvents();
         void checkLeaveWalkable();
         // Drive a non-player actor's transform from a controller (actor-parented input).

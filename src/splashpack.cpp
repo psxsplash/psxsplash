@@ -144,6 +144,9 @@ struct SPLASHPACKFileHeader {
     // --- v36 (appended; the header grows from 180 to 184) ---
     // Offset to the terrain table (terrain.hh), or 0 if none.
     uint32_t terrainTableOffset;
+    // --- v38 (appended; the header grows from 184 to 188) ---
+    // Offset to the table of levels of detail (lodmath.hh), or 0 if none.
+    uint32_t lodTableOffset;
 };
 static_assert(sizeof(SPLASHPACKFileHeader) == splashpackHeaderSize(kSplashpackNewestVersion),
               "SPLASHPACKFileHeader must be the newest version's header size");
@@ -803,6 +806,8 @@ void SplashPackLoader::LoadSplashpack(uint8_t *data, SplashpackSceneSetup &setup
 
     // Heightmap terrain (v36+). The scene manager checks and reads the table.
     if (header->version >= 36) setup.terrainTableOffset = header->terrainTableOffset;
+
+    if (header->version >= 38 && header->lodTableOffset != 0 && header->lodTableOffset % 4 == 0) setup.lodTable = data + header->lodTableOffset;
 
     // Streamed world geometry. This word was reserved and written as 0 since v21.
     if (header->version >= 21) {
