@@ -1714,28 +1714,15 @@ void psxsplash::SceneManager::tickAgents() {
             continue;
         }
 
-        int32_t step = static_cast<int32_t>(((int64_t)agent.moveSpeed.value * m_dt12) >> 12);
-        if (step <= 0) step = 1;
-
         // FLEE: invert movement direction
         if (agent.currentState == AGENT_STATE_FLEE) {
-            dx = -dx; dz = -dz;
-            adx = dx < 0 ? -dx : dx;
-            adz = dz < 0 ? -dz : dz;
+            dx = -dx;
+            dz = -dz;
         }
 
-        int32_t moveX = 0;
-        int32_t moveZ = 0;
-        if (distance <= step) {
-            moveX = dx;
-            moveZ = dz;
-        } else if (adx >= adz && adx > 0) {
-            moveX = dx < 0 ? -step : step;
-            moveZ = (dz * step) / adx;
-        } else if (adz > 0) {
-            moveZ = dz < 0 ? -step : step;
-            moveX = (dx * step) / adz;
-        }
+        int32_t moveX;
+        int32_t moveZ;
+        agentmath::step(dx, dz, agent.moveSpeed.value, m_dt12, agent.carryX, agent.carryZ, moveX, moveZ);
 
         int32_t newX = actorPosition.x.value + moveX;
         int32_t newZ = actorPosition.z.value + moveZ;
@@ -1763,7 +1750,7 @@ void psxsplash::SceneManager::tickAgents() {
 
         psyqo::Vec3 newRotation;
         if (getActorRotation(actorId, newRotation)) {
-            psyqo::Angle facing = s_fastAtan2(moveX, moveZ);
+            psyqo::Angle facing = s_fastAtan2(dx, dz);
             newRotation.y = static_cast<psyqo::FixedPoint<12>>(facing);
             setActorRotation(actorId, newRotation);
         }
