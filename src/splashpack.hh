@@ -161,6 +161,7 @@ struct SplashpackSceneSetup {
 
     // Scene type: 0=exterior (BVH culling), 1=interior (room/portal culling)
     uint16_t sceneType = 0;
+    uint16_t projectionH = 0;  // 0 = the scene does not set it
 
     // Fog configuration (v11+)
     bool fogEnabled = false;

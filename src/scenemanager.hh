@@ -842,6 +842,9 @@ namespace psxsplash {
         psxsplash::Controls m_controls[inputmap::MAX_PLAYERS];  // m_controls[i] reads player i + 1
 
         psxsplash::Camera m_currentCamera;
+        // The loaded scene's header set the camera's projection H, so it ends
+        // with the scene (screenmode.hh sceneStartProjectionH).
+        bool m_sceneSetProjectionH = false;
 
         psyqo::Vec3 m_playerPosition;
         psyqo::Angle playerRotationX, playerRotationY, playerRotationZ;

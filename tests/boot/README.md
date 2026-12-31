@@ -18,6 +18,13 @@ their last frame, under frames slow enough that a tick never lands on that frame
 
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 300 tests/boot/fixture-cutscene 'BOOT OK: cutscenes'
 
+`fixture-fov/` walks nine scenes and checks the projection H each starts with: a scene's own field of
+view (the header's `projectionH`), back to 120 after it, and a `Camera.SetH` carried over between
+scenes that have none, leaving through a Fixed camera and a cutscene's Camera H on the way. Built by
+`tests/boot/scene/mkfov.py <splashpack-cli> tests/boot/fixture-fov` (delete its `psxsplash.bin`):
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 300 tests/boot/fixture-fov 'BOOT OK: fov'
+
 `luadebug.sh` drives the Lua debugger (`src/luadebug.hh`) the way SplashEdit's Play does, on
 `fixture-luadebug/`: its `luabp.txt`, a host file beside `psxsplash.bin`, sets a breakpoint on line
 11 of the boot script; the run must stop there with the local `answer` = 42, ignore a resume meant

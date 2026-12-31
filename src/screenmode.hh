@@ -32,6 +32,17 @@ constexpr int32_t scaledProjectionH(int32_t authoredH, const ScreenMode& m) {
     return authoredH * m.height / kReferenceScreenLines;
 }
 
+// The authored H a scene starts with, from the one in force when it loads and
+// the splashpack header's projectionH (0 = the scene does not say). Scenes that
+// say nothing keep what is there, a Camera.SetH of an earlier scene included,
+// unless the scene before had a value of its own: that one ends with its scene.
+constexpr int32_t kDefaultProjectionH = 120;
+constexpr int32_t kMaxProjectionH = 1024;  // Camera.SetH's range
+constexpr int32_t sceneStartProjectionH(int32_t current, uint16_t packed, bool previousPacked) {
+    if (packed) return packed > kMaxProjectionH ? kMaxProjectionH : packed;
+    return previousPacked ? kDefaultProjectionH : current;
+}
+
 // The GPU drops a triangle spanning more than 1023x511 pixels and takes
 // vertex coordinates -1024..1023. The rasterizer's safe box is that span
 // centred on the screen (on OFX/OFY), so it covers the whole screen in either

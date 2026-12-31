@@ -188,6 +188,11 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
     // Scene type and render path
     m_sceneType = sceneSetup.sceneType;
 
+    // The starting field of view, before any script or background sets its own.
+    m_currentCamera.SetProjectionH(sceneStartProjectionH(m_currentCamera.GetProjectionH(), sceneSetup.projectionH,
+                                                        m_sceneSetProjectionH));
+    m_sceneSetProjectionH = sceneSetup.projectionH != 0;
+
     // Room/portal data for interior scenes (v11+)
     m_rooms = sceneSetup.rooms;
     m_roomCount = sceneSetup.roomCount;

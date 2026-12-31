@@ -56,7 +56,10 @@ struct SPLASHPACKFileHeader {
     uint16_t sceneType;
     uint16_t triggerBoxCount;
     uint16_t worldCollisionMeshCount;
-    uint16_t worldCollisionTriCount;
+    // The scene's starting projection H (Camera.SetH), authored for 240 lines,
+    // 0 = the engine default. Was worldCollisionTriCount, which every exporter
+    // wrote 0 and no engine read. Taken only when worldCollisionMeshCount is 0.
+    uint16_t projectionH;
     uint16_t navRegionCount;
     uint16_t navPortalCount;
     uint16_t moveSpeed;
@@ -469,6 +472,7 @@ void SplashPackLoader::LoadSplashpack(uint8_t *data, SplashpackSceneSetup &setup
     setup.fogMaskClut4 = header->fogMaskClut4;
     setup.fogMaskClut8 = header->fogMaskClut8;
     setup.sceneType = header->sceneType;
+    setup.projectionH = header->worldCollisionMeshCount == 0 ? header->projectionH : 0;
 
 #if !PSXSPLASH_FEATURE_CUTSCENE
     skipCompiledOut(header->cutsceneTableOffset ? header->cutsceneCount : 0, "cutscenes", "cutscene");
