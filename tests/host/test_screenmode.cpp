@@ -98,4 +98,18 @@ TEST(safe_box_follows_set_current_screen) {
     CHECK_EQ(safeBox().maxY, 376);
 }
 
+TEST(scene_start_projection_h) {
+    // A scene with a value sets it, whatever was there.
+    CHECK_EQ(sceneStartProjectionH(120, 300, false), 300);
+    CHECK_EQ(sceneStartProjectionH(200, 300, true), 300);
+    // After it, a scene without one is back at the default.
+    CHECK_EQ(sceneStartProjectionH(300, 0, true), 120);
+    CHECK_EQ(sceneStartProjectionH(77, 0, true), 120);
+    // Scenes that say nothing keep what a script set.
+    CHECK_EQ(sceneStartProjectionH(120, 0, false), 120);
+    CHECK_EQ(sceneStartProjectionH(200, 0, false), 200);
+    // Camera.SetH's range.
+    CHECK_EQ(sceneStartProjectionH(120, 5000, false), 1024);
+}
+
 int main() { return psxsplash::test::runAll(); }

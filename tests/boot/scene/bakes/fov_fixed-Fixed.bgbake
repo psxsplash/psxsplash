@@ -1,0 +1,12 @@
+{
+  "format": "splashedit-ng/background-bake",
+  "version": 1,
+  "width": 320,
+  "height": 240,
+  "image": "fov_fixed-Fixed.png",
+  "depth": "fov_fixed-Fixed.depth",
+  "tops": "fov_fixed-Fixed.tops",
+  "hash": "9557b2d0",
+  "h": 400,
+  "occluders": 3330
+}
