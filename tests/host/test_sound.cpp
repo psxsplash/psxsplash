@@ -1,5 +1,5 @@
 // Host tests for the volume of a sound with a place in the scene
-// (src/soundmath.hh), compiled natively and checked against doubles.
+// (src/audio/soundmath.hh), compiled natively and checked against doubles.
 
 #include <math.h>
 #include <stdint.h>
@@ -7,7 +7,7 @@
 
 #include <initializer_list>
 
-#include "soundmath.hh"
+#include "audio/soundmath.hh"
 
 #include "testing.hh"
 

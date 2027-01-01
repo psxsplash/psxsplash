@@ -1,4 +1,4 @@
-// Host tests for meshes that face the camera (src/facing.hh): the heading
+// Host tests for meshes that face the camera (src/render/facing.hh): the heading
 // taken out of an object's rotation, and the turns that put the camera's in
 // its place, checked against the same matrices in doubles.
 
@@ -6,7 +6,7 @@
 #include <cstdlib>
 #include <initializer_list>
 
-#include "facing.hh"
+#include "render/facing.hh"
 
 #include "testing.hh"
 

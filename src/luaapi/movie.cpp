@@ -1,5 +1,5 @@
-#include "../luaapi.hh"
-#include "../scenemanager.hh"
+#include "luaapi.hh"
+#include "../scene/scenemanager.hh"
 #include "helpers.hh"
 
 #include <psyqo/xprintf.h>

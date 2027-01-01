@@ -1,6 +1,6 @@
-#include "../luaapi.hh"
-#include "../renderer.hh"
-#include "../scenemanager.hh"
+#include "luaapi.hh"
+#include "../render/renderer.hh"
+#include "../scene/scenemanager.hh"
 #include "helpers.hh"
 
 #include <psyqo/xprintf.h>

@@ -1,10 +1,10 @@
-// Host tests for a movie's subtitles (src/srt.cpp), compiled natively: what the player keeps from an .SRT and what
+// Host tests for a movie's subtitles (src/movie/srt.cpp), compiled natively: what the player keeps from an .SRT and what
 // it reports. The array is sized with srt::count, as MoviePlayer::loadSubtitles sizes it, with a canary behind it:
 // a block that does not parse must never be written, wherever it is in the file.
 
 #include <string.h>
 
-#include "srt.hh"
+#include "movie/srt.hh"
 
 #include "testing.hh"
 

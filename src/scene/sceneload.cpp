@@ -1,20 +1,20 @@
 #include <utility>
 
-#include "../cdromhelper.hh"
-#include "../fileloader_archive.hh"
-#include "../loadingscreen.hh"
-#include "../luaapi.hh"
-#include "../memorycardmanager.hh"
-#include "../networkmanager.hh"
-#include "../profiler.hh"
-#include "../renderer.hh"
-#include "../songplayer.hh"
+#include "../storage/cdromhelper.hh"
+#include "../storage/fileloader_archive.hh"
+#include "../ui/loadingscreen.hh"
+#include "../luaapi/luaapi.hh"
+#include "../storage/memorycardmanager.hh"
+#include "../net/networkmanager.hh"
+#include "../debug/profiler.hh"
+#include "../render/renderer.hh"
+#include "../audio/songplayer.hh"
 #include "internal.hh"
 
 #if PSXSPLASH_FEATURE_STREAMING
-#include "../streamreader.hh"
-#include "../streamselftest.hh"
-#include "../worldstreamer.hh"
+#include "../storage/streamreader.hh"
+#include "../storage/streamselftest.hh"
+#include "../storage/worldstreamer.hh"
 #endif
 
 using namespace psyqo::trig_literals;

@@ -1,10 +1,10 @@
-#include "../luaapi.hh"
+#include "luaapi.hh"
 #include "../features.hh"
-#include "../renderer.hh"
-#include "../scenemanager.hh"
-#include "../spritesystem.hh"
-#include "../uisystem.hh"
-#include "../uitextri.hh"
+#include "../render/renderer.hh"
+#include "../scene/scenemanager.hh"
+#include "../sprites/spritesystem.hh"
+#include "../ui/uisystem.hh"
+#include "../ui/uitextri.hh"
 #include "helpers.hh"
 
 #include <psyqo/xprintf.h>

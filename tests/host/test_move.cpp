@@ -1,4 +1,4 @@
-// Host tests for stick walking and turning (src/movemath.hh), compiled natively.
+// Host tests for stick walking and turning (src/world/movemath.hh), compiled natively.
 //
 // Opposite stick directions must cover the same distance, and the distance over
 // any run of ticks must be the exact product rounded once, whatever the facing
@@ -8,7 +8,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 
-#include "movemath.hh"
+#include "world/movemath.hh"
 
 #include "testing.hh"
 

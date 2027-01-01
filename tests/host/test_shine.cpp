@@ -1,11 +1,11 @@
 // Host tests for shine (environment-mapped reflections): the shine table walk
-// and the reflection UV and overlay arithmetic of src/shinemath.hh, compiled
+// and the reflection UV and overlay arithmetic of src/render/shinemath.hh, compiled
 // natively. The renderer feeds envCoord the GTE's RT * normal (4.12, view y
 // down the screen).
 
 #include <vector>
 
-#include "shinemath.hh"
+#include "render/shinemath.hh"
 
 #include "testing.hh"
 

@@ -1,14 +1,14 @@
-#include "../perfmap.hh"
-#include "../profiler.hh"
-#include "../renderer.hh"
-#include "../scenemanager.hh"
+#include "../debug/perfmap.hh"
+#include "../debug/profiler.hh"
+#include "../render/renderer.hh"
+#include "scenemanager.hh"
 
 #if defined(PSXSPLASH_PROFILER)
 #include "common/syscalls/syscalls.h"
 #endif
 
 #if PSXSPLASH_FEATURE_STREAMING
-#include "../worldstreamer.hh"
+#include "../storage/worldstreamer.hh"
 #endif
 
 using namespace psyqo::trig_literals;
@@ -16,7 +16,7 @@ using namespace psyqo::fixed_point_literals;
 using namespace psxsplash;
 
 // ============================================================================
-// PERFORMANCE MAP WALK (profiler dev builds, src/perfmap.hh)
+// PERFORMANCE MAP WALK (profiler dev builds, src/debug/perfmap.hh)
 // ============================================================================
 
 #if defined(PSXSPLASH_PROFILER)

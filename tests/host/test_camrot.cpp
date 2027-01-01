@@ -1,10 +1,10 @@
-// Host tests for the cutscene CameraRotation blend (src/interpolation.cpp,
+// Host tests for the cutscene CameraRotation blend (src/cutscene/interpolation.cpp,
 // lerpCameraRotationSub). Angles are raw psyqo::Angle units: 2048 = 360 deg,
 // the way the exporter packs them (deg * 1024 / 180). A blend between two
 // yaws must take the short way round: 325 deg -> 30 deg turns 65 deg through
 // 0, not 295 deg through 180.
 
-#include "interpolation.hh"
+#include "cutscene/interpolation.hh"
 
 #include <stdlib.h>
 

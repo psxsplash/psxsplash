@@ -1,4 +1,4 @@
-// Host tests for the baked background table (src/backgroundmath.cpp).
+// Host tests for the baked background table (src/sprites/backgroundmath.cpp).
 //
 // The table is written by SplashEdit and read in place on the console, so the
 // layout is the contract: these tests pin the field offsets and walk a table
@@ -9,7 +9,7 @@
 
 #include <vector>
 
-#include "backgroundmath.hh"
+#include "sprites/backgroundmath.hh"
 
 #include "testing.hh"
 

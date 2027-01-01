@@ -2,8 +2,8 @@
 
 #include <stdint.h>
 
-#include "inettransport.hh"
-#include "ringbuffer.hh"
+#include "net/inettransport.hh"
+#include "core/ringbuffer.hh"
 
 namespace psxsplash::test {
 

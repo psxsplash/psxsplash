@@ -4,8 +4,8 @@
 
 #include <psyqo/trigonometry.hh>
 
-#include "../inspectblock.hh"
-#include "../scenemanager.hh"
+#include "inspectblock.hh"
+#include "scenemanager.hh"
 
 extern psyqo::Trig<> s_interactTrig;
 extern int s_activePromptCanvas;

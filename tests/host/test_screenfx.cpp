@@ -1,7 +1,7 @@
-// Host tests for the screen effects state (src/screenfxmath.hh): the ramps,
+// Host tests for the screen effects state (src/effects/screenfxmath.hh): the ramps,
 // what Lua and cutscene tracks write, and what the renderer reads back.
 
-#include "screenfxmath.hh"
+#include "effects/screenfxmath.hh"
 
 #include "testing.hh"
 

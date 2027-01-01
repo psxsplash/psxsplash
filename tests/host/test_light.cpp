@@ -1,4 +1,4 @@
-// Host tests for the point-light math (src/lightmath.cpp), compiled natively.
+// Host tests for the point-light math (src/math/lightmath.cpp), compiled natively.
 //
 // The renderer gets its dot products from the GTE (MVMVA with the shift factor
 // off, which is exact integer arithmetic), so computing them here with plain
@@ -9,9 +9,9 @@
 
 #include <initializer_list>
 
-#include "lightcache.hh"
-#include "lightmath.hh"
-#include "vertexnormal.hh"
+#include "render/lightcache.hh"
+#include "math/lightmath.hh"
+#include "mesh/vertexnormal.hh"
 
 #include "testing.hh"
 

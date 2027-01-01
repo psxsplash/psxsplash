@@ -1,8 +1,8 @@
-// Host tests for heightmap terrain (src/terrain.cpp): the ground height is on
+// Host tests for heightmap terrain (src/mesh/terrain.cpp): the ground height is on
 // the triangles drawn at full detail, and whatever patches a camera position
 // picks, their triangles cover the map once and meet edge to edge.
 
-#include "terrain.hh"
+#include "mesh/terrain.hh"
 
 #include <math.h>
 #include <stdlib.h>

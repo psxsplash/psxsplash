@@ -1,9 +1,9 @@
-// Host tests for the streamed-world policy (src/streamplanner.cpp), compiled
+// Host tests for the streamed-world policy (src/storage/streamplanner.cpp), compiled
 // natively. WorldStreamer drives StreamPlanner exactly as these tests do: drop
 // everything nextUnload() names, then at most one planLoad() per frame while no
 // read is pending.
 
-#include "streamplanner.hh"
+#include "storage/streamplanner.hh"
 
 #include "testing.hh"
 

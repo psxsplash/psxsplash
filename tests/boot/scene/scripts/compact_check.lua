@@ -1,4 +1,4 @@
--- A wall of compact meshes (src/compactmesh.hh), red until update 120, when
+-- A wall of compact meshes (src/mesh/compactmesh.hh), red until update 120, when
 -- Entity.SetUVs moves every tile to the blue half of the texture.
 -- tests/boot/compact_colours.lua looks at the screen.
 local n = 0

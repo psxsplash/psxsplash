@@ -1,7 +1,7 @@
-// Host tests for the reverb preset table and switching logic (src/reverb.hh),
+// Host tests for the reverb preset table and switching logic (src/audio/reverb.hh),
 // compiled natively: what reverb.cpp programs into the SPU and when.
 
-#include "reverb.hh"
+#include "audio/reverb.hh"
 
 #include "testing.hh"
 

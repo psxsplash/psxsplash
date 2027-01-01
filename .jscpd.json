@@ -7,7 +7,7 @@
     "**/*.yml",
     "**/*.yaml",
     "**/*.txt",
-    "**/src/gameobject_bytecode.h",
+    "**/src/core/gameobject_bytecode.h",
     "**/tests/boot/**/*.splashpack",
     "**/tests/boot/**/*.spu",
     "**/tests/boot/**/*.vram"

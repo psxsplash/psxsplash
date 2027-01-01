@@ -1,21 +1,21 @@
 #include <utility>
 
-#include "../collision.hh"
-#include "../fileloader_archive.hh"
-#include "../gtemath.hh"
-#include "../loadingscreen.hh"
-#include "../luaapi.hh"
-#include "../luadebug.hh"
-#include "../networkmanager.hh"
-#include "../profiler.hh"
-#include "../renderer.hh"
-#include "../screenfx.hh"
-#include "../splashpack.hh"
+#include "../world/collision.hh"
+#include "../storage/fileloader_archive.hh"
+#include "../math/gtemath.hh"
+#include "../ui/loadingscreen.hh"
+#include "../luaapi/luaapi.hh"
+#include "../debug/luadebug.hh"
+#include "../net/networkmanager.hh"
+#include "../debug/profiler.hh"
+#include "../render/renderer.hh"
+#include "../effects/screenfx.hh"
+#include "splashpack.hh"
 #include "internal.hh"
 
 #if PSXSPLASH_FEATURE_STREAMING
-#include "../streamreader.hh"
-#include "../worldstreamer.hh"
+#include "../storage/streamreader.hh"
+#include "../storage/worldstreamer.hh"
 #endif
 
 using namespace psyqo::trig_literals;

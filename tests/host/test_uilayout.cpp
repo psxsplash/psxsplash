@@ -1,7 +1,7 @@
-// Host tests for the anchor arithmetic of canvas elements (src/uilayout.hh),
+// Host tests for the anchor arithmetic of canvas elements (src/ui/uilayout.hh),
 // compiled natively.
 
-#include "uilayout.hh"
+#include "ui/uilayout.hh"
 
 #include "testing.hh"
 

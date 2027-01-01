@@ -1,5 +1,5 @@
-#include "../gtemath.hh"
-#include "../interactmath.hh"
+#include "../math/gtemath.hh"
+#include "interactmath.hh"
 #include "internal.hh"
 
 #include <psyqo/atan2.hh>

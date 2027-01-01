@@ -1,6 +1,6 @@
-// Host tests for per-element UI blending (src/uiblend.hh), compiled natively.
+// Host tests for per-element UI blending (src/ui/uiblend.hh), compiled natively.
 
-#include "uiblend.hh"
+#include "ui/uiblend.hh"
 
 #include "testing.hh"
 

@@ -1,11 +1,11 @@
-#include "../gtemath.hh"
-#include "../particlesystem.hh"
-#include "../roommath.hh"
-#include "../skinmesh.hh"
+#include "../math/gtemath.hh"
+#include "../effects/particlesystem.hh"
+#include "roommath.hh"
+#include "../mesh/skinmesh.hh"
 #include "internal.hh"
 
 #if PSXSPLASH_FEATURE_BACKGROUNDS
-#include "../backgroundsystem.hh"
+#include "../sprites/backgroundsystem.hh"
 #endif
 
 #include <psyqo/kernel.hh>

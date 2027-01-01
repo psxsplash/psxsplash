@@ -1,4 +1,4 @@
-// Host tests for PcdrvSocket (src/pcdrvsocket.cpp), compiled natively.
+// Host tests for PcdrvSocket (src/net/pcdrvsocket.cpp), compiled natively.
 //
 // The PCDRV host is faked here with the contract psxmon and PCSX-Redux share:
 // "probe:net" opens only with networking on, "tcp://host:port" opens a stream,
@@ -6,9 +6,9 @@
 
 #include <string.h>
 
-#include "pcdrvsocket.hh"
+#include "net/pcdrvsocket.hh"
 #include "mocktransport.hh"
-#include "netlink.hh"
+#include "net/netlink.hh"
 #include "testing.hh"
 
 using namespace psxsplash;

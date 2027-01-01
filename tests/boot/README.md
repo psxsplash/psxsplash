@@ -25,7 +25,7 @@ scenes that have none, leaving through a Fixed camera and a cutscene's Camera H 
 
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 300 tests/boot/fixture-fov 'BOOT OK: fov'
 
-`luadebug.sh` drives the Lua debugger (`src/luadebug.hh`) the way SplashEdit's Play does, on
+`luadebug.sh` drives the Lua debugger (`src/debug/luadebug.hh`) the way SplashEdit's Play does, on
 `fixture-luadebug/`: its `luabp.txt`, a host file beside `psxsplash.bin`, sets a breakpoint on line
 11 of the boot script; the run must stop there with the local `answer` = 42, ignore a resume meant
 for another stop, step to line 12 with the global `marker` = 43, then continue to
@@ -65,7 +65,7 @@ back: its collision box must go along, and stay while `Entity.SetVisible` hides 
 
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-colliders 'BOOT OK: colliders'
 
-`inspect.lua` reads `g_inspect` (`src/inspectblock.hh`) out of the running engine's RAM, the way the
+`inspect.lua` reads `g_inspect` (`src/scene/inspectblock.hh`) out of the running engine's RAM, the way the
 editor's live inspector does: the block must be there once, name every object of `fixture-agents`,
 and Hound's position must change as it walks:
 
@@ -212,7 +212,7 @@ reserve the strings overwrite the stack and the engine crashes:
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 300 tests/boot/fixture-memfull 'BOOT OK: memory full'
     build/cli/splashpack-cli export tests/boot/scene/memfull.scene -o tests/boot/fixture-memfull/scene_0.splashpack
 
-`fixture-compact/` (splashpack v37) is a wall of 15 compact meshes (`src/compactmesh.hh`), red until its
+`fixture-compact/` (splashpack v37) is a wall of 15 compact meshes (`src/mesh/compactmesh.hh`), red until its
 script moves their UVs to the blue half of the texture. `compact_colours.lua` looks at the screen: the
 blue wall must cover the pixels the red one did, without a hole. The scene is over the 128 KB of
 triangles from which splashedit-ng writes compact meshes:
@@ -220,7 +220,7 @@ triangles from which splashedit-ng writes compact meshes:
     BOOT_DOFILE=tests/boot/compact_colours.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 180 tests/boot/fixture-compact 'BOOT OK: compact'
     build/cli/splashpack-cli build tests/boot/scene/compact.scene -o <dir>
 
-`fixture-lod/` is one object with two versions (`src/lodmath.hh`), red near and blue from 10 m, gone from
+`fixture-lod/` is one object with two versions (`src/mesh/lodmath.hh`), red near and blue from 10 m, gone from
 20 m. Its script moves the camera, turns the object, moves it, then switches it off; `lod_colours.lua` looks at the
 screen for the colours in that order, and for a version darkened by the object's own blob shadow:
 

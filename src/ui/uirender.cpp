@@ -1,8 +1,8 @@
-#include "../uisystem.hh"
-#include "../screenmode.hh"
-#include "../uiimagedraw.hh"
-#include "../uilayout.hh"
-#include "../uitriangledraw.hh"
+#include "uisystem.hh"
+#include "../core/screenmode.hh"
+#include "uiimagedraw.hh"
+#include "uilayout.hh"
+#include "uitriangledraw.hh"
 
 #include <psyqo/primitives/common.hh>
 #include <psyqo/primitives/misc.hh>

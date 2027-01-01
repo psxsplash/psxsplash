@@ -18,10 +18,10 @@
 #include <string.h>
 
 #include "mocktransport.hh"
-#include "netlink.hh"
-#include "netprotocol.hh"
-#include "networkmanager.hh"
-#include "sio1.hh"
+#include "net/netlink.hh"
+#include "net/netprotocol.hh"
+#include "net/networkmanager.hh"
+#include "net/sio1.hh"
 
 using namespace psxsplash;
 using namespace psxsplash::net;

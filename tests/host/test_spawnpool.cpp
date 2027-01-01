@@ -1,14 +1,14 @@
 // Host tests for spawn pools: the v35 header size, the table validation and the
 // bookkeeping behind Scene.Spawn, Scene.Despawn and Scene.PoolCount
-// (src/spawnpool.cpp), compiled natively. The Lua side is covered by the boot
+// (src/scene/spawnpool.cpp), compiled natively. The Lua side is covered by the boot
 // test (tests/boot/fixture-spawnpool).
 
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
-#include "spawnpool.hh"
-#include "splashpackversion.hh"
+#include "scene/spawnpool.hh"
+#include "scene/splashpackversion.hh"
 
 #include "testing.hh"
 

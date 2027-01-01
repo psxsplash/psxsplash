@@ -1,10 +1,10 @@
-// Host tests for palette cycling (src/palettecycle.hh): the pack record's validation and the step
+// Host tests for palette cycling (src/effects/palettecycle.hh): the pack record's validation and the step
 // and rotation arithmetic PaletteCycler runs every frame.
 
 #include <stdint.h>
 #include <string.h>
 
-#include "palettecycle.hh"
+#include "effects/palettecycle.hh"
 
 #include "testing.hh"
 

@@ -1,6 +1,6 @@
-#include "../luaapi.hh"
-#include "../scenemanager.hh"
-#include "../songplayer.hh"
+#include "luaapi.hh"
+#include "../scene/scenemanager.hh"
+#include "../audio/songplayer.hh"
 #include "helpers.hh"
 
 namespace psxsplash {

@@ -1,7 +1,7 @@
-#include "../luaapi.hh"
-#include "../networkmanager.hh"
-#include "../scenemanager.hh"
-#include "../sio1.hh"
+#include "luaapi.hh"
+#include "../net/networkmanager.hh"
+#include "../scene/scenemanager.hh"
+#include "../net/sio1.hh"
 #include "helpers.hh"
 
 #include <psyqo/alloc.h>

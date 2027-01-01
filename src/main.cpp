@@ -7,20 +7,20 @@
 #include <psyqo/task.hh>
 #include <psyqo/trigonometry.hh>
 
-#include "renderer.hh"
-#include "screenfx.hh"
-#include "scenemanager.hh"
+#include "render/renderer.hh"
+#include "effects/screenfx.hh"
+#include "scene/scenemanager.hh"
 #include "features.hh"
-#include "fileloader.hh"
-#include "memorycardmanager.hh"
-#include "sio1.hh"
-#include "songplayer.hh"
+#include "storage/fileloader.hh"
+#include "storage/memorycardmanager.hh"
+#include "net/sio1.hh"
+#include "audio/songplayer.hh"
 #if PSXSPLASH_FEATURE_BOOTLOGO
-#include "bootlogo.hh"
+#include "ui/bootlogo.hh"
 #endif
 
 #if defined(PSXSPLASH_NETTEST)
-#include "nettest.hh"
+#include "net/nettest.hh"
 extern "C" {
 extern volatile uint32_t g_netTestDone;
 extern volatile uint32_t g_netTestPassed;
@@ -28,7 +28,7 @@ extern volatile uint32_t g_netTestFailed;
 }
 #endif
 
-#include "fileloader_archive.hh"
+#include "storage/fileloader_archive.hh"
 
 namespace {
 

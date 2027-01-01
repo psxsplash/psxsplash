@@ -1,6 +1,6 @@
-#include "../luaapi.hh"
-#include "../particlesystem.hh"
-#include "../scenemanager.hh"
+#include "luaapi.hh"
+#include "../effects/particlesystem.hh"
+#include "../scene/scenemanager.hh"
 #include "helpers.hh"
 
 namespace psxsplash {

@@ -1,4 +1,4 @@
-#include "../luaapi.hh"
+#include "luaapi.hh"
 #include "helpers.hh"
 
 namespace psxsplash {

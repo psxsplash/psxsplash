@@ -38,7 +38,7 @@ $vecDir  = Join-Path $here "..\vectors"
 # /FI force-includes the shim so the engine's __builtin_* calls resolve without
 # any edit to engine source.
 $common = "/nologo /std:c++20 /EHsc /W3 /D_CRT_SECURE_NO_WARNINGS /FI compat.hh /I `"$here`" /I `"$srcDir`""
-$engine = "`"$srcDir\netlink.cpp`""
+$engine = "`"$srcDir\net\netlink.cpp`""
 
 if ($Vectors) {
     New-Item -ItemType Directory -Force $vecDir | Out-Null
@@ -64,7 +64,7 @@ if ($Vectors) {
 
     # spritemath.cpp is split out of spritesystem.cpp so it pulls in no psyqo and
     # builds natively; the rendering around it still needs a PlayStation.
-    $cmd = "cl $common /Fe:`"$build\sprite_tests.exe`" /Fo:`"$sprObj\\`" `"$here\test_sprite.cpp`" `"$srcDir\spritemath.cpp`""
+    $cmd = "cl $common /Fe:`"$build\sprite_tests.exe`" /Fo:`"$sprObj\\`" `"$here\test_sprite.cpp`" `"$srcDir\sprites\spritemath.cpp`""
     cmd /c "`"$vcvars`" >nul 2>&1 && $cmd"
     if ($LASTEXITCODE -ne 0) { throw "compile failed" }
     Write-Host "== sprite =="
@@ -73,7 +73,7 @@ if ($Vectors) {
 
     # tilemath.cpp, like spritemath.cpp, is split from its system file so it pulls
     # in no psyqo and builds natively; the tile rendering still needs a console.
-    $cmd = "cl $common /Fe:`"$build\tile_tests.exe`" /Fo:`"$tileObj\\`" `"$here\test_tile.cpp`" `"$srcDir\tilemath.cpp`""
+    $cmd = "cl $common /Fe:`"$build\tile_tests.exe`" /Fo:`"$tileObj\\`" `"$here\test_tile.cpp`" `"$srcDir\sprites\tilemath.cpp`""
     cmd /c "`"$vcvars`" >nul 2>&1 && $cmd"
     if ($LASTEXITCODE -ne 0) { throw "compile failed" }
     Write-Host "== tile =="

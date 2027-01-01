@@ -1,7 +1,7 @@
-// Host tests for Lua's UI.DrawTexturedTriangle arithmetic (src/uitextri.hh),
+// Host tests for Lua's UI.DrawTexturedTriangle arithmetic (src/ui/uitextri.hh),
 // compiled natively.
 
-#include "uitextri.hh"
+#include "ui/uitextri.hh"
 
 #include "testing.hh"
 

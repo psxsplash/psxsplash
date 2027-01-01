@@ -1,11 +1,11 @@
-#include "../cdromhelper.hh"
-#include "../fileloader_archive.hh"
-#include "../renderer.hh"
-#include "../scenemanager.hh"
-#include "../songplayer.hh"
+#include "../storage/cdromhelper.hh"
+#include "../storage/fileloader_archive.hh"
+#include "../render/renderer.hh"
+#include "scenemanager.hh"
+#include "../audio/songplayer.hh"
 
 #if PSXSPLASH_FEATURE_STREAMING
-#include "../streamreader.hh"
+#include "../storage/streamreader.hh"
 #endif
 
 using namespace psyqo::trig_literals;

@@ -1,9 +1,9 @@
-#include "../luaapi.hh"
-#include "../camera.hh"
-#include "../gtemath.hh"
-#include "../luautility.hh"
-#include "../scenemanager.hh"
-#include "../screenfx.hh"
+#include "luaapi.hh"
+#include "../scene/camera.hh"
+#include "../math/gtemath.hh"
+#include "../lua/luautility.hh"
+#include "../scene/scenemanager.hh"
+#include "../effects/screenfx.hh"
 #include "helpers.hh"
 
 #include <psyqo/atan2.hh>

@@ -1,5 +1,5 @@
 // Host tests for an agent's walk and for onTargetReached on a followed actor
-// (src/agentmath.hh), compiled natively.
+// (src/world/agentmath.hh), compiled natively.
 //
 // follow() runs the agent tick's follow step on one axis: track the separation,
 // park and arrive within the stop distance, else step toward the actor. An agent
@@ -10,7 +10,7 @@
 
 #include <initializer_list>
 
-#include "agentmath.hh"
+#include "world/agentmath.hh"
 
 #include "testing.hh"
 

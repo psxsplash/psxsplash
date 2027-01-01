@@ -1,4 +1,4 @@
-#include "../fade.hh"
+#include "../effects/fade.hh"
 #include "internal.hh"
 
 #include <psyqo/primitives/control.hh>

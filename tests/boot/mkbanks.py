@@ -8,7 +8,7 @@ clip, `tone`: 1.5 s of square wave at 44100 Hz written straight as SPU ADPCM
 (filter 0, so every nibble is a sample), 441 Hz in `pre` and 882 Hz in `swap`.
 `pre` goes on the preload list after the scene .SPU's clips; `swap` is loaded
 by the script. Bank files are named upper-case, as the engine asks for them.
-File layouts: src/soundbank.hh.
+File layouts: src/audio/soundbank.hh.
 """
 import os
 import struct

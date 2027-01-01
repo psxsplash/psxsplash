@@ -1,4 +1,4 @@
-// Host tests for the tilemap math (src/tilemath.cpp), compiled natively.
+// Host tests for the tilemap math (src/sprites/tilemath.cpp), compiled natively.
 //
 // Rendering a tilemap needs a PlayStation. Deciding which tile a pixel is in,
 // whether that tile is a wall, and where a tile's centre lands does not — and
@@ -6,7 +6,7 @@
 // off-by-one at the map edge, a walkable test that reads out of bounds. All of
 // it is checkable here instead of by walking a character into a wall on hardware.
 
-#include "tilemath.hh"
+#include "sprites/tilemath.hh"
 
 #include "testing.hh"
 

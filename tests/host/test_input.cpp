@@ -1,12 +1,12 @@
 // Host tests for player numbering, device classification, button masks, mouse
-// motion and the motor command (src/inputmap.hh), compiled natively.
+// motion and the motor command (src/input/inputmap.hh), compiled natively.
 //
 // The pad values are the ones psyqo's AdvancedPad reads from PCSX-Redux with a
 // multitap and a mouse: a mouse's button halfword is FCFFh idle, F4FFh with the
 // left button and F8FFh with the right; its motion halfword FB7Fh is dx 7Fh,
 // dy FBh (-5).
 
-#include "inputmap.hh"
+#include "input/inputmap.hh"
 
 #include "testing.hh"
 

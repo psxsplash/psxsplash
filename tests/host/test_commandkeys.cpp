@@ -1,11 +1,11 @@
 // Host tests for command tracks in cutscenes and animations: the shared
-// firing window (src/commandkeys.hh fireCommandKeys) and the room and Lua
+// firing window (src/cutscene/commandkeys.hh fireCommandKeys) and the room and Lua
 // event keys built on it, compiled natively.
 
 #include <stdio.h>
 #include <string.h>
 
-#include "commandkeys.hh"
+#include "cutscene/commandkeys.hh"
 
 #include "testing.hh"
 

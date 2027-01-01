@@ -3,22 +3,22 @@ TYPE = ps-exe
 
 SRCS = \
 src/main.cpp \
-src/renderer.cpp \
+src/render/renderer.cpp \
 src/render/triangles.cpp \
 src/render/clip.cpp \
 src/render/fog.cpp \
 src/render/rooms.cpp \
-src/palettecycler.cpp \
-src/screenfx.cpp \
-src/splashpack.cpp \
-src/camera.cpp \
-src/screenmode.cpp \
-src/worldcollision.cpp \
-src/navregion.cpp \
-src/random.cpp\
-src/luautility.cpp\
-src/lua.cpp \
-src/luaapi.cpp \
+src/effects/palettecycler.cpp \
+src/effects/screenfx.cpp \
+src/scene/splashpack.cpp \
+src/scene/camera.cpp \
+src/core/screenmode.cpp \
+src/world/worldcollision.cpp \
+src/world/navregion.cpp \
+src/math/random.cpp\
+src/lua/luautility.cpp\
+src/lua/lua.cpp \
+src/luaapi/luaapi.cpp \
 src/luaapi/helpers.cpp \
 src/luaapi/actor.cpp \
 src/luaapi/entity.cpp \
@@ -32,23 +32,23 @@ src/luaapi/scene.cpp \
 src/luaapi/persist.cpp \
 src/luaapi/interact.cpp \
 src/luaapi/player.cpp \
-src/isqrt.cpp \
-src/luadebug.cpp \
-src/scenemanager.cpp \
+src/math/isqrt.cpp \
+src/debug/luadebug.cpp \
+src/scene/scenemanager.cpp \
 src/scene/sceneinit.cpp \
 src/scene/sceneload.cpp \
 src/scene/sceneevents.cpp \
 src/scene/sceneperfmap.cpp \
-src/fileloader.cpp \
-src/audiomanager.cpp \
-src/reverb.cpp \
-src/controls.cpp \
-src/profiler.cpp \
-src/bvh.cpp \
-src/memoverlay.cpp \
-src/spawnpool.cpp \
-src/musicmanager.cpp \
-src/psexetag.cpp
+src/storage/fileloader.cpp \
+src/audio/audiomanager.cpp \
+src/audio/reverb.cpp \
+src/input/controls.cpp \
+src/debug/profiler.cpp \
+src/world/bvh.cpp \
+src/debug/memoverlay.cpp \
+src/scene/spawnpool.cpp \
+src/audio/musicmanager.cpp \
+src/core/psexetag.cpp
 
 # FEATURES     → Engine subsystems to compile in (see src/features.hh), space or
 #                comma separated. Unset builds all of them. SplashEdit passes
@@ -71,24 +71,24 @@ ifneq ($(filter particles,$(FEATURES)),)
 override FEATURES += sprites
 endif
 
-FEATURE_SRCS_bootlogo = src/bootlogo.cpp
+FEATURE_SRCS_bootlogo = src/ui/bootlogo.cpp
 FEATURE_SRCS_agents = src/scene/sceneagents.cpp src/luaapi/agent.cpp
-FEATURE_SRCS_net = src/sio1.cpp src/pcdrvsocket.cpp src/netlink.cpp src/nettest.cpp src/networkmanager.cpp src/luatableserializer.cpp src/luaapi/net.cpp
-FEATURE_SRCS_ui = src/uisystem.cpp src/ui/uirender.cpp src/ui/uianim.cpp src/loadingscreen.cpp src/luaapi/ui.cpp
-FEATURE_SRCS_sprites = src/spritesystem.cpp src/spritemath.cpp src/tilesystem.cpp src/tilemath.cpp src/luaapi/sprite.cpp src/luaapi/tile.cpp
-FEATURE_SRCS_skin = src/skinmesh.cpp src/skinpose.cpp src/render/skinned.cpp src/luaapi/skinnedanim.cpp
-FEATURE_SRCS_cutscene = src/cutscene.cpp src/interpolation.cpp src/animation.cpp src/luaapi/cutscene.cpp
-FEATURE_SRCS_lights = src/lightmath.cpp src/render/lights.cpp src/luaapi/light.cpp
-FEATURE_SRCS_streaming = src/streamreader.cpp src/streamselftest.cpp src/worldstreamer.cpp src/streamplanner.cpp
-FEATURE_SRCS_memcard = src/memorycardmanager.cpp src/luatableserializer.cpp src/luaapi/memcard.cpp
-FEATURE_SRCS_collision = src/collision.cpp src/luaapi/collision.cpp
-FEATURE_SRCS_shadows = src/shadowrender.cpp
+FEATURE_SRCS_net = src/net/sio1.cpp src/net/pcdrvsocket.cpp src/net/netlink.cpp src/net/nettest.cpp src/net/networkmanager.cpp src/lua/luatableserializer.cpp src/luaapi/net.cpp
+FEATURE_SRCS_ui = src/ui/uisystem.cpp src/ui/uirender.cpp src/ui/uianim.cpp src/ui/loadingscreen.cpp src/luaapi/ui.cpp
+FEATURE_SRCS_sprites = src/sprites/spritesystem.cpp src/sprites/spritemath.cpp src/sprites/tilesystem.cpp src/sprites/tilemath.cpp src/luaapi/sprite.cpp src/luaapi/tile.cpp
+FEATURE_SRCS_skin = src/mesh/skinmesh.cpp src/mesh/skinpose.cpp src/render/skinned.cpp src/luaapi/skinnedanim.cpp
+FEATURE_SRCS_cutscene = src/cutscene/cutscene.cpp src/cutscene/interpolation.cpp src/cutscene/animation.cpp src/luaapi/cutscene.cpp
+FEATURE_SRCS_lights = src/math/lightmath.cpp src/render/lights.cpp src/luaapi/light.cpp
+FEATURE_SRCS_streaming = src/storage/streamreader.cpp src/storage/streamselftest.cpp src/storage/worldstreamer.cpp src/storage/streamplanner.cpp
+FEATURE_SRCS_memcard = src/storage/memorycardmanager.cpp src/lua/luatableserializer.cpp src/luaapi/memcard.cpp
+FEATURE_SRCS_collision = src/world/collision.cpp src/luaapi/collision.cpp
+FEATURE_SRCS_shadows = src/effects/shadowrender.cpp
 FEATURE_SRCS_shine = src/render/shine.cpp
-FEATURE_SRCS_terrain = src/terrain.cpp src/terrainrender.cpp
-FEATURE_SRCS_movie = src/movieplayer.cpp src/movietexture.cpp src/srt.cpp src/scene/scenemovie.cpp src/luaapi/movie.cpp
-FEATURE_SRCS_backgrounds = src/backgroundsystem.cpp src/backgroundmath.cpp src/luaapi/background.cpp
-FEATURE_SRCS_particles = src/particlesystem.cpp src/luaapi/particles.cpp
-FEATURE_SRCS_music = src/songplayer.cpp third_party/nugget/players/xmplayer/xmplayer.c src/luaapi/music.cpp
+FEATURE_SRCS_terrain = src/mesh/terrain.cpp src/mesh/terrainrender.cpp
+FEATURE_SRCS_movie = src/movie/movieplayer.cpp src/movie/movietexture.cpp src/movie/srt.cpp src/scene/scenemovie.cpp src/luaapi/movie.cpp
+FEATURE_SRCS_backgrounds = src/sprites/backgroundsystem.cpp src/sprites/backgroundmath.cpp src/luaapi/background.cpp
+FEATURE_SRCS_particles = src/effects/particlesystem.cpp src/luaapi/particles.cpp
+FEATURE_SRCS_music = src/audio/songplayer.cpp third_party/nugget/players/xmplayer/xmplayer.c src/luaapi/music.cpp
 
 SRCS += $(sort $(foreach f,$(FEATURES),$(FEATURE_SRCS_$(f))))
 
@@ -97,7 +97,7 @@ CPPFLAGS += $(foreach f,$(ALL_FEATURES),-DPSXSPLASH_FEATURE_$(call feature_uc,$(
 
 # Files come from one psyqo-paths archive in a Redux `authoring` image
 # (tools/mkdisc.py), read from the drive, or over PCdrv as psxsplash.bin when
-# there is no disc (src/fileloader_archive.hh).
+# there is no disc (src/storage/fileloader_archive.hh).
 
 # MEMOVERLAY=1  → Enable runtime heap/RAM usage overlay
 ifeq ($(MEMOVERLAY),1)
@@ -171,7 +171,7 @@ include third_party/nugget/psyqo/psyqo.mk
 
 # The renderer's per-triangle code runs faster at -O2 than at -Os on a real
 # PS1 (about 15% less render time on a courtyard walk), for 13 KB of code.
-src/renderer.o $(patsubst %.cpp,%.o,$(filter src/render/%,$(SRCS))): CPPFLAGS += -O2
+$(patsubst %.cpp,%.o,$(filter src/render/%,$(SRCS))): CPPFLAGS += -O2
 
 # Redirect Lua's allocator through our OOM-guarded wrapper
 LDFLAGS := $(subst luaI_realloc=libc_realloc,luaI_realloc=lua_oom_realloc,$(LDFLAGS))

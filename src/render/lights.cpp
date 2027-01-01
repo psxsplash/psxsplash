@@ -1,6 +1,6 @@
-#include "../facing.hh"
-#include "../gtemath.hh"
-#include "../lightgte.hh"
+#include "facing.hh"
+#include "../math/gtemath.hh"
+#include "lightgte.hh"
 #include "internal.hh"
 
 #include <psyqo/alloc.h>

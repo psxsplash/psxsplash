@@ -1,11 +1,11 @@
-// Host tests for the video mode table (src/screenmode.hh/.cpp), compiled natively.
+// Host tests for the video mode table (src/core/screenmode.hh/.cpp), compiled natively.
 //
 // Every place that used to assume 320x240 (projection centre, UI anchors, tile
 // culling, overlay corners) now reads currentScreen(); these pin down what a
 // scene's videoMode byte turns into and that the field of view survives the
 // switch to 480 lines.
 
-#include "screenmode.hh"
+#include "core/screenmode.hh"
 
 #include "testing.hh"
 
