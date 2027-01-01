@@ -321,6 +321,13 @@ script makes them longer:
     BOOT_DOFILE=tests/boot/textalign_look.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-textalign 'BOOT OK: text alignment'
     build/cli/splashpack-cli build tests/boot/scene/textalign.scene -o <dir>
 
+`fixture-loadinglanguage/` goes back and forth between two scenes with a loading screen, each time in the
+next language. `loadinglanguage_look.lua` measures the texts on each loading screen: they have a length of
+their own in every language, and one language has none and shows the default's:
+
+    BOOT_DOFILE=tests/boot/loadinglanguage_look.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-loadinglanguage 'BOOT OK: loading language'
+    tests/boot/scene/mkloadinglanguage.py build/cli/splashpack-cli tests/boot/fixture-loadinglanguage
+
 `fixture-uitriangle/` has a canvas of Triangle elements: flat, gouraud, textured, half-blended, one off
 the screen's left edge and one hidden. Its script checks their type (5), rect, colour and visibility,
 that a stretched box keeps its size when UI.SetPosition moves it,

@@ -11,11 +11,14 @@ namespace psxsplash {
 
 // Loader pack binary layout version this build understands. Must match
 // PSXLoaderPackWriter.LOADER_PACK_VERSION on the toolchain side.
-static constexpr uint16_t kLoaderPackVersion = 2;
+// Version 3 puts the texts in the other languages behind the header; a pack
+// without any is still written as 2.
+static constexpr uint16_t kLoaderPackVersion = 3;
+static constexpr uint16_t kLoaderPackOldestVersion = 2;
 
 struct LoaderPackHeader {
     char magic[2];       // "LP"
-    uint16_t version;    // 2
+    uint16_t version;    // 2 or 3
     uint8_t fontCount;
     uint8_t canvasCount; // always 1
     uint16_t resW;
@@ -25,6 +28,16 @@ struct LoaderPackHeader {
     uint32_t tableOffset;
 };
 static_assert(sizeof(LoaderPackHeader) == 16, "LoaderPackHeader must be 16 bytes");
+
+// From version 3 on a uint32_t follows the header: the absolute offset of this
+// record. Behind it, for each text: a uint32_t, its element's index in the
+// canvas, and languageCount - 1 offsets of its text in languages 2, 3...
+// The element itself carries language 1.
+struct LoaderPackLanguages {
+    uint16_t languageCount;
+    uint16_t textCount;
+};
+static_assert(sizeof(LoaderPackLanguages) == 4, "LoaderPackLanguages must be 4 bytes");
 
 struct LoaderPackAtlas {
     uint32_t pixelDataOffset; // absolute offset in file
@@ -47,7 +60,7 @@ static_assert(sizeof(LoaderPackClut) == 12, "LoaderPackClut must be 12 bytes");
 // a black screen.
 class LoadingScreen {
 public:
-    bool load(psyqo::GPU&, psyqo::Font<>&, int) { return false; }
+    bool load(psyqo::GPU&, psyqo::Font<>&, int, int) { return false; }
     void renderInitialAndFree(psyqo::GPU&) {}
     void updateProgress(psyqo::GPU&, uint8_t) {}
     bool isActive() const { return false; }
@@ -60,7 +73,9 @@ public:
     /// @param gpu       GPU reference for rendering.
     /// @param systemFont  System font used if no custom font for text.
     /// @param sceneIndex  Scene index to derive the filename (scene_N.loading).
-    bool load(psyqo::GPU& gpu, psyqo::Font<>& systemFont, int sceneIndex);
+    /// @param language    The language its texts are shown in, from 1. One the
+    ///                    pack does not have shows the first.
+    bool load(psyqo::GPU& gpu, psyqo::Font<>& systemFont, int sceneIndex, int language);
 
     /// Render all loading screen elements to BOTH framebuffers,
     /// then FREE all loaded data. After this, only updateProgress works.
@@ -98,6 +113,9 @@ private:
 
     /// Upload atlas/CLUT data to VRAM.
     void uploadTextures(psyqo::GPU& gpu);
+
+    /// Put the texts of a language from 2 on in place of the first's.
+    void applyLanguage(int language);
 
     /// Find the "loading" progress bar element and cache its layout.
     void findProgressBar();
