@@ -2,6 +2,7 @@
 
 // What the files of src/luaapi share.
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include <psyqo-lua/lua.hh>
@@ -43,5 +44,8 @@ psyqo::Matrix33 RotationFromPiUnits(psyqo::FixedPoint<12> x, psyqo::FixedPoint<1
 // Entity.SetRotationY and Scene.Spawn's rotation: the angle arrives in 20.12
 // and the matrix wants a FixedPoint<10> Angle.
 void setRotationY(GameObject* go, psyqo::FixedPoint<12> fp12);
+
+// The disc holds MOVIES/<NAME>.STR and MUSIC/<NAME>.XMP, so a name is what an ISO 9660 file name can be.
+bool copyDiscName(const char* name, char* out, size_t size);
 
 }  // namespace psxsplash

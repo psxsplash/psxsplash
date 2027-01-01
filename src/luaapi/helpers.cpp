@@ -55,4 +55,16 @@ void setRotationY(GameObject* go, psyqo::FixedPoint<12> fp12) {
         psyqo::SoftMath::generateRotationMatrix33(angle, psyqo::SoftMath::Axis::Y, s_trig));
 }
 
+bool copyDiscName(const char* name, char* out, size_t size) {
+    size_t i = 0;
+    for (; name[i]; i++) {
+        char c = name[i];
+        if (c >= 'a' && c <= 'z') c = char(c - 'a' + 'A');
+        if (i + 1 >= size || !((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_')) return false;
+        out[i] = c;
+    }
+    out[i] = 0;
+    return i > 0;
+}
+
 }  // namespace psxsplash
