@@ -419,7 +419,7 @@ void psxsplash::Controls::HandleControls(psyqo::Vec3 &playerPosition, psyqo::Ang
                              (sprintBinding & m_currentButtons) != 0, moving, m_wasMoving);
     m_wasMoving = moving;
 
-    psyqo::FixedPoint<12> speed = m_sprinting ? m_sprintSpeed : m_moveSpeed;
+    const int32_t speed16 = m_sprinting ? m_sprintSpeed16 : m_moveSpeed16;
 
     // dt12 is 4.12 fixed-point: 4096 = one 30fps frame.
     // All motion scaling uses (expr * dt12) >> 12 to replace the old integer multiply.
@@ -441,7 +441,7 @@ void psxsplash::Controls::HandleControls(psyqo::Vec3 &playerPosition, psyqo::Ang
     if (moving) {
         int32_t dx, dz;
         const psyqo::Angle yaw = moveYaw ? *moveYaw : playerRotationY;
-        movemath::walk(walkX, walkY, speed.value, dt12, s_trig.sin(yaw).value, s_trig.cos(yaw).value, m_walkCarry, dx,
+        movemath::walk(walkX, walkY, speed16, dt12, s_trig.sin(yaw).value, s_trig.cos(yaw).value, m_walkCarry, dx,
                        dz);
         playerPosition.x.value += dx;
         playerPosition.z.value += dz;
@@ -451,7 +451,7 @@ void psxsplash::Controls::HandleControls(psyqo::Vec3 &playerPosition, psyqo::Ang
 
     if (freecam) {
         psyqo::FixedPoint<12> dtSpeed;
-        dtSpeed.value = (int32_t)(((int64_t)speed.value * dt12) >> 12);
+        dtSpeed.value = (int32_t)(((int64_t)speed16 * dt12) >> (12 + movemath::SPEED_SHIFT));
         if (held(psyqo::AdvancedPad::Button::L1)) {
             playerPosition.y += dtSpeed;
         }

@@ -306,7 +306,7 @@ namespace psxsplash {
                 agent.targetArrived = false;
             }
 
-            if (agent.moveSpeed.value == 0) agent.moveSpeed = m_defaultAgentMoveSpeed;
+            if (agent.moveSpeed16 == 0) agent.moveSpeed16 = m_defaultAgentMoveSpeed16;
             if (agent.stopDistance.value == 0) agent.stopDistance = m_defaultAgentStopDistance;
             return true;
         }
@@ -354,14 +354,14 @@ namespace psxsplash {
             auto* agent = ensureAgent(actorId);
             if (!agent) return false;
             agent->flags |= AGENT_FLAG_REGISTERED;
-            agent->moveSpeed.value = toUFixed16(speed);
+            agent->moveSpeed16 = toUFixed16(speed) << movemath::SPEED_SHIFT;
             return true;
         }
         psyqo::FixedPoint<12> getActorMoveSpeed(uint16_t actorId) const {
             psyqo::FixedPoint<12> speed;
             if (actorId >= m_agentStates.size()) return speed;
             auto* agent = findAgent(actorId);
-            speed.value = agent ? agent->moveSpeed.value : m_defaultAgentMoveSpeed.value;
+            speed.value = movemath::wholeSpeed(agent ? agent->moveSpeed16 : m_defaultAgentMoveSpeed16);
             return speed;
         }
         bool getActorTarget(uint16_t actorId, uint16_t& outTargetActor) const {
@@ -929,7 +929,7 @@ namespace psxsplash {
             uint16_t stateTimer       = 0;   // frames in current state
             uint16_t alertCountdown   = 0;   // frames until onTargetLost fires
             // ---- Movement tuning ----
-            psyqo::FixedPoint<12, uint16_t> moveSpeed    = 0;
+            int32_t  moveSpeed16      = 0;   // sixteenths of a raw unit per frame
             psyqo::FixedPoint<12, uint16_t> stopDistance = 0;
             uint16_t carryX = 0;  // what agentmath::step has left below one unit
             uint16_t carryZ = 0;
@@ -1028,7 +1028,7 @@ namespace psxsplash {
         }
         AgentRuntimeState* ensureAgent(uint16_t actorId);
         void freeAgentStates();
-        psyqo::FixedPoint<12, uint16_t> m_defaultAgentMoveSpeed = 0;
+        int32_t m_defaultAgentMoveSpeed16 = 0;
         psyqo::FixedPoint<12, uint16_t> m_defaultAgentStopDistance = 0;
     };
 }  // namespace psxsplash

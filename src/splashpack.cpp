@@ -53,7 +53,10 @@ struct SPLASHPACKFileHeader {
     uint16_t sceneLuaFileIndex;
     uint16_t bvhNodeCount;
     uint16_t bvhTriangleRefCount;
-    uint16_t sceneType;
+    uint8_t sceneType;
+    // What moveSpeed (low 4 bits) and sprintSpeed (high 4) were rounded by, in
+    // sixteenths (movemath::speed16). Was the high byte of sceneType, always 0.
+    uint8_t speed16;
     uint16_t triggerBoxCount;
     uint16_t worldCollisionMeshCount;
     // The scene's starting projection H (Camera.SetH), authored for 240 lines,
@@ -248,8 +251,8 @@ void SplashPackLoader::LoadSplashpack(uint8_t *data, SplashpackSceneSetup &setup
     setup.playerStartRotation = header->playerStartRot;
     setup.playerHeight = header->playerHeight;
     
-    setup.moveSpeed.value = header->moveSpeed;
-    setup.sprintSpeed.value = header->sprintSpeed;
+    setup.moveSpeed16 = movemath::speed16(header->moveSpeed, header->speed16);
+    setup.sprintSpeed16 = movemath::speed16(header->sprintSpeed, header->speed16 >> 4);
     if (header->version >= 33) {
         setup.turnSpeed = header->turnSpeed;
         setup.sprintMode = header->sprintMode == 1 ? playeractions::SprintMode::Toggle : playeractions::SprintMode::Hold;

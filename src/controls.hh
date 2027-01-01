@@ -114,10 +114,15 @@ class Controls {
     void SettleButtons();
     
     /// Set movement speeds from splashpack data (call once after scene load)
-    void setMoveSpeed(psyqo::FixedPoint<12, uint16_t> speed) { m_moveSpeed.value = speed.value; }
-    void setSprintSpeed(psyqo::FixedPoint<12, uint16_t> speed) { m_sprintSpeed.value = speed.value; }
-    psyqo::FixedPoint<12> moveSpeed() const { return m_moveSpeed; }
-    psyqo::FixedPoint<12> sprintSpeed() const { return m_sprintSpeed; }
+    void setMoveSpeed(psyqo::FixedPoint<12, uint16_t> speed) { m_moveSpeed16 = speed.value << movemath::SPEED_SHIFT; }
+    void setSprintSpeed(psyqo::FixedPoint<12, uint16_t> speed) { m_sprintSpeed16 = speed.value << movemath::SPEED_SHIFT; }
+    /// The pack's speeds, in sixteenths of a raw unit per frame.
+    void setSpeeds16(int32_t move, int32_t sprint) {
+        m_moveSpeed16 = move;
+        m_sprintSpeed16 = sprint;
+    }
+    psyqo::FixedPoint<12> moveSpeed() const { return wholeSpeed(m_moveSpeed16); }
+    psyqo::FixedPoint<12> sprintSpeed() const { return wholeSpeed(m_sprintSpeed16); }
 
     /// Turn and look speed at full stick, in fp12 pi-units per 30fps frame;
     /// 0 restores the default.
@@ -294,8 +299,11 @@ class Controls {
     int64_t m_pitchCarry = 0;
 
     // Configurable movement speeds (set from splashpack, or defaults)
-    psyqo::FixedPoint<12> m_moveSpeed = 0.002_fp;
-    psyqo::FixedPoint<12> m_sprintSpeed = 0.01_fp;
+    int32_t m_moveSpeed16 = 8 << movemath::SPEED_SHIFT;
+    int32_t m_sprintSpeed16 = 41 << movemath::SPEED_SHIFT;
+    static psyqo::FixedPoint<12> wholeSpeed(int32_t speed16) {
+        return {movemath::wholeSpeed(speed16), psyqo::FixedPoint<12>::RAW};
+    }
 
     // Cached motor values for independent track control
     uint8_t m_motorSmallCache = 0;

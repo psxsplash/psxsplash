@@ -278,6 +278,12 @@ script checks where the player is, `GetMoveDirection`, `IsGrounded` and how high
     BOOT_DOFILE=tests/boot/pad/moveyaw_walk.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 180 tests/boot/fixture-moveyaw 'BOOT OK: moveyaw'
     build/cli/splashpack-cli export tests/boot/scene/moveyaw.scene -o tests/boot/fixture-moveyaw/scene_0.splashpack
 
+`fixture-speeds/` walks the player (`pad/speeds_walk.lua` holds Up) and an agent, both set to 1 m/s. That is
+1.37 raw units a frame, so a pack with whole units alone would walk them at 0.73 m/s. Both must go 3 m in 3 s:
+
+    BOOT_DOFILE=tests/boot/pad/speeds_walk.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 180 tests/boot/fixture-speeds 'BOOT OK: speeds'
+    build/cli/splashpack-cli export tests/boot/scene/speeds.scene -o tests/boot/fixture-speeds/scene_0.splashpack
+
 `fixture-platform/` has a box with a platform collider on the floor. `pad/platform_jump.lua` walks the
 player against it, jumps onto it, walks off its side, walks back against that side and jumps too short:
 

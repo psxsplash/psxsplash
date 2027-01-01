@@ -44,7 +44,7 @@ int64_t floorDiv(int64_t num, int shift) { return num >> shift; }
 
 TEST(opposite_directions_walk_the_same_distance) {
     // The reported case: D-pad at +-127, the courtyard's 4-unit speed, facing +Z.
-    for (int32_t speed : {4, 5, 41, 410}) {
+    for (int32_t speed : {7, 22, 4 * 16, 5 * 16, 41 * 16, 410 * 16}) {
         Walked r = walkFor(21, 127, 0, speed, 0, 4096), l = walkFor(21, -127, 0, speed, 0, 4096);
         Walked f = walkFor(21, 0, -127, speed, 0, 4096), b = walkFor(21, 0, 127, speed, 0, 4096);
         CHECK(llabs(r.x + l.x) <= 1);
@@ -92,10 +92,34 @@ TEST(walk_directions_match_the_facing) {
 TEST(largest_inputs_do_not_overflow) {
     Carry c;
     int32_t dx, dz;
-    walk(-128, -128, 65535, 16384, 4096, 4096, c, dx, dz);
-    // Forward and left strafe cancel in X and add in Z: 128 * 65535 * 16384 * 4096 * 2 / 2^31.
+    walk(-128, -128, 65535 * 16, 16384, 4096, 4096, c, dx, dz);
+    // Forward and left strafe cancel in X and add in Z: 128 * 65535 * 16 * 16384 * 4096 * 2 / 2^35.
     CHECK_EQ(dx, 0);
-    CHECK_EQ(dz, (int64_t)128 * 65535 * 16384 * 4096 * 2 >> MOVE_SHIFT);
+    CHECK_EQ(dz, (int64_t)128 * 65535 * 16 * 16384 * 4096 * 2 >> MOVE_SHIFT);
+}
+
+TEST(pack_speeds_keep_their_sixteenths) {
+    // 1.0 m/s at GTE scaling 100 is 1.365 raw units a frame: whole 1, and 6 sixteenths.
+    CHECK_EQ(speed16(1, 6), 22);
+    CHECK_EQ(speed16(3, 0xFC), 44);  // rounded up by 4; the other speed's bits are above
+    CHECK_EQ(speed16(0, 7), 7);      // 0.3 m/s: not 0, which means unset
+    CHECK_EQ(speed16(0, 15), 0);
+    CHECK_EQ(speed16(4, 0), 64);  // an older pack
+    CHECK_EQ(speed16(65535, 7), 65535 * 16 + 7);
+    for (int32_t s = 0; s < 300; s++) {
+        const int32_t whole = wholeSpeed(s);
+        CHECK(s - whole * 16 >= -8 && s - whole * 16 <= 7);
+        CHECK_EQ(speed16(static_cast<uint16_t>(whole), static_cast<unsigned>(s - whole * 16)), s);
+    }
+    // A second of walking at 1.0 m/s is 41 units, one metre; whole units made it 30.
+    Carry c;
+    int32_t z = 0;
+    for (int i = 0; i < 30; i++) {
+        int32_t dx, dz;
+        walk(0, -128, speed16(1, 6), 4096, 0, 4096, c, dx, dz);
+        z += dz;
+    }
+    CHECK_EQ(z, 41);
 }
 
 TEST(turning_left_and_right_turn_the_same_angle) {
