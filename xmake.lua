@@ -22,7 +22,7 @@ local feature_srcs = {
     lights = {"src/lightmath.cpp"},
     streaming = {"src/streamreader.cpp", "src/streamselftest.cpp", "src/worldstreamer.cpp",
                  "src/streamplanner.cpp"},
-    memcard = {"src/memorycardmanager.cpp", "src/luatableserializer.cpp"},
+    memcard = {"src/memorycardmanager.cpp", "src/luatableserializer.cpp", "src/luaapi/memcard.cpp"},
     collision = {"src/collision.cpp"},
     shadows = {"src/shadowrender.cpp"},
     movie = {"src/movieplayer.cpp", "src/movietexture.cpp", "src/srt.cpp"},
@@ -97,7 +97,8 @@ for _, variant in ipairs(variants) do
                   "src/worldcollision.cpp", "src/navregion.cpp", "src/random.cpp", "src/luautility.cpp",
                   "src/lua.cpp", "src/luaapi.cpp",
                   "src/luaapi/helpers.cpp", "src/luaapi/actor.cpp", "src/luaapi/entity.cpp", "src/luaapi/vec3.cpp",
-                  "src/luaapi/input.cpp",
+                  "src/luaapi/input.cpp", "src/luaapi/camera.cpp", "src/luaapi/audio.cpp", "src/luaapi/debug.cpp",
+                  "src/luaapi/math.cpp", "src/luaapi/scene.cpp", "src/luaapi/persist.cpp",
                   "src/isqrt.cpp", "src/luadebug.cpp", "src/scenemanager.cpp", "src/fileloader.cpp",
                   "src/audiomanager.cpp", "src/reverb.cpp", "src/controls.cpp", "src/profiler.cpp", "src/bvh.cpp",
                   "src/memoverlay.cpp", "src/spawnpool.cpp", "src/musicmanager.cpp", "src/psexetag.cpp")

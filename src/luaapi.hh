@@ -81,6 +81,17 @@ private:
     static void RegisterEntity(psyqo::Lua& L);
     static void RegisterVec3(psyqo::Lua& L);
     static void RegisterInput(psyqo::Lua& L);
+    static void RegisterCamera(psyqo::Lua& L);
+    static void RegisterScreen(psyqo::Lua& L);
+    static void RegisterAudio(psyqo::Lua& L);
+    static void RegisterDebug(psyqo::Lua& L);
+    static void RegisterConvert(psyqo::Lua& L);
+    static void RegisterMath(psyqo::Lua& L);
+    static void RegisterRandom(psyqo::Lua& L);
+    static void RegisterScene(psyqo::Lua& L);
+    static void RegisterRoom(psyqo::Lua& L);
+    static void RegisterPersist(psyqo::Lua& L);
+    static void RegisterMemCard(psyqo::Lua& L);
 
     // ========================================================================
     // SPRITE API - 2D sprites (screen-space), authored sheets + animations

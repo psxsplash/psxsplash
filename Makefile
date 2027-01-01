@@ -20,6 +20,12 @@ src/luaapi/actor.cpp \
 src/luaapi/entity.cpp \
 src/luaapi/vec3.cpp \
 src/luaapi/input.cpp \
+src/luaapi/camera.cpp \
+src/luaapi/audio.cpp \
+src/luaapi/debug.cpp \
+src/luaapi/math.cpp \
+src/luaapi/scene.cpp \
+src/luaapi/persist.cpp \
 src/isqrt.cpp \
 src/luadebug.cpp \
 src/scenemanager.cpp \
@@ -64,7 +70,7 @@ FEATURE_SRCS_skin = src/skinmesh.cpp src/skinpose.cpp
 FEATURE_SRCS_cutscene = src/cutscene.cpp src/interpolation.cpp src/animation.cpp
 FEATURE_SRCS_lights = src/lightmath.cpp
 FEATURE_SRCS_streaming = src/streamreader.cpp src/streamselftest.cpp src/worldstreamer.cpp src/streamplanner.cpp
-FEATURE_SRCS_memcard = src/memorycardmanager.cpp src/luatableserializer.cpp
+FEATURE_SRCS_memcard = src/memorycardmanager.cpp src/luatableserializer.cpp src/luaapi/memcard.cpp
 FEATURE_SRCS_collision = src/collision.cpp
 FEATURE_SRCS_shadows = src/shadowrender.cpp
 FEATURE_SRCS_terrain = src/terrain.cpp src/terrainrender.cpp
