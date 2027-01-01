@@ -1,8 +1,8 @@
-// Host tests for the Triangle canvas element's arithmetic (src/uitriangle.hh)
-// and the GPU words it draws with (src/uitriangledraw.hh), compiled natively.
+// Host tests for the Triangle canvas element's arithmetic (src/ui/uitriangle.hh)
+// and the GPU words it draws with (src/ui/uitriangledraw.hh), compiled natively.
 
-#include "uitriangle.hh"
-#include "uitriangledraw.hh"
+#include "ui/uitriangle.hh"
+#include "ui/uitriangledraw.hh"
 
 #include <string.h>
 

@@ -1,4 +1,4 @@
-// Host tests for the player's vertical motion (src/jumpmath.hh), compiled natively.
+// Host tests for the player's vertical motion (src/world/jumpmath.hh), compiled natively.
 //
 // The pack values are made the way both exporters make them: jump velocity
 // sqrt(2 g h) / gte * 4096 per second, gravity g / gte * 4096 per second^2.
@@ -7,7 +7,7 @@
 #include <math.h>
 #include <stdio.h>
 
-#include "jumpmath.hh"
+#include "world/jumpmath.hh"
 
 #include "testing.hh"
 

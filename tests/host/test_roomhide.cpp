@@ -1,9 +1,9 @@
-// Host tests for the point-in-room test (src/roommath.hh): which room an
+// Host tests for the point-in-room test (src/render/roommath.hh): which room an
 // object's position lies in, and whether Room.SetVisible(room, false) hides
 // it, and the Room.SetVisible state bookkeeping (hidden / forced counts).
 // The renderer uses it for the moving and skinned object passes.
 
-#include "roommath.hh"
+#include "render/roommath.hh"
 
 #include "testing.hh"
 

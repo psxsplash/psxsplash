@@ -1,4 +1,4 @@
--- One object with two versions (src/lodmath.hh): red, blue from 10 m, nothing
+-- One object with two versions (src/mesh/lodmath.hh): red, blue from 10 m, nothing
 -- from 20 m. Shows, 40 updates each: red, blue with the camera moved, nothing
 -- with the object turned edge on, blue turned back, nothing past 20 m, red,
 -- blue with the object moved, nothing with it switched off.

@@ -1,7 +1,7 @@
 #include "helpers.hh"
 
-#include "../gtemath.hh"
-#include "../luaapi.hh"
+#include "../math/gtemath.hh"
+#include "luaapi.hh"
 
 #include <psyqo/gte-math.hh>
 #include <psyqo/soft-math.hh>

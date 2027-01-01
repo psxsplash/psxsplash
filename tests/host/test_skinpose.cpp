@@ -1,8 +1,8 @@
-// Host tests for the skinned-animation pose math (src/skinpose.cpp), compiled
+// Host tests for the skinned-animation pose math (src/mesh/skinpose.cpp), compiled
 // natively: the frame lerp, the crossfade from a previous clip, and the clip
 // and fade advance that SkinMesh_Tick and SkinnedAnim.Play drive.
 
-#include "skinpose.hh"
+#include "mesh/skinpose.hh"
 
 #include <math.h>
 #include <stdlib.h>

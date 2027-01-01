@@ -1,14 +1,14 @@
 // Host tests for blob shadows: the v28..v30 header size mapping
-// (src/splashpackversion.hh) and the shadow table and fade math
-// (src/shadowmath.hh), compiled natively.
+// (src/scene/splashpackversion.hh) and the shadow table and fade math
+// (src/effects/shadowmath.hh), compiled natively.
 
 #include <math.h>
 
 #include <initializer_list>
 
-#include "flatclip.hh"
-#include "shadowmath.hh"
-#include "splashpackversion.hh"
+#include "effects/flatclip.hh"
+#include "effects/shadowmath.hh"
+#include "scene/splashpackversion.hh"
 
 #include "testing.hh"
 

@@ -1,8 +1,8 @@
-// Host tests for the performance map walk (src/perfmap.hh): the perfmap.pos
+// Host tests for the performance map walk (src/debug/perfmap.hh): the perfmap.pos
 // parse and the per-pose state machine. The engine half only pins the player
 // and prints what Walk hands it.
 
-#include "perfmap.hh"
+#include "debug/perfmap.hh"
 
 #include <stdint.h>
 #include <string.h>

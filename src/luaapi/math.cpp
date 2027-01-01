@@ -1,7 +1,7 @@
-#include "../luaapi.hh"
-#include "../camera.hh"
-#include "../renderer.hh"
-#include "../scenemanager.hh"
+#include "luaapi.hh"
+#include "../scene/camera.hh"
+#include "../render/renderer.hh"
+#include "../scene/scenemanager.hh"
 #include "helpers.hh"
 
 #include <psyqo/trigonometry.hh>

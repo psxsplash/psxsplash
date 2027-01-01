@@ -10,7 +10,7 @@
 #include <psyqo/matrix.hh>
 #include <psyqo/trigonometry.hh>
 
-#include "../gameobject.hh"
+#include "../core/gameobject.hh"
 
 namespace psxsplash {
 

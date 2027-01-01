@@ -8,9 +8,9 @@
  */
 
 #include "mocktransport.hh"
-#include "netinterp.hh"
-#include "netlink.hh"
-#include "netprotocol.hh"
+#include "net/netinterp.hh"
+#include "net/netlink.hh"
+#include "net/netprotocol.hh"
 #include "simtransport.hh"
 #include "testing.hh"
 

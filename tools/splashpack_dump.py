@@ -6,7 +6,7 @@ Two jobs:
   dump    Print a pack's header and sprite tables. Answers "did the exporter
           actually write what I think it wrote?" without a console.
 
-  check   Assert that the C++ reader (src/spritesystem.cpp, src/splashpack.cpp)
+  check   Assert that the C++ reader (src/sprites/spritesystem.cpp, src/scene/splashpack.cpp)
           and the C# writer (splashedit/Runtime/PSXSceneWriter.cs) agree on the
           v22 binary layout, field for field.
 

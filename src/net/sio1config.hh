@@ -6,7 +6,7 @@
 
 #include <psyqo/hardware/sio.hh>
 
-#include "../sio1.hh"
+#include "sio1.hh"
 
 namespace {
 

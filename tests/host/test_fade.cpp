@@ -1,7 +1,7 @@
-// Host tests for the fog and edge fade arithmetic (src/fade.hh), compiled
+// Host tests for the fog and edge fade arithmetic (src/effects/fade.hh), compiled
 // natively: what renderer.cpp computes per vertex from the GTE's SZ.
 
-#include "fade.hh"
+#include "effects/fade.hh"
 
 #include "testing.hh"
 

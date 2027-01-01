@@ -1,6 +1,6 @@
-// Host tests for levels of detail (src/lodmath.hh), compiled natively.
+// Host tests for levels of detail (src/mesh/lodmath.hh), compiled natively.
 
-#include "lodmath.hh"
+#include "mesh/lodmath.hh"
 
 #include "testing.hh"
 

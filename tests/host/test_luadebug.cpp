@@ -1,8 +1,8 @@
-// Host tests for the Lua debugger's text protocol (src/luadebugmath.hh): the
+// Host tests for the Lua debugger's text protocol (src/debug/luadebugmath.hh): the
 // breakpoint list and resume command the editor writes over PCdrv, and the
 // escaping of the values the engine prints when it stops.
 
-#include "luadebugmath.hh"
+#include "debug/luadebugmath.hh"
 
 #include "testing.hh"
 

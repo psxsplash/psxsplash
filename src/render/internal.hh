@@ -9,10 +9,10 @@
 #include <psyqo/gte-registers.hh>
 #include <psyqo/trigonometry.hh>
 
-#include "../otdepth.hh"
-#include "../renderer.hh"
-#include "../scratchstack.hh"
-#include "../screenmode.hh"
+#include "otdepth.hh"
+#include "renderer.hh"
+#include "scratchstack.hh"
+#include "../core/screenmode.hh"
 
 using psxsplash::offScratchpad;
 using psxsplash::onScratchpadStack;

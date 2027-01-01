@@ -1,11 +1,11 @@
-// Host tests for the sprite math (src/spritemath.cpp), compiled natively.
+// Host tests for the sprite math (src/sprites/spritemath.cpp), compiled natively.
 //
 // The rendering needs a PlayStation. This does not — and this is where the bugs
 // actually are: off-by-one frame advances, wrap-around on a sheet's grid, and
 // yaw sectors that snap to the wrong direction. All of that is arithmetic, so
 // all of it is checkable here rather than by squinting at an emulator.
 
-#include "spritemath.hh"
+#include "sprites/spritemath.hh"
 
 #include "testing.hh"
 

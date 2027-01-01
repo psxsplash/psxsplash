@@ -20,16 +20,16 @@ CXXFLAGS ?= -std=c++20 -O1 -g -Wall -Wextra -Wno-unused-parameter -I. -I$(SRC_DI
 # touch is header-only (netprotocol.hh, ringbuffer.hh, inettransport.hh).
 # spritemath.cpp is split out of spritesystem.cpp precisely so it carries no
 # psyqo dependency and can be built natively.
-NET_SRCS    := $(SRC_DIR)/netlink.cpp
-SPRITE_SRCS := $(SRC_DIR)/spritemath.cpp
-TILE_SRCS   := $(SRC_DIR)/tilemath.cpp
-LIGHT_SRCS  := $(SRC_DIR)/lightmath.cpp isqrt_host.cpp
-STREAM_SRCS := $(SRC_DIR)/streamplanner.cpp
-SKIN_SRCS   := $(SRC_DIR)/skinpose.cpp isqrt_host.cpp
-INTERP_SRCS := $(SRC_DIR)/interpolation.cpp
-SRT_SRCS    := $(SRC_DIR)/srt.cpp
-SCREEN_SRCS := $(SRC_DIR)/screenmode.cpp
-BG_SRCS     := $(SRC_DIR)/backgroundmath.cpp
+NET_SRCS    := $(SRC_DIR)/net/netlink.cpp
+SPRITE_SRCS := $(SRC_DIR)/sprites/spritemath.cpp
+TILE_SRCS   := $(SRC_DIR)/sprites/tilemath.cpp
+LIGHT_SRCS  := $(SRC_DIR)/math/lightmath.cpp isqrt_host.cpp
+STREAM_SRCS := $(SRC_DIR)/storage/streamplanner.cpp
+SKIN_SRCS   := $(SRC_DIR)/mesh/skinpose.cpp isqrt_host.cpp
+INTERP_SRCS := $(SRC_DIR)/cutscene/interpolation.cpp
+SRT_SRCS    := $(SRC_DIR)/movie/srt.cpp
+SCREEN_SRCS := $(SRC_DIR)/core/screenmode.cpp
+BG_SRCS     := $(SRC_DIR)/sprites/backgroundmath.cpp
 
 TEST_BIN   := $(BUILD)/netlink_tests
 SPRITE_BIN := $(BUILD)/sprite_tests
@@ -94,135 +94,135 @@ $(SPRITE_BIN): test_sprite.cpp testing.hh compat.hh $(SPRITE_SRCS) | $(BUILD)
 $(TILE_BIN): test_tile.cpp testing.hh compat.hh $(TILE_SRCS) | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_tile.cpp $(TILE_SRCS)
 
-$(LIGHT_BIN): test_light.cpp testing.hh compat.hh $(LIGHT_SRCS) $(SRC_DIR)/lightmath.hh $(SRC_DIR)/lightcache.hh $(SRC_DIR)/vertexnormal.hh | $(BUILD)
+$(LIGHT_BIN): test_light.cpp testing.hh compat.hh $(LIGHT_SRCS) $(SRC_DIR)/math/lightmath.hh $(SRC_DIR)/render/lightcache.hh $(SRC_DIR)/mesh/vertexnormal.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_light.cpp $(LIGHT_SRCS)
 
 $(STREAM_BIN): test_stream.cpp testing.hh compat.hh $(STREAM_SRCS) | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_stream.cpp $(STREAM_SRCS)
 
-$(SCREEN_BIN): test_screenmode.cpp testing.hh compat.hh $(SCREEN_SRCS) $(SRC_DIR)/screenmode.hh | $(BUILD)
+$(SCREEN_BIN): test_screenmode.cpp testing.hh compat.hh $(SCREEN_SRCS) $(SRC_DIR)/core/screenmode.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_screenmode.cpp $(SCREEN_SRCS)
 
-$(BG_BIN): test_background.cpp testing.hh compat.hh $(BG_SRCS) $(SRC_DIR)/backgroundmath.hh | $(BUILD)
+$(BG_BIN): test_background.cpp testing.hh compat.hh $(BG_SRCS) $(SRC_DIR)/sprites/backgroundmath.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_background.cpp $(BG_SRCS)
 
-$(PERFMAP_BIN): test_perfmap.cpp testing.hh compat.hh $(SRC_DIR)/perfmap.hh | $(BUILD)
+$(PERFMAP_BIN): test_perfmap.cpp testing.hh compat.hh $(SRC_DIR)/debug/perfmap.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_perfmap.cpp
-$(FADE_BIN): test_fade.cpp testing.hh compat.hh $(SRC_DIR)/fade.hh | $(BUILD)
+$(FADE_BIN): test_fade.cpp testing.hh compat.hh $(SRC_DIR)/effects/fade.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_fade.cpp
-$(FACING_BIN): test_facing.cpp testing.hh compat.hh $(SRC_DIR)/facing.hh isqrt_host.cpp | $(BUILD)
+$(FACING_BIN): test_facing.cpp testing.hh compat.hh $(SRC_DIR)/render/facing.hh isqrt_host.cpp | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_facing.cpp isqrt_host.cpp
 
-$(SHADOW_BIN): test_shadow.cpp testing.hh compat.hh $(SRC_DIR)/shadowmath.hh $(SRC_DIR)/flatclip.hh $(SRC_DIR)/otdepth.hh $(SRC_DIR)/splashpackversion.hh | $(BUILD)
+$(SHADOW_BIN): test_shadow.cpp testing.hh compat.hh $(SRC_DIR)/effects/shadowmath.hh $(SRC_DIR)/effects/flatclip.hh $(SRC_DIR)/render/otdepth.hh $(SRC_DIR)/scene/splashpackversion.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_shadow.cpp
-$(DECAL_BIN): test_decal.cpp testing.hh compat.hh $(SRC_DIR)/otdepth.hh | $(BUILD)
+$(DECAL_BIN): test_decal.cpp testing.hh compat.hh $(SRC_DIR)/render/otdepth.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_decal.cpp
 # shinemath.hh is header-only.
-$(SHINE_BIN): test_shine.cpp testing.hh compat.hh $(SRC_DIR)/shinemath.hh | $(BUILD)
+$(SHINE_BIN): test_shine.cpp testing.hh compat.hh $(SRC_DIR)/render/shinemath.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_shine.cpp
 # jumpmath.hh is header-only.
-$(JUMP_BIN): test_jump.cpp testing.hh compat.hh $(SRC_DIR)/jumpmath.hh | $(BUILD)
+$(JUMP_BIN): test_jump.cpp testing.hh compat.hh $(SRC_DIR)/world/jumpmath.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_jump.cpp
 # skinpose.cpp is split out of skinmesh.cpp so it carries no psyqo dependency.
-$(SKIN_BIN): test_skinpose.cpp testing.hh compat.hh $(SKIN_SRCS) $(SRC_DIR)/skinpose.hh | $(BUILD)
+$(SKIN_BIN): test_skinpose.cpp testing.hh compat.hh $(SKIN_SRCS) $(SRC_DIR)/mesh/skinpose.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_skinpose.cpp $(SKIN_SRCS)
 # uiblend.hh is header-only.
-$(BLEND_BIN): test_uiblend.cpp testing.hh compat.hh $(SRC_DIR)/uiblend.hh | $(BUILD)
+$(BLEND_BIN): test_uiblend.cpp testing.hh compat.hh $(SRC_DIR)/ui/uiblend.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_uiblend.cpp
 # uitextri.hh is header-only.
-$(TEXTRI_BIN): test_uitextri.cpp testing.hh compat.hh $(SRC_DIR)/uitextri.hh $(SRC_DIR)/uiblend.hh | $(BUILD)
+$(TEXTRI_BIN): test_uitextri.cpp testing.hh compat.hh $(SRC_DIR)/ui/uitextri.hh $(SRC_DIR)/ui/uiblend.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_uitextri.cpp
 # uitriangle.hh and uitriangledraw.hh are header-only.
-$(TRIANGLE_BIN): test_uitriangle.cpp testing.hh compat.hh $(SRC_DIR)/uitriangle.hh $(SRC_DIR)/uitriangledraw.hh $(SRC_DIR)/uiblend.hh | $(BUILD)
+$(TRIANGLE_BIN): test_uitriangle.cpp testing.hh compat.hh $(SRC_DIR)/ui/uitriangle.hh $(SRC_DIR)/ui/uitriangledraw.hh $(SRC_DIR)/ui/uiblend.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_uitriangle.cpp
-$(BVH_BIN): test_bvh.cpp testing.hh compat.hh $(SRC_DIR)/bvh.cpp $(SRC_DIR)/bvh.hh | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ test_bvh.cpp $(SRC_DIR)/bvh.cpp
+$(BVH_BIN): test_bvh.cpp testing.hh compat.hh $(SRC_DIR)/world/bvh.cpp $(SRC_DIR)/world/bvh.hh | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ test_bvh.cpp $(SRC_DIR)/world/bvh.cpp
 # uilayout.hh is header-only.
-$(UILAYOUT_BIN): test_uilayout.cpp testing.hh compat.hh $(SRC_DIR)/uilayout.hh | $(BUILD)
+$(UILAYOUT_BIN): test_uilayout.cpp testing.hh compat.hh $(SRC_DIR)/ui/uilayout.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_uilayout.cpp
 # luadebugmath.hh is header-only.
-$(LUADEBUG_BIN): test_luadebug.cpp testing.hh compat.hh $(SRC_DIR)/luadebugmath.hh | $(BUILD)
+$(LUADEBUG_BIN): test_luadebug.cpp testing.hh compat.hh $(SRC_DIR)/debug/luadebugmath.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_luadebug.cpp
 # inputmap.hh is header-only.
-$(INPUT_BIN): test_input.cpp testing.hh compat.hh $(SRC_DIR)/inputmap.hh | $(BUILD)
+$(INPUT_BIN): test_input.cpp testing.hh compat.hh $(SRC_DIR)/input/inputmap.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_input.cpp
 
 # palettecycle.hh is header-only.
-$(PALCYCLE_BIN): test_palcycle.cpp testing.hh compat.hh $(SRC_DIR)/palettecycle.hh | $(BUILD)
+$(PALCYCLE_BIN): test_palcycle.cpp testing.hh compat.hh $(SRC_DIR)/effects/palettecycle.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_palcycle.cpp
 # screenfxmath.hh is header-only.
-$(SCREENFX_BIN): test_screenfx.cpp testing.hh compat.hh $(SRC_DIR)/screenfxmath.hh | $(BUILD)
+$(SCREENFX_BIN): test_screenfx.cpp testing.hh compat.hh $(SRC_DIR)/effects/screenfxmath.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_screenfx.cpp
 # reverb.hh is header-only for everything tested here (reverb.cpp is the SPU side).
 # soundbank.hh is header-only (audiomanager.cpp does the uploads).
-$(BANK_BIN): test_soundbank.cpp testing.hh compat.hh $(SRC_DIR)/soundbank.hh | $(BUILD)
+$(BANK_BIN): test_soundbank.cpp testing.hh compat.hh $(SRC_DIR)/audio/soundbank.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_soundbank.cpp
 
-$(REVERB_BIN): test_reverb.cpp testing.hh compat.hh $(SRC_DIR)/reverb.hh | $(BUILD)
+$(REVERB_BIN): test_reverb.cpp testing.hh compat.hh $(SRC_DIR)/audio/reverb.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_reverb.cpp
 
 # cddastate.hh is header-only (musicmanager.cpp is the drive side).
-$(CDDA_BIN): test_cdda.cpp testing.hh compat.hh $(SRC_DIR)/cddastate.hh | $(BUILD)
+$(CDDA_BIN): test_cdda.cpp testing.hh compat.hh $(SRC_DIR)/audio/cddastate.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_cdda.cpp
 
-$(MOVE_BIN): test_move.cpp testing.hh $(SRC_DIR)/movemath.hh | $(BUILD)
+$(MOVE_BIN): test_move.cpp testing.hh $(SRC_DIR)/world/movemath.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_move.cpp
 
-$(ACTIONS_BIN): test_playeractions.cpp testing.hh $(SRC_DIR)/playeractions.hh | $(BUILD)
+$(ACTIONS_BIN): test_playeractions.cpp testing.hh $(SRC_DIR)/world/playeractions.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_playeractions.cpp
 
-$(NAVMATH_BIN): test_navmath.cpp testing.hh $(SRC_DIR)/navmath.hh | $(BUILD)
+$(NAVMATH_BIN): test_navmath.cpp testing.hh $(SRC_DIR)/world/navmath.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_navmath.cpp
 
-$(AGENT_BIN): test_agent.cpp testing.hh $(SRC_DIR)/agentmath.hh | $(BUILD)
+$(AGENT_BIN): test_agent.cpp testing.hh $(SRC_DIR)/world/agentmath.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_agent.cpp
 
-$(INTERACT_BIN): test_interact.cpp testing.hh $(SRC_DIR)/interactmath.hh $(SRC_DIR)/triggershape.hh | $(BUILD)
+$(INTERACT_BIN): test_interact.cpp testing.hh $(SRC_DIR)/scene/interactmath.hh $(SRC_DIR)/world/triggershape.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_interact.cpp
 
-$(SOUND_BIN): test_sound.cpp testing.hh $(SRC_DIR)/soundmath.hh isqrt_host.cpp | $(BUILD)
+$(SOUND_BIN): test_sound.cpp testing.hh $(SRC_DIR)/audio/soundmath.hh isqrt_host.cpp | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_sound.cpp isqrt_host.cpp
 
-$(PLATFORM_BIN): test_platform.cpp testing.hh $(SRC_DIR)/platformmath.hh $(SRC_DIR)/navmath.hh isqrt_host.cpp | $(BUILD)
+$(PLATFORM_BIN): test_platform.cpp testing.hh $(SRC_DIR)/world/platformmath.hh $(SRC_DIR)/world/navmath.hh isqrt_host.cpp | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_platform.cpp isqrt_host.cpp
-$(HITBOX_BIN): test_hitbox.cpp testing.hh $(SRC_DIR)/hitbox.hh $(SRC_DIR)/triggershape.hh | $(BUILD)
+$(HITBOX_BIN): test_hitbox.cpp testing.hh $(SRC_DIR)/world/hitbox.hh $(SRC_DIR)/world/triggershape.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_hitbox.cpp
 
 # particlemath.hh is header-only.
-$(PARTICLE_BIN): test_particle.cpp testing.hh compat.hh $(SRC_DIR)/particlemath.hh $(SRC_DIR)/splashpackversion.hh | $(BUILD)
+$(PARTICLE_BIN): test_particle.cpp testing.hh compat.hh $(SRC_DIR)/effects/particlemath.hh $(SRC_DIR)/scene/splashpackversion.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_particle.cpp
 
 # particleevent.hh is header-only.
-$(PEVENT_BIN): test_particleevent.cpp testing.hh $(SRC_DIR)/particleevent.hh $(SRC_DIR)/commandkeys.hh $(SRC_DIR)/keyframe.hh | $(BUILD)
+$(PEVENT_BIN): test_particleevent.cpp testing.hh $(SRC_DIR)/cutscene/particleevent.hh $(SRC_DIR)/cutscene/commandkeys.hh $(SRC_DIR)/cutscene/keyframe.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_particleevent.cpp
 
 # commandkeys.hh is header-only.
-$(CMDKEYS_BIN): test_commandkeys.cpp testing.hh $(SRC_DIR)/commandkeys.hh $(SRC_DIR)/keyframe.hh | $(BUILD)
+$(CMDKEYS_BIN): test_commandkeys.cpp testing.hh $(SRC_DIR)/cutscene/commandkeys.hh $(SRC_DIR)/cutscene/keyframe.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_commandkeys.cpp
 
 # terrain.cpp carries no psyqo dependency.
-$(TERRAIN_BIN): test_terrain.cpp testing.hh compat.hh $(SRC_DIR)/terrain.cpp $(SRC_DIR)/terrain.hh | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ test_terrain.cpp $(SRC_DIR)/terrain.cpp
+$(TERRAIN_BIN): test_terrain.cpp testing.hh compat.hh $(SRC_DIR)/mesh/terrain.cpp $(SRC_DIR)/mesh/terrain.hh | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ test_terrain.cpp $(SRC_DIR)/mesh/terrain.cpp
 
 # spawnpool.cpp carries no psyqo dependency.
-$(SPAWNPOOL_BIN): test_spawnpool.cpp testing.hh compat.hh $(SRC_DIR)/spawnpool.cpp $(SRC_DIR)/spawnpool.hh $(SRC_DIR)/splashpackversion.hh | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ test_spawnpool.cpp $(SRC_DIR)/spawnpool.cpp
+$(SPAWNPOOL_BIN): test_spawnpool.cpp testing.hh compat.hh $(SRC_DIR)/scene/spawnpool.cpp $(SRC_DIR)/scene/spawnpool.hh $(SRC_DIR)/scene/splashpackversion.hh | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ test_spawnpool.cpp $(SRC_DIR)/scene/spawnpool.cpp
 
-$(PCNET_BIN): test_pcdrvsocket.cpp mocktransport.hh testing.hh compat.hh $(NET_SRCS) $(SRC_DIR)/pcdrvsocket.cpp $(SRC_DIR)/pcdrvsocket.hh | $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $@ test_pcdrvsocket.cpp $(SRC_DIR)/pcdrvsocket.cpp $(NET_SRCS)
+$(PCNET_BIN): test_pcdrvsocket.cpp mocktransport.hh testing.hh compat.hh $(NET_SRCS) $(SRC_DIR)/net/pcdrvsocket.cpp $(SRC_DIR)/net/pcdrvsocket.hh | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ test_pcdrvsocket.cpp $(SRC_DIR)/net/pcdrvsocket.cpp $(NET_SRCS)
 
-$(SRT_BIN): test_srt.cpp testing.hh compat.hh $(SRT_SRCS) $(SRC_DIR)/srt.hh | $(BUILD)
+$(SRT_BIN): test_srt.cpp testing.hh compat.hh $(SRT_SRCS) $(SRC_DIR)/movie/srt.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_srt.cpp $(SRT_SRCS)
 
 # interpolation.cpp needs only keyframe.hh, so the cutscene blends build natively.
-$(CAMROT_BIN): test_camrot.cpp testing.hh compat.hh $(INTERP_SRCS) $(SRC_DIR)/interpolation.hh $(SRC_DIR)/keyframe.hh | $(BUILD)
+$(CAMROT_BIN): test_camrot.cpp testing.hh compat.hh $(INTERP_SRCS) $(SRC_DIR)/cutscene/interpolation.hh $(SRC_DIR)/cutscene/keyframe.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_camrot.cpp $(INTERP_SRCS)
 
 # roommath.hh is header-only and psyqo-free.
-$(LOD_BIN): test_lod.cpp testing.hh compat.hh $(SRC_DIR)/lodmath.hh | $(BUILD)
+$(LOD_BIN): test_lod.cpp testing.hh compat.hh $(SRC_DIR)/mesh/lodmath.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_lod.cpp
 
-$(ROOMHIDE_BIN): test_roomhide.cpp testing.hh compat.hh $(SRC_DIR)/roommath.hh | $(BUILD)
+$(ROOMHIDE_BIN): test_roomhide.cpp testing.hh compat.hh $(SRC_DIR)/render/roommath.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_roomhide.cpp
 
 $(GEN_BIN): gen_vectors.cpp mocktransport.hh compat.hh $(NET_SRCS) | $(BUILD)

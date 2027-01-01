@@ -1,5 +1,5 @@
-#include "../gtemath.hh"
-#include "../skinmesh.hh"
+#include "../math/gtemath.hh"
+#include "../mesh/skinmesh.hh"
 #include "emittriangle.hh"
 
 #include <psyqo/gte-math.hh>

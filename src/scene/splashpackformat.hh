@@ -4,8 +4,8 @@
 
 #include <stdint.h>
 
-#include "../splashpack.hh"
-#include "../splashpackversion.hh"
+#include "splashpack.hh"
+#include "splashpackversion.hh"
 
 namespace psxsplash {
 

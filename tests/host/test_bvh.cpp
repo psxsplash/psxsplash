@@ -1,11 +1,11 @@
-// Host tests for the walk of a scene's BVH (src/bvh.cpp), compiled natively:
+// Host tests for the walk of a scene's BVH (src/world/bvh.cpp), compiled natively:
 // it must find the triangles that testing every node on its own does.
 
 #include <stdlib.h>
 
 #include <vector>
 
-#include "bvh.hh"
+#include "world/bvh.hh"
 
 #include "testing.hh"
 

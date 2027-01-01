@@ -1,10 +1,10 @@
 // Host tests for particle tracks in cutscenes and animations: which keyframes
-// fire for a window of frames (src/particleevent.hh), compiled natively.
+// fire for a window of frames (src/cutscene/particleevent.hh), compiled natively.
 
 #include <stdio.h>
 #include <string.h>
 
-#include "particleevent.hh"
+#include "cutscene/particleevent.hh"
 
 #include "testing.hh"
 

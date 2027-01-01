@@ -1,6 +1,6 @@
 #!/bin/bash
 # Lua breakpoints in headless pcsx-redux, driven the way SplashEdit's Play
-# drives them (src/luadebug.hh): fixture-luadebug/luabp.txt sets a breakpoint
+# drives them (src/debug/luadebug.hh): fixture-luadebug/luabp.txt sets a breakpoint
 # on line 11 of scripts/luadebug_check.lua. The run must stop there with the
 # local `answer` = 42, step to line 12 with the global `marker` = 43, then
 # continue to "BOOT OK: luadebug 43".

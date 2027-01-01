@@ -1,5 +1,5 @@
 // Host tests for particle emitters: the v32 header size, the table parse, the
-// pool size and the tick-by-tick simulation (src/particlemath.hh), compiled
+// pool size and the tick-by-tick simulation (src/effects/particlemath.hh), compiled
 // natively. The golden values at the end are what SplashEdit's editor tests
 // (testParticles in splashedit-ng) assert of its own copy of the simulation,
 // so the Scene view preview and the console stay in step.
@@ -8,8 +8,8 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "particlemath.hh"
-#include "splashpackversion.hh"
+#include "effects/particlemath.hh"
+#include "scene/splashpackversion.hh"
 
 #include "testing.hh"
 

@@ -1,4 +1,4 @@
--- Reads g_inspect (src/inspectblock.hh) out of the running engine's RAM as an
+-- Reads g_inspect (src/scene/inspectblock.hh) out of the running engine's RAM as an
 -- editor does, on tests/boot/fixture-agents, run by pcsx-redux with -dofile.
 -- Passes once the names are there and Hound, which walks to Bone, has been
 -- seen in two places.

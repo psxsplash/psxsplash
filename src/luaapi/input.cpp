@@ -1,6 +1,6 @@
-#include "../luaapi.hh"
-#include "../controls.hh"
-#include "../scenemanager.hh"
+#include "luaapi.hh"
+#include "../input/controls.hh"
+#include "../scene/scenemanager.hh"
 #include "helpers.hh"
 
 namespace psxsplash {

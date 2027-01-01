@@ -2,10 +2,10 @@
 
 #include <stdint.h>
 
-#include "inettransport.hh"
-#include "netlink.hh"
-#include "netprotocol.hh"
-#include "ringbuffer.hh"
+#include "net/inettransport.hh"
+#include "net/netlink.hh"
+#include "net/netprotocol.hh"
+#include "core/ringbuffer.hh"
 
 namespace psxsplash::test {
 
@@ -14,7 +14,7 @@ namespace psxsplash::test {
  * `in`. Two of these with the rings crossed form a full-duplex link with no
  * hardware involved.
  *
- * This generalises the PipeEnd in src/nettest.cpp (the on-device self-test) with
+ * This generalises the PipeEnd in src/net/nettest.cpp (the on-device self-test) with
  * the extras a host harness needs: fault injection, write throttling, and byte
  * counters. The on-device test deliberately keeps its own minimal copy so the
  * shipped build never pulls test scaffolding in.

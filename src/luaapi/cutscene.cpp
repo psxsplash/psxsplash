@@ -1,6 +1,6 @@
-#include "../luaapi.hh"
-#include "../animation.hh"
-#include "../cutscene.hh"
+#include "luaapi.hh"
+#include "../cutscene/animation.hh"
+#include "../cutscene/cutscene.hh"
 #include "helpers.hh"
 
 #include <psyqo/xprintf.h>

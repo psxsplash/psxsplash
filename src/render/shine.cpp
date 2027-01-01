@@ -1,4 +1,4 @@
-#include "../gtemath.hh"
+#include "../math/gtemath.hh"
 #include "internal.hh"
 
 #include <psyqo/primitives/triangles.hh>

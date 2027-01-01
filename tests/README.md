@@ -9,7 +9,7 @@ no emulator, no PlayStation.
 > the pure protocol header), so it is unit-testable on a host with a mock
 > transport.
 
-This is that test. The **real** `src/netlink.cpp` is compiled with the host
+This is that test. The **real** `src/net/netlink.cpp` is compiled with the host
 compiler and driven through a mock transport, so these tests exercise shipping
 code rather than a copy of it.
 
@@ -67,6 +67,6 @@ conformance test fails, fix the code — never the expected bytes.
   published check value for CRC-16/CCITT-FALSE. The Python suite asserts the
   same constant. This pins both sides to a *named, published* algorithm rather
   than merely to each other — if both drifted the same way, this still catches it.
-- `src/nettest.cpp` (the `NETTEST=1` on-device self-test) keeps its own minimal
+- `src/net/nettest.cpp` (the `NETTEST=1` on-device self-test) keeps its own minimal
   `PipeEnd`/`TestHandler` on purpose, so the shipped build never links test
   scaffolding. `mocktransport.hh` is the richer host-only equivalent.

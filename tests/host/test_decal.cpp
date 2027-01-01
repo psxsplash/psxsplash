@@ -1,8 +1,8 @@
-// Host tests for decal ordering (src/otdepth.hh), compiled natively: a decal
+// Host tests for decal ordering (src/render/otdepth.hh), compiled natively: a decal
 // triangle (Tri flag DECAL_FLAG) goes kDecalDepthBias buckets in front of its
 // own deepest corner, floored like every world triangle.
 
-#include "otdepth.hh"
+#include "render/otdepth.hh"
 
 #include "testing.hh"
 

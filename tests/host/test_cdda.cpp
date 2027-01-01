@@ -1,11 +1,11 @@
-// Host tests for the CD-DA play / loop / cancel bookkeeping (src/cddastate.hh),
+// Host tests for the CD-DA play / loop / cancel bookkeeping (src/audio/cddastate.hh),
 // compiled natively: what MusicManager sends the drive, and when.
 //
 // psyqo's play callback fires twice with true: once when the track starts, and
 // once when it is over, for a track that ran out and for one paused or stopped
 // alike. The fake drive below does the same.
 
-#include "cddastate.hh"
+#include "audio/cddastate.hh"
 
 #include "testing.hh"
 

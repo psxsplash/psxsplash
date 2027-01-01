@@ -1,8 +1,8 @@
-#include "../luaapi.hh"
-#include "../luautility.hh"
-#include "../scenemanager.hh"
-#include "../skinmesh.hh"
-#include "../streq.hh"
+#include "luaapi.hh"
+#include "../lua/luautility.hh"
+#include "../scene/scenemanager.hh"
+#include "../mesh/skinmesh.hh"
+#include "../core/streq.hh"
 #include "helpers.hh"
 
 #include <psyqo/atan2.hh>

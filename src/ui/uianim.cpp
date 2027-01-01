@@ -1,6 +1,6 @@
 #include "../features.hh"
-#include "../spritesystem.hh"
-#include "../uisystem.hh"
+#include "../sprites/spritesystem.hh"
+#include "uisystem.hh"
 
 // The sheet animations of UI images (UI.PlayAnim), on the animations the
 // sprites have. Without sprites there are none.

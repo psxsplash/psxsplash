@@ -1,7 +1,7 @@
-#include "../luaapi.hh"
-#include "../gameobject.hh"
-#include "../luautility.hh"
-#include "../scenemanager.hh"
+#include "luaapi.hh"
+#include "../core/gameobject.hh"
+#include "../lua/luautility.hh"
+#include "../scene/scenemanager.hh"
 #include "helpers.hh"
 
 #include <psyqo/atan2.hh>

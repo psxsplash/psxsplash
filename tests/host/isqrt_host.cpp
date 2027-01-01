@@ -1,6 +1,6 @@
-// Host definition of psxsplash::isqrt (src/isqrt.hh): the engine's goes through
+// Host definition of psxsplash::isqrt (src/math/isqrt.hh): the engine's goes through
 // psyqo's GTE-based routine, which cannot run natively.
-#include "isqrt.hh"
+#include "math/isqrt.hh"
 
 uint32_t psxsplash::isqrt(uint32_t v) {
     uint32_t r = 0;

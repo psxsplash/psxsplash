@@ -1,11 +1,11 @@
-// Host tests for getting onto and off a platform (src/platformmath.hh),
+// Host tests for getting onto and off a platform (src/world/platformmath.hh),
 // compiled natively. A 6 x 6 m floor with a 3 x 3 m block, 0.8 m high, beside
 // it: the floor's region ends at z 400 and the block's runs from 500 to 700, a
 // radius of 50 inside their real edges (450 on both sides).
 
 #include <stdint.h>
 
-#include "platformmath.hh"
+#include "world/platformmath.hh"
 
 #include "testing.hh"
 

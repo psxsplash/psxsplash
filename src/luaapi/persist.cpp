@@ -1,5 +1,5 @@
-#include "../luaapi.hh"
-#include "../streq.hh"
+#include "luaapi.hh"
+#include "../core/streq.hh"
 #include "helpers.hh"
 
 #include <psyqo/xprintf.h>

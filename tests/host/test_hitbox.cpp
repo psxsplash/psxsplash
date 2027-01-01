@@ -1,4 +1,4 @@
-// Host tests for hit boxes (src/hitbox.hh, src/triggershape.hh), compiled
+// Host tests for hit boxes (src/world/hitbox.hh, src/world/triggershape.hh), compiled
 // natively: which pairs are looked at, when an event is reported and what a
 // callback may do.
 
@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-#include "hitbox.hh"
+#include "world/hitbox.hh"
 #include "testing.hh"
 
 using namespace psxsplash;

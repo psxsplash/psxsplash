@@ -1,4 +1,4 @@
-// Host tests for nav region geometry (src/navmath.hh), compiled natively.
+// Host tests for nav region geometry (src/world/navmath.hh), compiled natively.
 //
 // The clamp must project onto an edge however short it is, and a player
 // pressed against a wall that runs on across a fan of regions must slide past
@@ -7,7 +7,7 @@
 #include <math.h>
 #include <stdint.h>
 
-#include "navmath.hh"
+#include "world/navmath.hh"
 
 #include "testing.hh"
 

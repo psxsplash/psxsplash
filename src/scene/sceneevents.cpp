@@ -1,6 +1,6 @@
-#include "../gtemath.hh"
-#include "../interactmath.hh"
-#include "../renderer.hh"
+#include "../math/gtemath.hh"
+#include "interactmath.hh"
+#include "../render/renderer.hh"
 #include "internal.hh"
 
 #include <psyqo/soft-math.hh>

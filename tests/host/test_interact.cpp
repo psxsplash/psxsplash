@@ -1,12 +1,12 @@
-// Host tests for the interaction range math (src/interactmath.hh), compiled
+// Host tests for the interaction range math (src/scene/interactmath.hh), compiled
 // natively: the distance check, what Interact.SetRadius stores and what
 // Interact.GetRadius reads back.
 
 #include <math.h>
 #include <stdint.h>
 
-#include "interactmath.hh"
-#include "triggershape.hh"
+#include "scene/interactmath.hh"
+#include "world/triggershape.hh"
 
 #include "testing.hh"
 

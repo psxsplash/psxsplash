@@ -1,5 +1,5 @@
 // Host tests for the player's action table and the stick-direction buttons
-// (src/playeractions.hh), compiled natively.
+// (src/world/playeractions.hh), compiled natively.
 //
 // The built-in bindings must move, turn and look exactly as the controls did
 // before the table existed; a stick direction must press and release with
@@ -7,7 +7,7 @@
 
 #include <stdint.h>
 
-#include "playeractions.hh"
+#include "world/playeractions.hh"
 
 #include "testing.hh"
 

@@ -5,7 +5,7 @@
 #include <psyqo/primitives/control.hh>
 #include <psyqo/primitives/triangles.hh>
 
-#include "../facing.hh"
+#include "facing.hh"
 #include "internal.hh"
 
 // Per-vertex fog blend for untextured triangles: interpolate vertex color toward fog color.

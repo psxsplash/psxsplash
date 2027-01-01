@@ -1,7 +1,7 @@
-// Host tests for named sample banks (src/soundbank.hh): the .SPB and preload
+// Host tests for named sample banks (src/audio/soundbank.hh): the .SPB and preload
 // list readers, clip handles, and where a bank goes in sound RAM.
 
-#include "soundbank.hh"
+#include "audio/soundbank.hh"
 
 #include <vector>
 
