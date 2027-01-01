@@ -92,6 +92,21 @@ private:
     static void RegisterRoom(psyqo::Lua& L);
     static void RegisterPersist(psyqo::Lua& L);
     static void RegisterMemCard(psyqo::Lua& L);
+    static void RegisterCutscene(psyqo::Lua& L);
+    static void RegisterMusic(psyqo::Lua& L);
+    static void RegisterMovie(psyqo::Lua& L);
+    static void RegisterAnimation(psyqo::Lua& L);
+    static void RegisterSkinnedAnim(psyqo::Lua& L);
+    static void RegisterControls(psyqo::Lua& L);
+    static void RegisterInteract(psyqo::Lua& L);
+    static void RegisterCollision(psyqo::Lua& L);
+    static void RegisterUI(psyqo::Lua& L);
+    static void RegisterSprite(psyqo::Lua& L);
+    static void RegisterParticles(psyqo::Lua& L);
+    static void RegisterLight(psyqo::Lua& L);
+    static void RegisterBackground(psyqo::Lua& L);
+    static void RegisterTile(psyqo::Lua& L);
+    static void RegisterPlayer(psyqo::Lua& L);
 
     // ========================================================================
     // SPRITE API - 2D sprites (screen-space), authored sheets + animations
