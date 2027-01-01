@@ -320,6 +320,13 @@ the emulator and checks the left and right volume of each voice after every step
     BOOT_DOFILE=tests/boot/playat.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-playat 'BOOT OK: playat'
     build/cli/splashpack-cli export tests/boot/scene/playat.scene -o tests/boot/fixture-playat/scene_0.splashpack
 
+`fixture-startsound/` has props whose clip plays from the start of the scene (`playOnStart`): one on a crate,
+which the sound follows, one on an object without a mesh, at half volume, and one that does not loop and is
+out of earshot, which must not play. `startsound.lua` reads the voices' volumes from the emulator:
+
+    BOOT_DOFILE=tests/boot/startsound.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-startsound 'BOOT OK: startsound'
+    build/cli/splashpack-cli export tests/boot/scene/startsound.scene -o tests/boot/fixture-startsound/scene_0.splashpack
+
 `fixture-textalign/` has texts at the left, the centre and the right of their rects, in the system font and
 in one whose glyphs are blocks. `textalign_look.lua` measures them on the screen before and after the
 script makes them longer:

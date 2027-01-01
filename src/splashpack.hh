@@ -269,6 +269,10 @@ struct SplashpackSceneSetup {
     /// The levels of detail (lodmath.hh: u16 count, u16 pad, LodRecords), or
     /// nullptr. Its records keep the version drawn, so it is written to.
     uint8_t* lodTable = nullptr;
+
+    // --- v39 ---
+    // The sounds the scene starts with (startsound.hh), or nullptr.
+    const uint8_t* startSoundTable = nullptr;
 };
 
 class SplashPackLoader {

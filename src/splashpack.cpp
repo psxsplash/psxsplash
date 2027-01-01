@@ -153,6 +153,9 @@ struct SPLASHPACKFileHeader {
     // --- v38 (appended; the header grows from 184 to 188) ---
     // Offset to the table of levels of detail (lodmath.hh), or 0 if none.
     uint32_t lodTableOffset;
+    // --- v39 (appended; the header grows from 188 to 192) ---
+    // Offset to the sounds the scene starts with (startsound.hh), or 0 if none.
+    uint32_t startSoundTableOffset;
 };
 static_assert(sizeof(SPLASHPACKFileHeader) == splashpackHeaderSize(kSplashpackNewestVersion),
               "SPLASHPACKFileHeader must be the newest version's header size");
@@ -815,6 +818,11 @@ void SplashPackLoader::LoadSplashpack(uint8_t *data, SplashpackSceneSetup &setup
     if (header->version >= 36) setup.terrainTableOffset = header->terrainTableOffset;
 
     if (header->version >= 38 && header->lodTableOffset != 0 && header->lodTableOffset % 4 == 0) setup.lodTable = data + header->lodTableOffset;
+
+    // Sounds the scene starts with (v39+). The scene manager checks each one.
+    if (header->version >= 39 && header->startSoundTableOffset != 0 && header->startSoundTableOffset % 4 == 0) {
+        setup.startSoundTable = data + header->startSoundTableOffset;
+    }
 
     // Streamed world geometry. This word was reserved and written as 0 since v21.
     if (header->version >= 21) {
