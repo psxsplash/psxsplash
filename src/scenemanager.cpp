@@ -8,6 +8,7 @@
 #include "screenfx.hh"
 #include "splashpack.hh"
 #include "songplayer.hh"
+#include "startsound.hh"
 #include "streq.hh"
 #include "luaapi.hh"
 #include "luadebug.hh"
@@ -325,6 +326,8 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
     Renderer::GetInstance().SetPointLights(m_pointLightCount > 0 ? m_pointLights : nullptr,
                                            m_pointLightCount);
 #endif
+
+    m_startSounds = sceneSetup.startSoundTable;
 
     // Levels of detail (v38+), kept in the splashpack.
     m_lods = nullptr;
@@ -1210,6 +1213,7 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
     }
 
     // Sounds with a place in the scene, as heard from this frame's camera.
+    if (m_startSounds) playStartSounds();
     m_audio.updatePlaced(m_currentCamera);
 
     // Streamed world regions, then gameplay CD reads (at most one started per
@@ -2688,6 +2692,7 @@ void psxsplash::SceneManager::clearScene() {
     Renderer::GetInstance().SetPointLights(nullptr, 0);
     Renderer::GetInstance().freeLightCache();
 #endif
+    m_startSounds = nullptr;
     m_lods = nullptr;
     m_lodCount = 0;
 #if PSXSPLASH_FEATURE_SHADOWS
@@ -2778,6 +2783,27 @@ psxsplash::GameObject* psxsplash::SceneManager::findObjectByName(const char* nam
         }
     }
     return nullptr;
+}
+
+// On a scene's first frame, with the camera in place: a clip that does not loop
+// is only played when it is heard from there.
+void psxsplash::SceneManager::playStartSounds() {
+    uint16_t count;
+    __builtin_memcpy(&count, m_startSounds, sizeof(count));
+    const StartSound* sounds = reinterpret_cast<const StartSound*>(m_startSounds + 4);
+    m_startSounds = nullptr;
+    for (unsigned i = 0; i < count; i++) {
+        const StartSound& s = sounds[i];
+        AudioManager::PlaceParams params = {.nearRaw = 0, .farRaw = 0, .volume = s.volume, .squared = false, .pan = true};
+        if (!m_audio.getClipDistances(s.clip, params.nearRaw, params.farRaw)) continue;  // did not fit in sound RAM
+        GameObject* object = s.object < m_gameObjects.size() ? m_gameObjects[s.object] : nullptr;
+        psyqo::Vec3 at;
+        at.x.value = s.x;
+        at.y.value = s.y;
+        at.z.value = s.z;
+        m_audio.playAt(s.clip, object ? object->position : at, object && object->isActive(), params,
+                       m_currentCamera);
+    }
 }
 
 int psxsplash::SceneManager::findAudioClipByName(const char* name) const {

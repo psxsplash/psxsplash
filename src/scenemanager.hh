@@ -823,6 +823,8 @@ namespace psxsplash {
         const char* m_pointLightNames[MAX_SCENE_LIGHTS];
         int m_pointLightCount = 0;
 #endif
+        const uint8_t* m_startSounds = nullptr;  // startsound.hh, in the splashpack, until they play
+        void playStartSounds();
         LodRecord* m_lods = nullptr;  // in the splashpack
         uint16_t m_lodCount = 0;
         uint16_t m_lodVersions = 0;  // game objects that are versions of others
