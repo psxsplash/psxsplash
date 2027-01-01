@@ -4806,19 +4806,24 @@ static void strcopy(char* dst, const char* src, int maxLen) {
     dst[i] = '\0';
 }
 
+static const PersistEntry* findPersist(const char* key) {
+    for (const auto& e : s_persistData)
+        if (e.used && streq(e.key, key)) return &e;
+    return nullptr;
+}
+
 int LuaAPI::Persist_Get(lua_State* L) {
     psyqo::Lua lua(L);
     const char* key = lua.toString(1);
-    if (!key) { lua.push(); return 1; }
-    
-    for (int i = 0; i < 16; i++) {
-        if (s_persistData[i].used && streq(s_persistData[i].key, key)) {
-            lua.pushNumber(s_persistData[i].value);
-            return 1;
-        }
-    }
-    lua.push();  // nil
+    const PersistEntry* entry = key ? findPersist(key) : nullptr;
+    if (entry) lua.pushNumber(entry->value);
+    else lua.push();  // nil
     return 1;
+}
+
+int LuaAPI::PersistNumber(const char* key, int fallback) {
+    const PersistEntry* entry = findPersist(key);
+    return entry ? (int)entry->value : fallback;
 }
 
 int LuaAPI::Persist_Set(lua_State* L) {

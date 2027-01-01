@@ -145,6 +145,9 @@ jobs:
       - name: Aligned texts
         run: |
           BOOT_DOFILE=tests/boot/textalign_look.lua tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 120 tests/boot/fixture-textalign 'BOOT OK: text alignment'
+      - name: Languages of a loading screen
+        run: |
+          BOOT_DOFILE=tests/boot/loadinglanguage_look.lua tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 120 tests/boot/fixture-loadinglanguage 'BOOT OK: loading language'
       # Movies get an engine-CI fixture once Redux's authoring tool encodes movies itself.
 
   boot-archive:

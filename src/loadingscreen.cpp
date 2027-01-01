@@ -20,7 +20,7 @@ static constexpr int16_t kBuffer1Y = 256;
 // ----------------------------------------------------------------
 // Load
 // ----------------------------------------------------------------
-bool LoadingScreen::load(psyqo::GPU& gpu, psyqo::Font<>& systemFont, int sceneIndex) {
+bool LoadingScreen::load(psyqo::GPU& gpu, psyqo::Font<>& systemFont, int sceneIndex, int language) {
     // Build filename using the active backend's naming convention
     char filename[32];
     FileLoader::BuildLoadingFilename(sceneIndex, filename, sizeof(filename));
@@ -41,7 +41,7 @@ bool LoadingScreen::load(psyqo::GPU& gpu, psyqo::Font<>& systemFont, int sceneIn
     // file from an older format passes the magic check but has a different
     // struct layout, so parsing it would read garbage offsets and corrupt
     // memory. Treat an unrecognised version as "no loading screen".
-    if (header->version != kLoaderPackVersion) {
+    if (header->version < kLoaderPackOldestVersion || header->version > kLoaderPackVersion) {
         FileLoader::Get().FreeFile(data);
         return false;
     }
@@ -60,6 +60,7 @@ bool LoadingScreen::load(psyqo::GPU& gpu, psyqo::Font<>& systemFont, int sceneIn
     m_ui.init(systemFont);
     m_ui.loadFromSplashpack(data, header->canvasCount, header->fontCount, header->tableOffset);
     m_ui.uploadFonts(gpu);
+    applyLanguage(language);
 
     // Ensure canvas 0 is visible
     if (m_ui.getCanvasCount() > 0) {
@@ -78,8 +79,8 @@ bool LoadingScreen::load(psyqo::GPU& gpu, psyqo::Font<>& systemFont, int sceneIn
 void LoadingScreen::uploadTextures(psyqo::GPU& gpu) {
     auto* header = reinterpret_cast<const LoaderPackHeader*>(m_data);
 
-    // Atlas and CLUT entries start right after the 16-byte header
-    const uint8_t* ptr = m_data + sizeof(LoaderPackHeader);
+    // Atlas and CLUT entries start right after the header
+    const uint8_t* ptr = m_data + sizeof(LoaderPackHeader) + (header->version >= 3 ? sizeof(uint32_t) : 0);
 
     for (int ai = 0; ai < header->atlasCount; ai++) {
         auto* atlas = reinterpret_cast<const LoaderPackAtlas*>(ptr);
@@ -103,6 +104,21 @@ void LoadingScreen::uploadTextures(psyqo::GPU& gpu) {
                                .b = {(int16_t)clut->length, 1}};
             gpu.uploadToVRAM(palette, region);
         }
+    }
+}
+
+// ----------------------------------------------------------------
+// Texts in the language the game runs in
+// ----------------------------------------------------------------
+void LoadingScreen::applyLanguage(int language) {
+    if (reinterpret_cast<const LoaderPackHeader*>(m_data)->version < 3) return;
+    const uint32_t offset = *reinterpret_cast<const uint32_t*>(m_data + sizeof(LoaderPackHeader));
+    const auto* languages = reinterpret_cast<const LoaderPackLanguages*>(m_data + offset);
+    if (language < 2 || language > languages->languageCount) return;
+    const auto* text = reinterpret_cast<const uint32_t*>(languages + 1);
+    for (int i = 0; i < languages->textCount; i++, text += languages->languageCount) {
+        const char* translated = reinterpret_cast<const char*>(m_data + text[language - 1]);
+        m_ui.setText(m_ui.getCanvasElementHandle(0, (int)text[0]), translated);
     }
 }
 

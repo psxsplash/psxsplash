@@ -2188,7 +2188,9 @@ void psxsplash::SceneManager::loadScene(psyqo::GPU& gpu, int sceneIndex, bool is
 
     LoadingScreen loading;
     if (s_font) {
-        if (loading.load(gpu, *s_font, sceneIndex)) {
+        // The editor's strings library keeps the language there, from 1. Before it
+        // ran, and that is before the first scene, there is none.
+        if (loading.load(gpu, *s_font, sceneIndex, LuaAPI::PersistNumber("__strings_lang", 1))) {
             loading.renderInitialAndFree(gpu);
         }
     }

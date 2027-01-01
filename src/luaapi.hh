@@ -47,7 +47,10 @@ public:
     
     // Reset frame counter (called on scene load)
     static void ResetFrameCount();
-    
+
+    // What Persist.Get(key) returns, or fallback where that is nil
+    static int PersistNumber(const char* key, int fallback);
+
 private:
     // Store scene manager for API access
     static SceneManager* s_sceneManager;
