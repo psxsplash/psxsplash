@@ -11,20 +11,16 @@ void LuaAPI::RegisterTile(psyqo::Lua& L) {
     // ========================================================================
     L.newTable();  // Tile table
 
-    L.push(Tile_Walkable);
-    L.setField(-2, "Walkable");
-    L.push(Tile_RayClear);
-    L.setField(-2, "RayClear");
-    L.push(Tile_MoveActor);
-    L.setField(-2, "MoveActor");
-    L.push(Tile_Active);
-    L.setField(-2, "Active");
-    L.push(Tile_MapSize);
-    L.setField(-2, "MapSize");
-    L.push(Tile_ObjectCount);
-    L.setField(-2, "ObjectCount");
-    L.push(Tile_ObjectAt);
-    L.setField(-2, "ObjectAt");
+    static const Function kFunctions[] = {
+        {"Walkable", Tile_Walkable},
+        {"RayClear", Tile_RayClear},
+        {"MoveActor", Tile_MoveActor},
+        {"Active", Tile_Active},
+        {"MapSize", Tile_MapSize},
+        {"ObjectCount", Tile_ObjectCount},
+        {"ObjectAt", Tile_ObjectAt},
+    };
+    Add(L, kFunctions);
 
     // No Tile.KIND here on purpose: the engine attaches no meaning to an object's
     // kind byte. A game defines its own kind constants, and the values only have

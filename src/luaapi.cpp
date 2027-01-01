@@ -160,6 +160,20 @@ void LuaAPI::RegisterAll(psyqo::Lua& L, SceneManager* scene, CutscenePlayer* cut
     RegisterPlayer(L);
 }
 
+void LuaAPI::Add(psyqo::Lua& L, const Function* fields, size_t count) {
+    for (size_t i = 0; i < count; i++) {
+        L.push(fields[i].function);
+        L.setField(-2, fields[i].name);
+    }
+}
+
+void LuaAPI::Add(psyqo::Lua& L, const Constant* fields, size_t count) {
+    for (size_t i = 0; i < count; i++) {
+        L.pushNumber(fields[i].value);
+        L.setField(-2, fields[i].name);
+    }
+}
+
 [[maybe_unused]] static int CompiledOut_Index(lua_State* L) {
     const char* name = lua_tostring(L, lua_upvalueindex(1));
     const char* feature = lua_tostring(L, lua_upvalueindex(2));

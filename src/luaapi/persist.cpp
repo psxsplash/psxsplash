@@ -12,12 +12,11 @@ void LuaAPI::RegisterPersist(psyqo::Lua& L) {
     // ========================================================================
     L.newTable();  // Persist table
     
-    L.push(Persist_Get);
-    L.setField(-2, "Get");
-    
-    L.push(Persist_Set);
-    L.setField(-2, "Set");
-    
+    static const Function kFunctions[] = {
+        {"Get", Persist_Get},
+        {"Set", Persist_Set},
+    };
+    Add(L, kFunctions);
     L.setGlobal("Persist");
 }
 

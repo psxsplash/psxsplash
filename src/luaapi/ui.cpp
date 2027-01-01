@@ -17,81 +17,34 @@ void LuaAPI::RegisterUI(psyqo::Lua& L) {
     // ========================================================================
     L.newTable();  // UI table
     
-    L.push(UI_FindCanvas);
-    L.setField(-2, "FindCanvas");
-    
-    L.push(UI_SetCanvasVisible);
-    L.setField(-2, "SetCanvasVisible");
-    
-    L.push(UI_IsCanvasVisible);
-    L.setField(-2, "IsCanvasVisible");
-    
-    L.push(UI_FindElement);
-    L.setField(-2, "FindElement");
-    
-    L.push(UI_SetVisible);
-    L.setField(-2, "SetVisible");
-    
-    L.push(UI_IsVisible);
-    L.setField(-2, "IsVisible");
-    
-    L.push(UI_SetText);
-    L.setField(-2, "SetText");
-
-    L.push(UI_GetText);
-    L.setField(-2, "GetText");
-    
-    L.push(UI_SetProgress);
-    L.setField(-2, "SetProgress");
-    
-    L.push(UI_GetProgress);
-    L.setField(-2, "GetProgress");
-    
-    L.push(UI_SetColor);
-    L.setField(-2, "SetColor");
-
-    L.push(UI_GetColor);
-    L.setField(-2, "GetColor");
-    
-    L.push(UI_SetPosition);
-    L.setField(-2, "SetPosition");
-
-    L.push(UI_GetPosition);
-    L.setField(-2, "GetPosition");
-
-    L.push(UI_SetSize);
-    L.setField(-2, "SetSize");
-
-    L.push(UI_GetSize);
-    L.setField(-2, "GetSize");
-
-    L.push(UI_SetProgressColors);
-    L.setField(-2, "SetProgressColors");
-
-    L.push(UI_SetFrame);
-    L.setField(-2, "SetFrame");
-
-    L.push(UI_GetFrame);
-    L.setField(-2, "GetFrame");
-
-    L.push(UI_GetElementType);
-    L.setField(-2, "GetElementType");
-
-    L.push(UI_GetElementCount);
-    L.setField(-2, "GetElementCount");
-
-    L.push(UI_GetElementByIndex);
-    L.setField(-2, "GetElementByIndex");
-    
-    L.push(UI_DrawLine);
-    L.setField(-2, "DrawLine");
-
-    L.push(UI_DrawTriangle);
-    L.setField(-2, "DrawTriangle");
-
-    L.push(UI_DrawTexturedTriangle);
-    L.setField(-2, "DrawTexturedTriangle");
-
+    static const Function kFunctions[] = {
+        {"FindCanvas", UI_FindCanvas},
+        {"SetCanvasVisible", UI_SetCanvasVisible},
+        {"IsCanvasVisible", UI_IsCanvasVisible},
+        {"FindElement", UI_FindElement},
+        {"SetVisible", UI_SetVisible},
+        {"IsVisible", UI_IsVisible},
+        {"SetText", UI_SetText},
+        {"GetText", UI_GetText},
+        {"SetProgress", UI_SetProgress},
+        {"GetProgress", UI_GetProgress},
+        {"SetColor", UI_SetColor},
+        {"GetColor", UI_GetColor},
+        {"SetPosition", UI_SetPosition},
+        {"GetPosition", UI_GetPosition},
+        {"SetSize", UI_SetSize},
+        {"GetSize", UI_GetSize},
+        {"SetProgressColors", UI_SetProgressColors},
+        {"SetFrame", UI_SetFrame},
+        {"GetFrame", UI_GetFrame},
+        {"GetElementType", UI_GetElementType},
+        {"GetElementCount", UI_GetElementCount},
+        {"GetElementByIndex", UI_GetElementByIndex},
+        {"DrawLine", UI_DrawLine},
+        {"DrawTriangle", UI_DrawTriangle},
+        {"DrawTexturedTriangle", UI_DrawTexturedTriangle},
+    };
+    Add(L, kFunctions);
     L.setGlobal("UI");
 }
 

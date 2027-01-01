@@ -14,18 +14,13 @@ void LuaAPI::RegisterControls(psyqo::Lua& L) {
     // ========================================================================
     L.newTable();
 
-    L.push(Controls_SetEnabledPlayer1);
-    L.setField(-2, "SetEnabledPlayer1");
-
-    L.push(Controls_IsEnabledPlayer1);
-    L.setField(-2, "IsEnabledPlayer1");
-
-    L.push(Controls_SetEnabledPlayer2);
-    L.setField(-2, "SetEnabledPlayer2");
-
-    L.push(Controls_IsEnabledPlayer2);
-    L.setField(-2, "IsEnabledPlayer2");
-
+    static const Function kFunctions[] = {
+        {"SetEnabledPlayer1", Controls_SetEnabledPlayer1},
+        {"IsEnabledPlayer1", Controls_IsEnabledPlayer1},
+        {"SetEnabledPlayer2", Controls_SetEnabledPlayer2},
+        {"IsEnabledPlayer2", Controls_IsEnabledPlayer2},
+    };
+    Add(L, kFunctions);
     L.setGlobal("Controls");
 }
 
@@ -35,30 +30,17 @@ void LuaAPI::RegisterInteract(psyqo::Lua& L) {
     // ========================================================================
     L.newTable();
 
-    L.push(Interact_SetEnabled);
-    L.setField(-2, "SetEnabled");
-
-    L.push(Interact_IsEnabled);
-    L.setField(-2, "IsEnabled");
-
-    L.push(Interact_SetRadius);
-    L.setField(-2, "SetRadius");
-
-    L.push(Interact_GetRadius);
-    L.setField(-2, "GetRadius");
-
-    L.push(Interact_SetFacingAngle);
-    L.setField(-2, "SetFacingAngle");
-
-    L.push(Interact_GetFacingAngle);
-    L.setField(-2, "GetFacingAngle");
-
-    L.push(Interact_IsInside);
-    L.setField(-2, "IsInside");
-
-    L.push(Interact_GetTarget);
-    L.setField(-2, "GetTarget");
-
+    static const Function kFunctions[] = {
+        {"SetEnabled", Interact_SetEnabled},
+        {"IsEnabled", Interact_IsEnabled},
+        {"SetRadius", Interact_SetRadius},
+        {"GetRadius", Interact_GetRadius},
+        {"SetFacingAngle", Interact_SetFacingAngle},
+        {"GetFacingAngle", Interact_GetFacingAngle},
+        {"IsInside", Interact_IsInside},
+        {"GetTarget", Interact_GetTarget},
+    };
+    Add(L, kFunctions);
     L.setGlobal("Interact");
 }
 

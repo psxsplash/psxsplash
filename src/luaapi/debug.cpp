@@ -13,15 +13,12 @@ void LuaAPI::RegisterDebug(psyqo::Lua& L) {
     // ========================================================================
     L.newTable();  // Debug table
     
-    L.push(Debug_Log);
-    L.setField(-2, "Log");
-    
-    L.push(Debug_DrawLine);
-    L.setField(-2, "DrawLine");
-    
-    L.push(Debug_DrawBox);
-    L.setField(-2, "DrawBox");
-    
+    static const Function kFunctions[] = {
+        {"Log", Debug_Log},
+        {"DrawLine", Debug_DrawLine},
+        {"DrawBox", Debug_DrawBox},
+    };
+    Add(L, kFunctions);
     L.setGlobal("Debug");
 }
 

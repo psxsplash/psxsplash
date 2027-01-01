@@ -10,19 +10,15 @@ void LuaAPI::RegisterLight(psyqo::Lua& L) {
     // ========================================================================
     L.newTable();  // Light table
 
-    L.push(Light_Find);
-    L.setField(-2, "Find");
-    L.push(Light_SetPosition);
-    L.setField(-2, "SetPosition");
-    L.push(Light_SetColor);
-    L.setField(-2, "SetColor");
-    L.push(Light_SetRadius);
-    L.setField(-2, "SetRadius");
-    L.push(Light_SetIntensity);
-    L.setField(-2, "SetIntensity");
-    L.push(Light_SetEnabled);
-    L.setField(-2, "SetEnabled");
-
+    static const Function kFunctions[] = {
+        {"Find", Light_Find},
+        {"SetPosition", Light_SetPosition},
+        {"SetColor", Light_SetColor},
+        {"SetRadius", Light_SetRadius},
+        {"SetIntensity", Light_SetIntensity},
+        {"SetEnabled", Light_SetEnabled},
+    };
+    Add(L, kFunctions);
     L.setGlobal("Light");
 }
 

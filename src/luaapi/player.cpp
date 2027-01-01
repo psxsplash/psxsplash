@@ -23,40 +23,23 @@ void LuaAPI::RegisterPlayer(psyqo::Lua& L) {
 
     L.newTable();  
     
-    L.push(Player_SetPosition);
-    L.setField(-2, "SetPosition");
-
-    L.push(Player_GetPosition);
-    L.setField(-2, "GetPosition");
-
-    L.push(Player_SetRotation);
-    L.setField(-2, "SetRotation");
-
-    L.push(Player_GetRotation);
-    L.setField(-2, "GetRotation");
-
-    L.push(Player_SetMoveYaw);
-    L.setField(-2, "SetMoveYaw");
-    L.push(Player_GetMoveDirection);
-    L.setField(-2, "GetMoveDirection");
-    L.push(Player_IsGrounded);
-    L.setField(-2, "IsGrounded");
-    L.push(Player_GetVerticalSpeed);
-    L.setField(-2, "GetVerticalSpeed");
-    L.push(Player_SetVerticalSpeed);
-    L.setField(-2, "SetVerticalSpeed");
-
-    L.push(Player_SetAction);
-    L.setField(-2, "SetAction");
-    L.push(Player_GetAction);
-    L.setField(-2, "GetAction");
-    L.push(Player_ResetActions);
-    L.setField(-2, "ResetActions");
-    L.push(Player_SetProperty);
-    L.setField(-2, "SetProperty");
-    L.push(Player_GetProperty);
-    L.setField(-2, "GetProperty");
-
+    static const Function kFunctions[] = {
+        {"SetPosition", Player_SetPosition},
+        {"GetPosition", Player_GetPosition},
+        {"SetRotation", Player_SetRotation},
+        {"GetRotation", Player_GetRotation},
+        {"SetMoveYaw", Player_SetMoveYaw},
+        {"GetMoveDirection", Player_GetMoveDirection},
+        {"IsGrounded", Player_IsGrounded},
+        {"GetVerticalSpeed", Player_GetVerticalSpeed},
+        {"SetVerticalSpeed", Player_SetVerticalSpeed},
+        {"SetAction", Player_SetAction},
+        {"GetAction", Player_GetAction},
+        {"ResetActions", Player_ResetActions},
+        {"SetProperty", Player_SetProperty},
+        {"GetProperty", Player_GetProperty},
+    };
+    Add(L, kFunctions);
     L.setGlobal("Player");
 
     // What Player.SetAction rebinds (playeractions.hh).
@@ -82,25 +65,23 @@ void LuaAPI::RegisterPlayer(psyqo::Lua& L) {
 
     // What Player.SetProperty sets.
     L.newTable();
-    L.pushNumber(kPlayerMoveSpeed);
-    L.setField(-2, "MoveSpeed");
-    L.pushNumber(kPlayerSprintSpeed);
-    L.setField(-2, "SprintSpeed");
-    L.pushNumber(kPlayerTurnSpeed);
-    L.setField(-2, "TurnSpeed");
-    L.pushNumber(kPlayerSprintMode);
-    L.setField(-2, "SprintMode");
-    L.pushNumber(kPlayerJumpVelocity);
-    L.setField(-2, "JumpVelocity");
-    L.pushNumber(kPlayerGravity);
-    L.setField(-2, "Gravity");
+    static const Constant kConstants[] = {
+        {"MoveSpeed", kPlayerMoveSpeed},
+        {"SprintSpeed", kPlayerSprintSpeed},
+        {"TurnSpeed", kPlayerTurnSpeed},
+        {"SprintMode", kPlayerSprintMode},
+        {"JumpVelocity", kPlayerJumpVelocity},
+        {"Gravity", kPlayerGravity},
+    };
+    Add(L, kConstants);
     L.setGlobal("PlayerProperty");
 
     L.newTable();
-    L.pushNumber(static_cast<lua_Number>(playeractions::SprintMode::Hold));
-    L.setField(-2, "Hold");
-    L.pushNumber(static_cast<lua_Number>(playeractions::SprintMode::Toggle));
-    L.setField(-2, "Toggle");
+    static const Constant kPlayerSprintConstants[] = {
+        {"Hold", static_cast<lua_Number>(playeractions::SprintMode::Hold)},
+        {"Toggle", static_cast<lua_Number>(playeractions::SprintMode::Toggle)},
+    };
+    Add(L, kPlayerSprintConstants);
     L.setGlobal("PlayerSprint");
 }
 

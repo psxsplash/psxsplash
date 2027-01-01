@@ -11,21 +11,16 @@ void LuaAPI::RegisterParticles(psyqo::Lua& L) {
     // ========================================================================
     L.newTable();  // Particles table
 
-    L.push(Particles_Find);
-    L.setField(-2, "Find");
-    L.push(Particles_Play);
-    L.setField(-2, "Play");
-    L.push(Particles_Stop);
-    L.setField(-2, "Stop");
-    L.push(Particles_Clear);
-    L.setField(-2, "Clear");
-    L.push(Particles_Burst);
-    L.setField(-2, "Burst");
-    L.push(Particles_IsPlaying);
-    L.setField(-2, "IsPlaying");
-    L.push(Particles_Count);
-    L.setField(-2, "Count");
-
+    static const Function kFunctions[] = {
+        {"Find", Particles_Find},
+        {"Play", Particles_Play},
+        {"Stop", Particles_Stop},
+        {"Clear", Particles_Clear},
+        {"Burst", Particles_Burst},
+        {"IsPlaying", Particles_IsPlaying},
+        {"Count", Particles_Count},
+    };
+    Add(L, kFunctions);
     L.setGlobal("Particles");
 }
 

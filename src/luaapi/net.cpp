@@ -21,45 +21,28 @@ void LuaAPI::RegisterNet(psyqo::Lua& L) {
     // ========================================================================
     L.newTable();  // Net table
 
-    L.push(Net_Connect);
-    L.setField(-2, "Connect");
-    L.push(Net_Disconnect);
-    L.setField(-2, "Disconnect");
-    L.push(Net_IsConnected);
-    L.setField(-2, "IsConnected");
-    L.push(Net_IsHost);
-    L.setField(-2, "IsHost");
-    L.push(Net_State);
-    L.setField(-2, "State");
-    L.push(Net_Stats);
-    L.setField(-2, "Stats");
-    L.push(Net_LocalSlot);
-    L.setField(-2, "LocalSlot");
-    L.push(Net_PlayerCount);
-    L.setField(-2, "PlayerCount");
-    L.push(Net_SetLocalAvatar);
-    L.setField(-2, "SetLocalAvatar");
-    L.push(Net_SetReplicationEnabled);
-    L.setField(-2, "SetReplicationEnabled");
-    L.push(Net_SetRemoteAvatar);
-    L.setField(-2, "SetRemoteAvatar");
-    L.push(Net_RegisterActor);
-    L.setField(-2, "RegisterActor");
-    L.push(Net_UnregisterActor);
-    L.setField(-2, "UnregisterActor");
-    L.push(Net_Send);
-    L.setField(-2, "Send");
-    L.push(Net_SyncActor);
-    L.setField(-2, "SyncActor");
-    L.push(Net_SendData);
-    L.setField(-2, "SendData");
-    L.push(Net_ReliableQueueDepth);
-    L.setField(-2, "ReliableQueueDepth");
-    L.push(Net_SetPersistent);
-    L.setField(-2, "SetPersistent");
-    L.push(Net_IsPersistent);
-    L.setField(-2, "IsPersistent");
-
+    static const Function kFunctions[] = {
+        {"Connect", Net_Connect},
+        {"Disconnect", Net_Disconnect},
+        {"IsConnected", Net_IsConnected},
+        {"IsHost", Net_IsHost},
+        {"State", Net_State},
+        {"Stats", Net_Stats},
+        {"LocalSlot", Net_LocalSlot},
+        {"PlayerCount", Net_PlayerCount},
+        {"SetLocalAvatar", Net_SetLocalAvatar},
+        {"SetReplicationEnabled", Net_SetReplicationEnabled},
+        {"SetRemoteAvatar", Net_SetRemoteAvatar},
+        {"RegisterActor", Net_RegisterActor},
+        {"UnregisterActor", Net_UnregisterActor},
+        {"Send", Net_Send},
+        {"SyncActor", Net_SyncActor},
+        {"SendData", Net_SendData},
+        {"ReliableQueueDepth", Net_ReliableQueueDepth},
+        {"SetPersistent", Net_SetPersistent},
+        {"IsPersistent", Net_IsPersistent},
+    };
+    Add(L, kFunctions);
     L.setGlobal("Net");
 }
 

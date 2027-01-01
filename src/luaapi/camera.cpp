@@ -17,54 +17,25 @@ void LuaAPI::RegisterCamera(psyqo::Lua& L) {
     // ========================================================================
     L.newTable();  // Camera table
     
-    L.push(Camera_GetPosition);
-    L.setField(-2, "GetPosition");
-    
-    L.push(Camera_SetPosition);
-    L.setField(-2, "SetPosition");
-    
-    L.push(Camera_GetRotation);
-    L.setField(-2, "GetRotation");
-    
-    L.push(Camera_SetRotation);
-    L.setField(-2, "SetRotation");
-
-    L.push(Camera_GetForward);
-    L.setField(-2, "GetForward");
-
-    L.push(Camera_MoveForward);
-    L.setField(-2, "MoveForward");
-
-    L.push(Camera_MoveBackward);
-    L.setField(-2, "MoveBackward");
-
-    L.push(Camera_MoveLeft);
-    L.setField(-2, "MoveLeft");
-
-    L.push(Camera_MoveRight);
-    L.setField(-2, "MoveRight");
-    
-    L.push(Camera_FollowPsxPlayer);
-    L.setField(-2, "FollowPsxPlayer");
-
-    L.push(Camera_SetFollowTarget);
-    L.setField(-2, "SetFollowTarget");
-
-    L.push(Camera_GetFollowTarget);
-    L.setField(-2, "GetFollowTarget");
-
-    L.push(Camera_ClearFollowTarget);
-    L.setField(-2, "ClearFollowTarget");
-
-    L.push(Camera_LookAt);
-    L.setField(-2, "LookAt");
-
-    L.push(Camera_GetH);
-    L.setField(-2, "GetH");
-
-    L.push(Camera_SetH);
-    L.setField(-2, "SetH");
-    
+    static const Function kFunctions[] = {
+        {"GetPosition", Camera_GetPosition},
+        {"SetPosition", Camera_SetPosition},
+        {"GetRotation", Camera_GetRotation},
+        {"SetRotation", Camera_SetRotation},
+        {"GetForward", Camera_GetForward},
+        {"MoveForward", Camera_MoveForward},
+        {"MoveBackward", Camera_MoveBackward},
+        {"MoveLeft", Camera_MoveLeft},
+        {"MoveRight", Camera_MoveRight},
+        {"FollowPsxPlayer", Camera_FollowPsxPlayer},
+        {"SetFollowTarget", Camera_SetFollowTarget},
+        {"GetFollowTarget", Camera_GetFollowTarget},
+        {"ClearFollowTarget", Camera_ClearFollowTarget},
+        {"LookAt", Camera_LookAt},
+        {"GetH", Camera_GetH},
+        {"SetH", Camera_SetH},
+    };
+    Add(L, kFunctions);
     L.setGlobal("Camera");
 }
 
@@ -74,27 +45,16 @@ void LuaAPI::RegisterScreen(psyqo::Lua& L) {
     // ========================================================================
     L.newTable();
 
-    L.push(Screen_FadeOut);
-    L.setField(-2, "FadeOut");
-
-    L.push(Screen_FadeIn);
-    L.setField(-2, "FadeIn");
-
-    L.push(Screen_Flash);
-    L.setField(-2, "Flash");
-
-    L.push(Screen_Shake);
-    L.setField(-2, "Shake");
-
-    L.push(Screen_Letterbox);
-    L.setField(-2, "Letterbox");
-
-    L.push(Screen_Trail);
-    L.setField(-2, "Trail");
-
-    L.push(Screen_IsFading);
-    L.setField(-2, "IsFading");
-
+    static const Function kFunctions[] = {
+        {"FadeOut", Screen_FadeOut},
+        {"FadeIn", Screen_FadeIn},
+        {"Flash", Screen_Flash},
+        {"Shake", Screen_Shake},
+        {"Letterbox", Screen_Letterbox},
+        {"Trail", Screen_Trail},
+        {"IsFading", Screen_IsFading},
+    };
+    Add(L, kFunctions);
     L.setGlobal("Screen");
 }
 

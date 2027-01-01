@@ -10,18 +10,13 @@ void LuaAPI::RegisterCollision(psyqo::Lua& L) {
     // ========================================================================
     L.newTable();
 
-    L.push(Trigger_IsInside);
-    L.setField(-2, "IsInside");
-
-    L.push(Trigger_GetInside);
-    L.setField(-2, "GetInside");
-
-    L.push(Trigger_SetEnabled);
-    L.setField(-2, "SetEnabled");
-
-    L.push(Trigger_IsEnabled);
-    L.setField(-2, "IsEnabled");
-
+    static const Function kFunctions[] = {
+        {"IsInside", Trigger_IsInside},
+        {"GetInside", Trigger_GetInside},
+        {"SetEnabled", Trigger_SetEnabled},
+        {"IsEnabled", Trigger_IsEnabled},
+    };
+    Add(L, kFunctions);
     L.setGlobal("Trigger");
 
     // ========================================================================
@@ -29,24 +24,15 @@ void LuaAPI::RegisterCollision(psyqo::Lua& L) {
     // ========================================================================
     L.newTable();
 
-    L.push(Collision_GetGroups);
-    L.setField(-2, "GetGroups");
-
-    L.push(Collision_SetGroups);
-    L.setField(-2, "SetGroups");
-
-    L.push(Collision_GetHits);
-    L.setField(-2, "GetHits");
-
-    L.push(Collision_SetHits);
-    L.setField(-2, "SetHits");
-
-    L.push(Collision_InGroup);
-    L.setField(-2, "InGroup");
-
-    L.push(Collision_IsTouching);
-    L.setField(-2, "IsTouching");
-
+    static const Function kCollisionFunctions[] = {
+        {"GetGroups", Collision_GetGroups},
+        {"SetGroups", Collision_SetGroups},
+        {"GetHits", Collision_GetHits},
+        {"SetHits", Collision_SetHits},
+        {"InGroup", Collision_InGroup},
+        {"IsTouching", Collision_IsTouching},
+    };
+    Add(L, kCollisionFunctions);
     L.setGlobal("Collision");
 
     {

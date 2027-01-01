@@ -13,24 +13,15 @@ void LuaAPI::RegisterCutscene(psyqo::Lua& L) {
     // ========================================================================
     L.newTable();  // Cutscene table
     
-    L.push(Cutscene_Play);
-    L.setField(-2, "Play");
-    
-    L.push(Cutscene_Stop);
-    L.setField(-2, "Stop");
-    
-    L.push(Cutscene_IsPlaying);
-    L.setField(-2, "IsPlaying");
-
-    L.push(Cutscene_Pause);
-    L.setField(-2, "Pause");
-
-    L.push(Cutscene_Resume);
-    L.setField(-2, "Resume");
-
-    L.push(Cutscene_IsPaused);
-    L.setField(-2, "IsPaused");
-    
+    static const Function kFunctions[] = {
+        {"Play", Cutscene_Play},
+        {"Stop", Cutscene_Stop},
+        {"IsPlaying", Cutscene_IsPlaying},
+        {"Pause", Cutscene_Pause},
+        {"Resume", Cutscene_Resume},
+        {"IsPaused", Cutscene_IsPaused},
+    };
+    Add(L, kFunctions);
     L.setGlobal("Cutscene");
 }
 
@@ -40,24 +31,15 @@ void LuaAPI::RegisterAnimation(psyqo::Lua& L) {
     // ========================================================================
     L.newTable();
 
-    L.push(Animation_Play);
-    L.setField(-2, "Play");
-
-    L.push(Animation_Stop);
-    L.setField(-2, "Stop");
-
-    L.push(Animation_IsPlaying);
-    L.setField(-2, "IsPlaying");
-
-    L.push(Animation_Pause);
-    L.setField(-2, "Pause");
-
-    L.push(Animation_Resume);
-    L.setField(-2, "Resume");
-
-    L.push(Animation_IsPaused);
-    L.setField(-2, "IsPaused");
-
+    static const Function kFunctions[] = {
+        {"Play", Animation_Play},
+        {"Stop", Animation_Stop},
+        {"IsPlaying", Animation_IsPlaying},
+        {"Pause", Animation_Pause},
+        {"Resume", Animation_Resume},
+        {"IsPaused", Animation_IsPaused},
+    };
+    Add(L, kFunctions);
     L.setGlobal("Animation");
 }
 
