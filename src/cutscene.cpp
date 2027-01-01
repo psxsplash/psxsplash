@@ -344,6 +344,7 @@ void CutscenePlayer::applyTrack(CutsceneTrack& track) {
 }
 
 void captureSharedTrack(CutsceneTrack& track, UISystem* ui, SceneManager* sceneMgr) {
+    if (!PSXSPLASH_FEATURE_UI) ui = nullptr;  // so the UI tracks fold away, as with ui()
     switch (track.trackType) {
         case TrackType::ObjectPosition:
             if (track.target) {
@@ -418,6 +419,7 @@ void captureSharedTrack(CutsceneTrack& track, UISystem* ui, SceneManager* sceneM
 
 void applySharedTrack(CutsceneTrack& track, uint16_t frame, uint16_t subFrame, UISystem* ui,
                       Controls* controls, SceneManager* sceneMgr, const psyqo::Trig<>& trig) {
+    if (!PSXSPLASH_FEATURE_UI) ui = nullptr;  // so the UI tracks fold away, as with ui()
     int16_t out[3];
 
     switch (track.trackType) {
