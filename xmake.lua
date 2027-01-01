@@ -15,7 +15,7 @@ local feature_srcs = {
     agents = {"src/luaapi/agent.cpp"},
     net = {"src/sio1.cpp", "src/pcdrvsocket.cpp", "src/netlink.cpp", "src/nettest.cpp", "src/networkmanager.cpp",
            "src/luatableserializer.cpp", "src/luaapi/net.cpp"},
-    ui = {"src/uisystem.cpp", "src/ui/uirender.cpp", "src/loadingscreen.cpp", "src/luaapi/ui.cpp"},
+    ui = {"src/uisystem.cpp", "src/ui/uirender.cpp", "src/ui/uianim.cpp", "src/loadingscreen.cpp", "src/luaapi/ui.cpp"},
     sprites = {"src/spritesystem.cpp", "src/spritemath.cpp", "src/tilesystem.cpp", "src/tilemath.cpp",
                "src/luaapi/sprite.cpp", "src/luaapi/tile.cpp"},
     skin = {"src/skinmesh.cpp", "src/skinpose.cpp", "src/luaapi/skinnedanim.cpp"},

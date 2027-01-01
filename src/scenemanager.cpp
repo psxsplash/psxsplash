@@ -857,6 +857,9 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
     // pinned to.
 #if PSXSPLASH_FEATURE_SPRITES
     m_spriteSystem.update(m_dt12);
+#if PSXSPLASH_FEATURE_UI
+    m_uiSystem.updateAnims(m_dt12, m_spriteSystem);
+#endif
 #endif
 #if PSXSPLASH_FEATURE_PARTICLES
     m_particleSystem.update(m_dt12);

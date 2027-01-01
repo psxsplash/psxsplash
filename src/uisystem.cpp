@@ -120,6 +120,7 @@ void UISystem::loadFromSplashpack(uint8_t* data, uint16_t canvasCount,
 
     m_canvasCount = canvasCount;
     m_elementCount = 0;
+    m_animAccum = 0;
 
     for (int ci = 0; ci < canvasCount; ci++) {
         uint32_t dataOffset    = *reinterpret_cast<uint32_t*>(tablePtr); tablePtr += 4;
@@ -154,7 +155,9 @@ void UISystem::loadFromSplashpack(uint8_t* data, uint16_t canvasCount,
             el.blend   = uiblend::fromFlags(eFlags);
             el.behindScene = false;
             uint8_t eNameLen = *elemPtr++;
-            elemPtr++; // pad0
+            // An Image's sheet animation: its index + 1 in the low 7 bits, 0 for none,
+            // and bit 7 when it plays from the start. 0 in packs older than it.
+            const uint8_t eAnim = *elemPtr++;
             uint32_t eNameOff = *reinterpret_cast<uint32_t*>(elemPtr); elemPtr += 4;
             el.name = (eNameLen > 0 && eNameOff != 0)
                       ? reinterpret_cast<const char*>(data + eNameOff)
@@ -261,6 +264,8 @@ void UISystem::loadFromSplashpack(uint8_t* data, uint16_t canvasCount,
                 }
                 el.textBuf[ti] = '\0';
             }
+            if (el.type == UIElementType::Image)
+                el.imageAnim = {static_cast<int8_t>((eAnim & 0x7f) - 1), 0, 0, (eAnim & 0x80) != 0};
         }
     }
 
@@ -440,15 +445,19 @@ void UISystem::setFrame(int handle, uint8_t frame) {
     // would point the UVs at whatever happens to sit beside the texture in the
     // atlas. Do nothing instead.
     if (el.image.cellW == 0 || el.image.cellH == 0) return;
+    el.imageAnim.playing = false;
+    showCell(el.image, frame);
+}
 
-    const uint8_t cols = el.image.cols ? el.image.cols : 1;
-    el.image.frame = frame;
-    el.image.u0 = (uint8_t)(el.image.baseU + (frame % cols) * el.image.cellW);
-    el.image.v0 = (uint8_t)(el.image.baseV + (frame / cols) * el.image.cellH);
+void UISystem::showCell(UIImageData& image, uint8_t frame) {
+    const uint8_t cols = image.cols ? image.cols : 1;
+    image.frame = frame;
+    image.u0 = (uint8_t)(image.baseU + (frame % cols) * image.cellW);
+    image.v0 = (uint8_t)(image.baseV + (frame / cols) * image.cellH);
     // u1/v1 are the LAST texel, inclusive - the same convention the exporter
     // writes and renderElement samples with.
-    el.image.u1 = (uint8_t)(el.image.u0 + el.image.cellW - 1);
-    el.image.v1 = (uint8_t)(el.image.v0 + el.image.cellH - 1);
+    image.u1 = (uint8_t)(image.u0 + image.cellW - 1);
+    image.v1 = (uint8_t)(image.v0 + image.cellH - 1);
 }
 
 int UISystem::getFrame(int handle) const {
