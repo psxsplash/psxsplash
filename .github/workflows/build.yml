@@ -99,6 +99,9 @@ jobs:
       - name: Shadows with holes
         run: |
           BOOT_DOFILE=tests/boot/shadowholes.lua tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 120 tests/boot/fixture-shadowholes 'BOOT OK: shadow holes'
+      - name: An animation's frame
+        run: |
+          tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 120 tests/boot/fixture-animframe 'BOOT OK: animframe'
       - name: Full heap
         run: |
           tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 300 tests/boot/fixture-memfull 'BOOT OK: memory full'

@@ -38,6 +38,8 @@ void LuaAPI::RegisterAnimation(psyqo::Lua& L) {
         {"Pause", Animation_Pause},
         {"Resume", Animation_Resume},
         {"IsPaused", Animation_IsPaused},
+        {"GetFrame", Animation_GetFrame},
+        {"SetFrame", Animation_SetFrame},
     };
     Add(L, kFunctions);
     L.setGlobal("Animation");
@@ -204,6 +206,19 @@ int LuaAPI::Animation_IsPaused(lua_State* L) {
     psyqo::Lua lua(L);
     lua.push(s_animationPlayer && lua.isString(1) && s_animationPlayer->isPaused(lua.toString(1)));
     return 1;
+}
+
+int LuaAPI::Animation_GetFrame(lua_State* L) {
+    psyqo::Lua lua(L);
+    lua.pushNumber(s_animationPlayer && lua.isString(1) ? s_animationPlayer->getFrame(lua.toString(1)) : -1);
+    return 1;
+}
+
+int LuaAPI::Animation_SetFrame(lua_State* L) {
+    psyqo::Lua lua(L);
+    if (s_animationPlayer && lua.isString(1) && lua.isNumber(2))
+        s_animationPlayer->setFrame(lua.toString(1), static_cast<int>(lua.toNumber(2)));
+    return 0;
 }
 
 }  // namespace psxsplash

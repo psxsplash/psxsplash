@@ -340,6 +340,12 @@ gone by:
     BOOT_DOFILE=tests/boot/shadowholes.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-shadowholes 'BOOT OK: shadow holes'
     build/cli/splashpack-cli export tests/boot/scene/shadowholes.scene -o tests/boot/fixture-shadowholes/scene_0.splashpack
 
+`fixture-animframe/` reads and sets the frame of an animation, playing and paused, and looks at where the object
+is and which of the timeline events fired:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-animframe 'BOOT OK: animframe'
+    build/cli/splashpack-cli export tests/boot/scene/animframe.scene -o tests/boot/fixture-animframe/scene_0.splashpack
+
 `fixture-textalign/` has texts at the left, the centre and the right of their rects, in the system font and
 in one whose glyphs are blocks. `textalign_look.lua` measures them on the screen before and after the
 script makes them longer:

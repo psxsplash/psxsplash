@@ -51,6 +51,15 @@ public:
     /// True if any instance of the named animation is playing, or held.
     bool isPlaying(const char* name) const;
 
+    /// The frame the first running (or held) instance of the named animation is
+    /// at, -1 if there is none.
+    int getFrame(const char* name) const;
+
+    /// Moves the running instances of an animation to a frame, clamped to its
+    /// length, and poses what they animate. Events before that frame are skipped,
+    /// those on it still fire.
+    void setFrame(const char* name, int frame);
+
     /// Set a Lua callback for the next play() call.
     void setOnCompleteRef(int slot, int ref) { m_slots[slot].onCompleteRef = ref; }
 

@@ -112,6 +112,28 @@ bool AnimationPlayer::isPlaying(const char* name) const {
     return false;
 }
 
+int AnimationPlayer::getFrame(const char* name) const {
+    for (const ActiveSlot& slot : m_slots) {
+        if (slot.anim && slot.anim->name && streq(slot.anim->name, name)) return slot.frame;
+    }
+    return -1;
+}
+
+void AnimationPlayer::setFrame(const char* name, int frame) {
+    for (ActiveSlot& slot : m_slots) {
+        if (!slot.anim || !slot.anim->name || !streq(slot.anim->name, name)) continue;
+        Animation& anim = *slot.anim;
+        slot.frame = (uint16_t)(frame < 0 ? 0 : frame > anim.totalFrames ? anim.totalFrames : frame);
+        slot.subFrame = 0;
+        slot.commandFrom = slot.frame;
+        slot.nextSkinAnim = 0;
+        while (slot.nextSkinAnim < anim.skinAnimEventCount && anim.skinAnimEvents[slot.nextSkinAnim].frame < slot.frame)
+            slot.nextSkinAnim++;
+        for (uint8_t ti = 0; ti < anim.trackCount; ti++) applyTrack(anim.tracks[ti], slot.frame, 0);
+        if (slot.paused && m_controls) m_controls->stopMotors();  // a vibration track is quiet while held
+    }
+}
+
 void AnimationPlayer::applySlotFrame(ActiveSlot& slot) {
     // Apply all tracks
     for (uint8_t ti = 0; ti < slot.anim->trackCount; ti++) {
