@@ -11,58 +11,32 @@ void LuaAPI::RegisterInput(psyqo::Lua& L) {
     // ========================================================================
     L.newTable();  // Input table
     
-    L.push(Input_IsPressedPlayer1);
-    L.setField(-2, "IsPressedPlayer1");
-    
-    L.push(Input_IsReleasedPlayer1);
-    L.setField(-2, "IsReleasedPlayer1");
-    
-    L.push(Input_IsHeldPlayer1);
-    L.setField(-2, "IsHeldPlayer1");
-    
-    L.push(Input_GetAnalogPlayer1);
-    L.setField(-2, "GetAnalogPlayer1");
-    
-    L.push(Input_IsPressedPlayer2);
-    L.setField(-2, "IsPressedPlayer2");
-
-    L.push(Input_IsReleasedPlayer2);
-    L.setField(-2, "IsReleasedPlayer2");
-
-    L.push(Input_IsHeldPlayer2);
-    L.setField(-2, "IsHeldPlayer2");
-
-    L.push(Input_GetAnalogPlayer2);
-    L.setField(-2, "GetAnalogPlayer2");
-
-    // Any player, 1..8: 1 and 2 are ports 1 and 2, 3-5 and 6-8 the multitap
-    // slots B-D of port 1 and port 2.
-    L.push(Input_IsPressed);
-    L.setField(-2, "IsPressed");
-    L.push(Input_IsReleased);
-    L.setField(-2, "IsReleased");
-    L.push(Input_IsHeld);
-    L.setField(-2, "IsHeld");
-    L.push(Input_GetAnalog);
-    L.setField(-2, "GetAnalog");
-    L.push(Input_GetDevice);
-    L.setField(-2, "GetDevice");
-    L.push(Input_GetMouse);
-    L.setField(-2, "GetMouse");
-
-    L.push(Input_BindToActor);
-    L.setField(-2, "BindToActor");
-    L.push(Input_GetBoundActor);
-    L.setField(-2, "GetBoundActor");
-
-    L.push(Input_SetAnalogDeadZone);
-    L.setField(-2, "SetAnalogDeadZone");
-    L.push(Input_GetAnalogDeadZone);
-    L.setField(-2, "GetAnalogDeadZone");
+    static const Function kFunctions[] = {
+        {"IsPressedPlayer1", Input_IsPressedPlayer1},
+        {"IsReleasedPlayer1", Input_IsReleasedPlayer1},
+        {"IsHeldPlayer1", Input_IsHeldPlayer1},
+        {"GetAnalogPlayer1", Input_GetAnalogPlayer1},
+        {"IsPressedPlayer2", Input_IsPressedPlayer2},
+        {"IsReleasedPlayer2", Input_IsReleasedPlayer2},
+        {"IsHeldPlayer2", Input_IsHeldPlayer2},
+        {"GetAnalogPlayer2", Input_GetAnalogPlayer2},
+        // Any player, 1..8: 1 and 2 are ports 1 and 2, 3-5 and 6-8 the multitap
+        // slots B-D of port 1 and port 2.
+        {"IsPressed", Input_IsPressed},
+        {"IsReleased", Input_IsReleased},
+        {"IsHeld", Input_IsHeld},
+        {"GetAnalog", Input_GetAnalog},
+        {"GetDevice", Input_GetDevice},
+        {"GetMouse", Input_GetMouse},
+        {"BindToActor", Input_BindToActor},
+        {"GetBoundActor", Input_GetBoundActor},
+        {"SetAnalogDeadZone", Input_SetAnalogDeadZone},
+        {"GetAnalogDeadZone", Input_GetAnalogDeadZone},
+    };
+    Add(L, kFunctions);
 
     // Register button constants
     RegisterInputConstants(L);
-    
     L.setGlobal("Input");
 }
 
@@ -87,60 +61,28 @@ void LuaAPI::RegisterInputConstants(psyqo::Lua& L) {
     }
 
     // Button constants - must match psyqo::AdvancedPad::Button enum
-    L.pushNumber(static_cast<lua_Number>(psyqo::AdvancedPad::Button::Cross));
-    L.setField(-2, "CROSS");
-    
-    L.pushNumber(static_cast<lua_Number>(psyqo::AdvancedPad::Button::Circle));
-    L.setField(-2, "CIRCLE");
-    
-    L.pushNumber(static_cast<lua_Number>(psyqo::AdvancedPad::Button::Square));
-    L.setField(-2, "SQUARE");
-    
-    L.pushNumber(static_cast<lua_Number>(psyqo::AdvancedPad::Button::Triangle));
-    L.setField(-2, "TRIANGLE");
-    
-    L.pushNumber(static_cast<lua_Number>(psyqo::AdvancedPad::Button::L1));
-    L.setField(-2, "L1");
-    
-    L.pushNumber(static_cast<lua_Number>(psyqo::AdvancedPad::Button::R1));
-    L.setField(-2, "R1");
-    
-    L.pushNumber(static_cast<lua_Number>(psyqo::AdvancedPad::Button::L2));
-    L.setField(-2, "L2");
-    
-    L.pushNumber(static_cast<lua_Number>(psyqo::AdvancedPad::Button::R2));
-    L.setField(-2, "R2");
-    
-    L.pushNumber(static_cast<lua_Number>(psyqo::AdvancedPad::Button::Start));
-    L.setField(-2, "START");
-    
-    L.pushNumber(static_cast<lua_Number>(psyqo::AdvancedPad::Button::Select));
-    L.setField(-2, "SELECT");
-    
-    L.pushNumber(static_cast<lua_Number>(psyqo::AdvancedPad::Button::Up));
-    L.setField(-2, "UP");
-    
-    L.pushNumber(static_cast<lua_Number>(psyqo::AdvancedPad::Button::Down));
-    L.setField(-2, "DOWN");
-    
-    L.pushNumber(static_cast<lua_Number>(psyqo::AdvancedPad::Button::Left));
-    L.setField(-2, "LEFT");
-    
-    L.pushNumber(static_cast<lua_Number>(psyqo::AdvancedPad::Button::Right));
-    L.setField(-2, "RIGHT");
-    
-    L.pushNumber(static_cast<lua_Number>(psyqo::AdvancedPad::Button::L3));
-    L.setField(-2, "L3");
-    
-    L.pushNumber(static_cast<lua_Number>(psyqo::AdvancedPad::Button::R3));
-    L.setField(-2, "R3");
-
-    // A mouse's buttons, in the bits where a pad has R1 and L1.
-    L.pushNumber(static_cast<lua_Number>(inputmap::MOUSE_LEFT_BIT));
-    L.setField(-2, "MOUSE_LEFT");
-
-    L.pushNumber(static_cast<lua_Number>(inputmap::MOUSE_RIGHT_BIT));
-    L.setField(-2, "MOUSE_RIGHT");
+    static const Constant kConstants[] = {
+        {"CROSS", static_cast<lua_Number>(psyqo::AdvancedPad::Button::Cross)},
+        {"CIRCLE", static_cast<lua_Number>(psyqo::AdvancedPad::Button::Circle)},
+        {"SQUARE", static_cast<lua_Number>(psyqo::AdvancedPad::Button::Square)},
+        {"TRIANGLE", static_cast<lua_Number>(psyqo::AdvancedPad::Button::Triangle)},
+        {"L1", static_cast<lua_Number>(psyqo::AdvancedPad::Button::L1)},
+        {"R1", static_cast<lua_Number>(psyqo::AdvancedPad::Button::R1)},
+        {"L2", static_cast<lua_Number>(psyqo::AdvancedPad::Button::L2)},
+        {"R2", static_cast<lua_Number>(psyqo::AdvancedPad::Button::R2)},
+        {"START", static_cast<lua_Number>(psyqo::AdvancedPad::Button::Start)},
+        {"SELECT", static_cast<lua_Number>(psyqo::AdvancedPad::Button::Select)},
+        {"UP", static_cast<lua_Number>(psyqo::AdvancedPad::Button::Up)},
+        {"DOWN", static_cast<lua_Number>(psyqo::AdvancedPad::Button::Down)},
+        {"LEFT", static_cast<lua_Number>(psyqo::AdvancedPad::Button::Left)},
+        {"RIGHT", static_cast<lua_Number>(psyqo::AdvancedPad::Button::Right)},
+        {"L3", static_cast<lua_Number>(psyqo::AdvancedPad::Button::L3)},
+        {"R3", static_cast<lua_Number>(psyqo::AdvancedPad::Button::R3)},
+        // A mouse's buttons, in the bits where a pad has R1 and L1.
+        {"MOUSE_LEFT", static_cast<lua_Number>(inputmap::MOUSE_LEFT_BIT)},
+        {"MOUSE_RIGHT", static_cast<lua_Number>(inputmap::MOUSE_RIGHT_BIT)},
+    };
+    Add(L, kConstants);
 }
 
 // The Controls of the player number at idx (1..8), or nullptr when there is no

@@ -15,87 +15,36 @@ void LuaAPI::RegisterEntity(psyqo::Lua& L) {
     // ========================================================================
     L.newTable();  // Entity table
     
-    L.push(Entity_FindByScriptIndex);
-    L.setField(-2, "FindByScriptIndex");
-    
-    L.push(Entity_FindByIndex);
-    L.setField(-2, "FindByIndex");
-    
-    L.push(Entity_Find);
-    L.setField(-2, "Find");
-    
-    L.push(Entity_GetCount);
-    L.setField(-2, "GetCount");
-    
-    L.push(Entity_SetActive);
-    L.setField(-2, "SetActive");
-    
-    L.push(Entity_IsActive);
-    L.setField(-2, "IsActive");
-    
-    L.push(Entity_SetVisible);
-    L.setField(-2, "SetVisible");
-    
-    L.push(Entity_IsVisible);
-    L.setField(-2, "IsVisible");
-    
-    L.push(Entity_GetPosition);
-    L.setField(-2, "GetPosition");
-    
-    L.push(Entity_SetPosition);
-    L.setField(-2, "SetPosition");
-    
-    L.push(Entity_GetRotationY);
-    L.setField(-2, "GetRotationY");
-    
-    L.push(Entity_SetRotationY);
-    L.setField(-2, "SetRotationY");
-
-    L.push(Entity_SetRotation);
-    L.setField(-2, "SetRotation");
-
-    L.push(Entity_GetForward);
-    L.setField(-2, "GetForward");
-
-    L.push(Entity_GetRight);
-    L.setField(-2, "GetRight");
-
-    L.push(Entity_GetUp);
-    L.setField(-2, "GetUp");
-
-    L.push(Entity_MoveForward);
-    L.setField(-2, "MoveForward");
-
-    L.push(Entity_MoveBackward);
-    L.setField(-2, "MoveBackward");
-
-    L.push(Entity_MoveLeft);
-    L.setField(-2, "MoveLeft");
-
-    L.push(Entity_MoveRight);
-    L.setField(-2, "MoveRight");
-
-    L.push(Entity_MoveUp);
-    L.setField(-2, "MoveUp");
-
-    L.push(Entity_MoveDown);
-    L.setField(-2, "MoveDown");
-    
-    L.push(Entity_ForEach);
-    L.setField(-2, "ForEach");
-
-    L.push(Entity_SetUVOffset);
-    L.setField(-2, "SetUVOffset");
-    
-    L.push(Entity_SetUVs);
-    L.setField(-2, "SetUVs");
-
-    L.push(Entity_SetTPage);
-    L.setField(-2, "SetTPage");
-
-    L.push(Entity_SetParent);
-    L.setField(-2, "SetParent");
-
+    static const Function kFunctions[] = {
+        {"FindByScriptIndex", Entity_FindByScriptIndex},
+        {"FindByIndex", Entity_FindByIndex},
+        {"Find", Entity_Find},
+        {"GetCount", Entity_GetCount},
+        {"SetActive", Entity_SetActive},
+        {"IsActive", Entity_IsActive},
+        {"SetVisible", Entity_SetVisible},
+        {"IsVisible", Entity_IsVisible},
+        {"GetPosition", Entity_GetPosition},
+        {"SetPosition", Entity_SetPosition},
+        {"GetRotationY", Entity_GetRotationY},
+        {"SetRotationY", Entity_SetRotationY},
+        {"SetRotation", Entity_SetRotation},
+        {"GetForward", Entity_GetForward},
+        {"GetRight", Entity_GetRight},
+        {"GetUp", Entity_GetUp},
+        {"MoveForward", Entity_MoveForward},
+        {"MoveBackward", Entity_MoveBackward},
+        {"MoveLeft", Entity_MoveLeft},
+        {"MoveRight", Entity_MoveRight},
+        {"MoveUp", Entity_MoveUp},
+        {"MoveDown", Entity_MoveDown},
+        {"ForEach", Entity_ForEach},
+        {"SetUVOffset", Entity_SetUVOffset},
+        {"SetUVs", Entity_SetUVs},
+        {"SetTPage", Entity_SetTPage},
+        {"SetParent", Entity_SetParent},
+    };
+    Add(L, kFunctions);
     L.setGlobal("Entity");
 }
 

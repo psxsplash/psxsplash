@@ -11,57 +11,26 @@ void LuaAPI::RegisterAudio(psyqo::Lua& L) {
     // ========================================================================
     L.newTable();  // Audio table
     
-    L.push(Audio_Play);
-    L.setField(-2, "Play");
-    
-    L.push(Audio_PlayAt);
-    L.setField(-2, "PlayAt");
-    
-    L.push(Audio_Attach);
-    L.setField(-2, "Attach");
-    
-    L.push(Audio_Detach);
-    L.setField(-2, "Detach");
-    
-    L.push(Audio_Find);
-    L.setField(-2, "Find");
-    
-    L.push(Audio_Stop);
-    L.setField(-2, "Stop");
-    
-    L.push(Audio_SetVolume);
-    L.setField(-2, "SetVolume");
-    
-    L.push(Audio_StopAll);
-    L.setField(-2, "StopAll");
-
-    L.push(Audio_PlayCDDA);
-    L.setField(-2, "PlayCDDA");
-
-    L.push(Audio_ResumeCDDA);
-    L.setField(-2, "ResumeCDDA");
-
-    L.push(Audio_PauseCDDA);
-    L.setField(-2, "PauseCDDA");
-
-    L.push(Audio_StopCDDA);
-    L.setField(-2, "StopCDDA");
-
-    L.push(Audio_TellCDDA);
-    L.setField(-2, "TellCDDA");
-
-    L.push(Audio_SetCDDAVolume);
-    L.setField(-2, "SetCDDAVolume");
-
-    L.push(Audio_LoadBank);
-    L.setField(-2, "LoadBank");
-
-    L.push(Audio_UnloadBank);
-    L.setField(-2, "UnloadBank");
-
-    L.push(Audio_IsBankLoaded);
-    L.setField(-2, "IsBankLoaded");
-    
+    static const Function kFunctions[] = {
+        {"Play", Audio_Play},
+        {"PlayAt", Audio_PlayAt},
+        {"Attach", Audio_Attach},
+        {"Detach", Audio_Detach},
+        {"Find", Audio_Find},
+        {"Stop", Audio_Stop},
+        {"SetVolume", Audio_SetVolume},
+        {"StopAll", Audio_StopAll},
+        {"PlayCDDA", Audio_PlayCDDA},
+        {"ResumeCDDA", Audio_ResumeCDDA},
+        {"PauseCDDA", Audio_PauseCDDA},
+        {"StopCDDA", Audio_StopCDDA},
+        {"TellCDDA", Audio_TellCDDA},
+        {"SetCDDAVolume", Audio_SetCDDAVolume},
+        {"LoadBank", Audio_LoadBank},
+        {"UnloadBank", Audio_UnloadBank},
+        {"IsBankLoaded", Audio_IsBankLoaded},
+    };
+    Add(L, kFunctions);
     L.setGlobal("Audio");
 }
 

@@ -14,12 +14,11 @@ void LuaAPI::RegisterConvert(psyqo::Lua& L) {
     // ========================================================================
     L.newTable();  // Convert table
     
-    L.push(Convert_IntToFp);
-    L.setField(-2, "IntToFp");
-
-    L.push(Convert_FpToInt);
-    L.setField(-2, "FpToInt");
-    
+    static const Function kFunctions[] = {
+        {"IntToFp", Convert_IntToFp},
+        {"FpToInt", Convert_FpToInt},
+    };
+    Add(L, kFunctions);
     L.setGlobal("Convert");
 }
 
@@ -29,33 +28,18 @@ void LuaAPI::RegisterMath(psyqo::Lua& L) {
     // ========================================================================
     L.newTable();  // PSXMath table (avoid conflict with Lua's math)
     
-    L.push(Math_Clamp);
-    L.setField(-2, "Clamp");
-    
-    L.push(Math_Lerp);
-    L.setField(-2, "Lerp");
-    
-    L.push(Math_Sign);
-    L.setField(-2, "Sign");
-    
-    L.push(Math_Abs);
-    L.setField(-2, "Abs");
-    
-    L.push(Math_Min);
-    L.setField(-2, "Min");
-    
-    L.push(Math_Max);
-    L.setField(-2, "Max");
-
-    L.push(Math_Cos);
-    L.setField(-2, "Cos");
-    
-    L.push(Math_Sin);
-    L.setField(-2, "Sin");
-
-    L.push(Math_Convert3DTo2D);
-    L.setField(-2, "Convert3DTo2D");
-
+    static const Function kFunctions[] = {
+        {"Clamp", Math_Clamp},
+        {"Lerp", Math_Lerp},
+        {"Sign", Math_Sign},
+        {"Abs", Math_Abs},
+        {"Min", Math_Min},
+        {"Max", Math_Max},
+        {"Cos", Math_Cos},
+        {"Sin", Math_Sin},
+        {"Convert3DTo2D", Math_Convert3DTo2D},
+    };
+    Add(L, kFunctions);
     L.setGlobal("PSXMath");
 }
 
@@ -66,21 +50,14 @@ void LuaAPI::RegisterRandom(psyqo::Lua& L) {
 
     L.newTable();  // Random table
     
-    L.push(Random_Number);
-    L.setField(-2, "Number");
-    
-    L.push(Random_GeneratorNumber);
-    L.setField(-2, "GeneratorNumber");
-
-    L.push(Random_Range);
-    L.setField(-2, "Range");
-
-    L.push(Random_GeneratorRange);
-    L.setField(-2, "GeneratorRange");
-    
-    L.push(Random_GeneratorSeed);
-    L.setField(-2, "GeneratorSeed");
-    
+    static const Function kFunctions[] = {
+        {"Number", Random_Number},
+        {"GeneratorNumber", Random_GeneratorNumber},
+        {"Range", Random_Range},
+        {"GeneratorRange", Random_GeneratorRange},
+        {"GeneratorSeed", Random_GeneratorSeed},
+    };
+    Add(L, kFunctions);
     L.setGlobal("Random");
 }
 

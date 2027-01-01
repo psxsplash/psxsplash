@@ -12,27 +12,16 @@ void LuaAPI::RegisterMovie(psyqo::Lua& L) {
     // ========================================================================
     L.newTable();
 
-    L.push(Movie_Play);
-    L.setField(-2, "Play");
-
-    L.push(Movie_Stop);
-    L.setField(-2, "Stop");
-
-    L.push(Movie_IsPlaying);
-    L.setField(-2, "IsPlaying");
-
-    L.push(Movie_Frame);
-    L.setField(-2, "Frame");
-
-    L.push(Movie_ReadSpeed);
-    L.setField(-2, "ReadSpeed");
-
-    L.push(Movie_PlayOn);
-    L.setField(-2, "PlayOn");
-
-    L.push(Movie_StopOn);
-    L.setField(-2, "StopOn");
-
+    static const Function kFunctions[] = {
+        {"Play", Movie_Play},
+        {"Stop", Movie_Stop},
+        {"IsPlaying", Movie_IsPlaying},
+        {"Frame", Movie_Frame},
+        {"ReadSpeed", Movie_ReadSpeed},
+        {"PlayOn", Movie_PlayOn},
+        {"StopOn", Movie_StopOn},
+    };
+    Add(L, kFunctions);
     L.setGlobal("Movie");
 }
 

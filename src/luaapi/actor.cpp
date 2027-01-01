@@ -10,48 +10,23 @@ void LuaAPI::RegisterActor(psyqo::Lua& L) {
     // ========================================================================
     L.newTable();  // Actor table
 
-    L.push(Actor_GetPlayer);
-    L.setField(-2, "GetPlayer");
-
-    L.push(Actor_Find);
-    L.setField(-2, "Find");
-
-    L.push(Actor_FindByIndex);
-    L.setField(-2, "FindByIndex");
-
-    L.push(Actor_GetCount);
-    L.setField(-2, "GetCount");
-
-    L.push(Actor_IsPlayer);
-    L.setField(-2, "IsPlayer");
-
-    L.push(Actor_GetName);
-    L.setField(-2, "GetName");
-
-    L.push(Actor_GetPosition);
-    L.setField(-2, "GetPosition");
-
-    L.push(Actor_GetPositionXZ);
-    L.setField(-2, "GetPositionXZ");
-
-    L.push(Actor_SetPosition);
-    L.setField(-2, "SetPosition");
-
-    L.push(Actor_GetRotation);
-    L.setField(-2, "GetRotation");
-
-    L.push(Actor_SetRotation);
-    L.setField(-2, "SetRotation");
-
-    L.push(Actor_GetEntity);
-    L.setField(-2, "GetEntity");
-
-    L.push(Actor_GetNavRegion);
-    L.setField(-2, "GetNavRegion");
-
-    L.push(Actor_FindPath);
-    L.setField(-2, "FindPath");
-
+    static const Function kFunctions[] = {
+        {"GetPlayer", Actor_GetPlayer},
+        {"Find", Actor_Find},
+        {"FindByIndex", Actor_FindByIndex},
+        {"GetCount", Actor_GetCount},
+        {"IsPlayer", Actor_IsPlayer},
+        {"GetName", Actor_GetName},
+        {"GetPosition", Actor_GetPosition},
+        {"GetPositionXZ", Actor_GetPositionXZ},
+        {"SetPosition", Actor_SetPosition},
+        {"GetRotation", Actor_GetRotation},
+        {"SetRotation", Actor_SetRotation},
+        {"GetEntity", Actor_GetEntity},
+        {"GetNavRegion", Actor_GetNavRegion},
+        {"FindPath", Actor_FindPath},
+    };
+    Add(L, kFunctions);
     L.setGlobal("Actor");
 }
 

@@ -11,27 +11,16 @@ void LuaAPI::RegisterMemCard(psyqo::Lua& L) {
     // ========================================================================
     L.newTable();  // MemCard table
 
-    L.push(MemCard_IsPresent);
-    L.setField(-2, "IsPresent");
-
-    L.push(MemCard_Format);
-    L.setField(-2, "Format");
-
-    L.push(MemCard_Save);
-    L.setField(-2, "Save");
-
-    L.push(MemCard_Load);
-    L.setField(-2, "Load");
-
-    L.push(MemCard_Delete);
-    L.setField(-2, "Delete");
-
-    L.push(MemCard_List);
-    L.setField(-2, "List");
-
-    L.push(MemCard_FreeBlocks);
-    L.setField(-2, "FreeBlocks");
-
+    static const Function kFunctions[] = {
+        {"IsPresent", MemCard_IsPresent},
+        {"Format", MemCard_Format},
+        {"Save", MemCard_Save},
+        {"Load", MemCard_Load},
+        {"Delete", MemCard_Delete},
+        {"List", MemCard_List},
+        {"FreeBlocks", MemCard_FreeBlocks},
+    };
+    Add(L, kFunctions);
     L.setGlobal("MemCard");
 }
 

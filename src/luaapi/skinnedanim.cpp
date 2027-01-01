@@ -17,30 +17,17 @@ void LuaAPI::RegisterSkinnedAnim(psyqo::Lua& L) {
     // ========================================================================
     L.newTable();
 
-    L.push(SkinnedAnim_Play);
-    L.setField(-2, "Play");
-
-    L.push(SkinnedAnim_Stop);
-    L.setField(-2, "Stop");
-
-    L.push(SkinnedAnim_IsPlaying);
-    L.setField(-2, "IsPlaying");
-
-    L.push(SkinnedAnim_Pause);
-    L.setField(-2, "Pause");
-
-    L.push(SkinnedAnim_Resume);
-    L.setField(-2, "Resume");
-
-    L.push(SkinnedAnim_IsPaused);
-    L.setField(-2, "IsPaused");
-
-    L.push(SkinnedAnim_GetClip);
-    L.setField(-2, "GetClip");
-
-    L.push(SkinnedAnim_GetBone);
-    L.setField(-2, "GetBone");
-
+    static const Function kFunctions[] = {
+        {"Play", SkinnedAnim_Play},
+        {"Stop", SkinnedAnim_Stop},
+        {"IsPlaying", SkinnedAnim_IsPlaying},
+        {"Pause", SkinnedAnim_Pause},
+        {"Resume", SkinnedAnim_Resume},
+        {"IsPaused", SkinnedAnim_IsPaused},
+        {"GetClip", SkinnedAnim_GetClip},
+        {"GetBone", SkinnedAnim_GetBone},
+    };
+    Add(L, kFunctions);
     L.setGlobal("SkinnedAnim");
 }
 

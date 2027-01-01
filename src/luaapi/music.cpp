@@ -11,21 +11,14 @@ void LuaAPI::RegisterMusic(psyqo::Lua& L) {
     // ========================================================================
     L.newTable();
 
-    L.push(Music_Play);
-    L.setField(-2, "Play");
-
-    L.push(Music_Stop);
-    L.setField(-2, "Stop");
-
-    L.push(Music_SetVolume);
-    L.setField(-2, "SetVolume");
-
-    L.push(Music_IsPlaying);
-    L.setField(-2, "IsPlaying");
-
-    L.push(Music_Position);
-    L.setField(-2, "Position");
-
+    static const Function kFunctions[] = {
+        {"Play", Music_Play},
+        {"Stop", Music_Stop},
+        {"SetVolume", Music_SetVolume},
+        {"IsPlaying", Music_IsPlaying},
+        {"Position", Music_Position},
+    };
+    Add(L, kFunctions);
     L.setGlobal("Music");
 }
 

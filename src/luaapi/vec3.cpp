@@ -9,42 +9,21 @@ void LuaAPI::RegisterVec3(psyqo::Lua& L) {
     // ========================================================================
     L.newTable();  // Vec3 table
     
-    L.push(Vec3_New);
-    L.setField(-2, "new");
-    
-    L.push(Vec3_Add);
-    L.setField(-2, "add");
-    
-    L.push(Vec3_Sub);
-    L.setField(-2, "sub");
-    
-    L.push(Vec3_Mul);
-    L.setField(-2, "mul");
-    
-    L.push(Vec3_Dot);
-    L.setField(-2, "dot");
-    
-    L.push(Vec3_Cross);
-    L.setField(-2, "cross");
-    
-    L.push(Vec3_Length);
-    L.setField(-2, "length");
-    
-    L.push(Vec3_LengthSq);
-    L.setField(-2, "lengthSq");
-    
-    L.push(Vec3_Normalize);
-    L.setField(-2, "normalize");
-    
-    L.push(Vec3_Distance);
-    L.setField(-2, "distance");
-    
-    L.push(Vec3_DistanceSq);
-    L.setField(-2, "distanceSq");
-    
-    L.push(Vec3_Lerp);
-    L.setField(-2, "lerp");
-    
+    static const Function kFunctions[] = {
+        {"new", Vec3_New},
+        {"add", Vec3_Add},
+        {"sub", Vec3_Sub},
+        {"mul", Vec3_Mul},
+        {"dot", Vec3_Dot},
+        {"cross", Vec3_Cross},
+        {"length", Vec3_Length},
+        {"lengthSq", Vec3_LengthSq},
+        {"normalize", Vec3_Normalize},
+        {"distance", Vec3_Distance},
+        {"distanceSq", Vec3_DistanceSq},
+        {"lerp", Vec3_Lerp},
+    };
+    Add(L, kFunctions);
     L.setGlobal("Vec3");
 }
 

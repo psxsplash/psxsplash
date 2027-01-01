@@ -74,6 +74,22 @@ private:
     // Frames since the scene was loaded
     static uint32_t s_frameCount;
 
+    // What a Register function puts in the table on top of the stack
+    struct Function {
+        const char* name;
+        int (*function)(lua_State*);
+    };
+    struct Constant {
+        const char* name;
+        lua_Number value;
+    };
+    static void Add(psyqo::Lua& L, const Function* fields, size_t count);
+    static void Add(psyqo::Lua& L, const Constant* fields, size_t count);
+    template <typename T, size_t N>
+    static void Add(psyqo::Lua& L, const T (&fields)[N]) {
+        Add(L, fields, N);
+    }
+
     // One per namespace (src/luaapi/), called by RegisterAll
     static void RegisterActor(psyqo::Lua& L);
     static void RegisterAgent(psyqo::Lua& L);

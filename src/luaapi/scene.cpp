@@ -11,21 +11,14 @@ void LuaAPI::RegisterScene(psyqo::Lua& L) {
     // ========================================================================
     L.newTable();  // Scene table
     
-    L.push(Scene_Load);
-    L.setField(-2, "Load");
-    
-    L.push(Scene_GetIndex);
-    L.setField(-2, "GetIndex");
-
-    L.push(Scene_Spawn);
-    L.setField(-2, "Spawn");
-
-    L.push(Scene_Despawn);
-    L.setField(-2, "Despawn");
-
-    L.push(Scene_PoolCount);
-    L.setField(-2, "PoolCount");
-    
+    static const Function kFunctions[] = {
+        {"Load", Scene_Load},
+        {"GetIndex", Scene_GetIndex},
+        {"Spawn", Scene_Spawn},
+        {"Despawn", Scene_Despawn},
+        {"PoolCount", Scene_PoolCount},
+    };
+    Add(L, kFunctions);
     L.setGlobal("Scene");
 }
 
@@ -35,18 +28,13 @@ void LuaAPI::RegisterRoom(psyqo::Lua& L) {
     // ========================================================================
     L.newTable();  // Room table
 
-    L.push(Room_SetVisible);
-    L.setField(-2, "SetVisible");
-
-    L.push(Room_IsVisible);
-    L.setField(-2, "IsVisible");
-
-    L.push(Room_GetCurrent);
-    L.setField(-2, "GetCurrent");
-
-    L.push(Room_Count);
-    L.setField(-2, "Count");
-
+    static const Function kFunctions[] = {
+        {"SetVisible", Room_SetVisible},
+        {"IsVisible", Room_IsVisible},
+        {"GetCurrent", Room_GetCurrent},
+        {"Count", Room_Count},
+    };
+    Add(L, kFunctions);
     L.setGlobal("Room");
 }
 

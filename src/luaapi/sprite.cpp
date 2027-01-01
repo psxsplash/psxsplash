@@ -11,49 +11,30 @@ void LuaAPI::RegisterSprite(psyqo::Lua& L) {
     // ========================================================================
     L.newTable();  // Sprite table
 
-    L.push(Sprite_SheetIndex);
-    L.setField(-2, "SheetIndex");
-    L.push(Sprite_AnimIndex);
-    L.setField(-2, "AnimIndex");
-    L.push(Sprite_Create);
-    L.setField(-2, "Create");
-    L.push(Sprite_Destroy);
-    L.setField(-2, "Destroy");
-    L.push(Sprite_SetPos);
-    L.setField(-2, "SetPos");
-    L.push(Sprite_SetWorldPos);
-    L.setField(-2, "SetWorldPos");
-    L.push(Sprite_BindToActor);
-    L.setField(-2, "BindToActor");
-    L.push(Sprite_SetFrame);
-    L.setField(-2, "SetFrame");
-    L.push(Sprite_PlayAnim);
-    L.setField(-2, "PlayAnim");
-    L.push(Sprite_StopAnim);
-    L.setField(-2, "StopAnim");
-    L.push(Sprite_SetFacingFromYaw);
-    L.setField(-2, "SetFacingFromYaw");
-    L.push(Sprite_SetVisible);
-    L.setField(-2, "SetVisible");
-    L.push(Sprite_IsVisible);
-    L.setField(-2, "IsVisible");
-    L.push(Sprite_SetFlip);
-    L.setField(-2, "SetFlip");
-    L.push(Sprite_SetColor);
-    L.setField(-2, "SetColor");
-    L.push(Sprite_SetLayer);
-    L.setField(-2, "SetLayer");
-    L.push(Sprite_SetSize);
-    L.setField(-2, "SetSize");
-    L.push(Sprite_SetIgnoreViewOffset);
-    L.setField(-2, "SetIgnoreViewOffset");
-    L.push(Sprite_SetViewOffset);
-    L.setField(-2, "SetViewOffset");
-    L.push(Sprite_GetViewOffset);
-    L.setField(-2, "GetViewOffset");
-    L.push(Sprite_Count);
-    L.setField(-2, "Count");
-
+    static const Function kFunctions[] = {
+        {"SheetIndex", Sprite_SheetIndex},
+        {"AnimIndex", Sprite_AnimIndex},
+        {"Create", Sprite_Create},
+        {"Destroy", Sprite_Destroy},
+        {"SetPos", Sprite_SetPos},
+        {"SetWorldPos", Sprite_SetWorldPos},
+        {"BindToActor", Sprite_BindToActor},
+        {"SetFrame", Sprite_SetFrame},
+        {"PlayAnim", Sprite_PlayAnim},
+        {"StopAnim", Sprite_StopAnim},
+        {"SetFacingFromYaw", Sprite_SetFacingFromYaw},
+        {"SetVisible", Sprite_SetVisible},
+        {"IsVisible", Sprite_IsVisible},
+        {"SetFlip", Sprite_SetFlip},
+        {"SetColor", Sprite_SetColor},
+        {"SetLayer", Sprite_SetLayer},
+        {"SetSize", Sprite_SetSize},
+        {"SetIgnoreViewOffset", Sprite_SetIgnoreViewOffset},
+        {"SetViewOffset", Sprite_SetViewOffset},
+        {"GetViewOffset", Sprite_GetViewOffset},
+        {"Count", Sprite_Count},
+    };
+    Add(L, kFunctions);
     L.setGlobal("Sprite");
 }
 

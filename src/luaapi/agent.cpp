@@ -10,80 +10,36 @@ void LuaAPI::RegisterAgent(psyqo::Lua& L) {
     // ========================================================================
     L.newTable();
 
-    L.push(Agent_IsAgent);
-    L.setField(-2, "IsAgent");
-
-    L.push(Agent_SetEnabled);
-    L.setField(-2, "SetEnabled");
-
-    L.push(Agent_IsEnabled);
-    L.setField(-2, "IsEnabled");
-
-    L.push(Agent_MoveTo);
-    L.setField(-2, "MoveTo");
-
-    L.push(Agent_SetTarget);
-    L.setField(-2, "SetTarget");
-
-    L.push(Agent_Stop);
-    L.setField(-2, "Stop");
-
-    L.push(Agent_IsMoving);
-    L.setField(-2, "IsMoving");
-
-    L.push(Agent_GetTarget);
-    L.setField(-2, "GetTarget");
-
-    L.push(Agent_SetSpeed);
-    L.setField(-2, "SetSpeed");
-
-    L.push(Agent_GetSpeed);
-    L.setField(-2, "GetSpeed");
-
-    // State machine
-    L.push(Agent_GetState);
-    L.setField(-2, "GetState");
-
-    L.push(Agent_SetState);
-    L.setField(-2, "SetState");
-
-    // Vision / hearing
-    L.push(Agent_CanSee);
-    L.setField(-2, "CanSee");
-
-    L.push(Agent_CanHear);
-    L.setField(-2, "CanHear");
-
-    L.push(Agent_SetVisionRange);
-    L.setField(-2, "SetVisionRange");
-
-    L.push(Agent_GetVisionRange);
-    L.setField(-2, "GetVisionRange");
-
-    L.push(Agent_SetVisionAngle);
-    L.setField(-2, "SetVisionAngle");
-
-    L.push(Agent_SetHearingRange);
-    L.setField(-2, "SetHearingRange");
-
-    L.push(Agent_GetHearingRange);
-    L.setField(-2, "GetHearingRange");
-
-    L.push(Agent_SetAlertTimeout);
-    L.setField(-2, "SetAlertTimeout");
-
-    L.push(Agent_GetLastKnownPos);
-    L.setField(-2, "GetLastKnownPos");
-
-    // Patrol waypoints
-    L.push(Agent_AddWaypoint);
-    L.setField(-2, "AddWaypoint");
-
-    L.push(Agent_ClearWaypoints);
-    L.setField(-2, "ClearWaypoints");
-
-    L.push(Agent_SetPatrolEnabled);
-    L.setField(-2, "SetPatrolEnabled");
+    static const Function kFunctions[] = {
+        {"IsAgent", Agent_IsAgent},
+        {"SetEnabled", Agent_SetEnabled},
+        {"IsEnabled", Agent_IsEnabled},
+        {"MoveTo", Agent_MoveTo},
+        {"SetTarget", Agent_SetTarget},
+        {"Stop", Agent_Stop},
+        {"IsMoving", Agent_IsMoving},
+        {"GetTarget", Agent_GetTarget},
+        {"SetSpeed", Agent_SetSpeed},
+        {"GetSpeed", Agent_GetSpeed},
+        // State machine
+        {"GetState", Agent_GetState},
+        {"SetState", Agent_SetState},
+        // Vision / hearing
+        {"CanSee", Agent_CanSee},
+        {"CanHear", Agent_CanHear},
+        {"SetVisionRange", Agent_SetVisionRange},
+        {"GetVisionRange", Agent_GetVisionRange},
+        {"SetVisionAngle", Agent_SetVisionAngle},
+        {"SetHearingRange", Agent_SetHearingRange},
+        {"GetHearingRange", Agent_GetHearingRange},
+        {"SetAlertTimeout", Agent_SetAlertTimeout},
+        {"GetLastKnownPos", Agent_GetLastKnownPos},
+        // Patrol waypoints
+        {"AddWaypoint", Agent_AddWaypoint},
+        {"ClearWaypoints", Agent_ClearWaypoints},
+        {"SetPatrolEnabled", Agent_SetPatrolEnabled},
+    };
+    Add(L, kFunctions);
 
     // State numbers for GetState / SetState and the onStateEnter / onStateExit
     // arguments, from SceneManager::AgentState.
@@ -100,7 +56,6 @@ void LuaAPI::RegisterAgent(psyqo::Lua& L) {
             L.setField(-2, s.name);
         }
     }
-
     L.setGlobal("Agent");
 }
 

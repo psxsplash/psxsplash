@@ -10,13 +10,12 @@ void LuaAPI::RegisterBackground(psyqo::Lua& L) {
     // ========================================================================
     L.newTable();  // Background table
 
-    L.push(Background_Show);
-    L.setField(-2, "Show");
-    L.push(Background_Hide);
-    L.setField(-2, "Hide");
-    L.push(Background_Current);
-    L.setField(-2, "Current");
-
+    static const Function kFunctions[] = {
+        {"Show", Background_Show},
+        {"Hide", Background_Hide},
+        {"Current", Background_Current},
+    };
+    Add(L, kFunctions);
     L.setGlobal("Background");
 }
 
