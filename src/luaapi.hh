@@ -964,6 +964,14 @@ private:
     // Animation.IsPaused(name) -> boolean
     static int Animation_IsPaused(lua_State* L);
 
+    // Animation.GetFrame(name) -> number
+    // The frame it is at, 30 a second, or -1 when it isn't playing.
+    static int Animation_GetFrame(lua_State* L);
+
+    // Animation.SetFrame(name, frame) -> nil
+    // It goes on from that frame, without the events before it.
+    static int Animation_SetFrame(lua_State* L);
+
     // ========================================================================
     // SKINNED ANIMATION API - Bone-based mesh animation
     // ========================================================================
