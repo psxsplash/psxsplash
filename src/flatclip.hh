@@ -3,7 +3,7 @@
 #include <stdint.h>
 
 // Clips a flat triangle to the screen in view space, for primitives that need
-// nothing but corners (silhouette shadows). Free of psyqo and the GTE so that
+// nothing but corners and their UVs (silhouette shadows). Free of psyqo and the GTE so that
 // tests/host/test_shadow.cpp compiles this exact code natively;
 // Renderer::clipTriangle does the same for textured world triangles.
 
@@ -12,6 +12,7 @@ namespace flatclip {
 
 struct Point {
     int32_t x, y, z;  ///< view space, z forward
+    int32_t u, v;     ///< texture coordinates, for a triangle that has a texture
 };
 
 struct Screen {
@@ -34,7 +35,8 @@ inline Point between(const Point& from, const Point& to, uint32_t df, uint32_t d
     const uint32_t sum = df + dt, hi = (df << 12) / sum;
     const int32_t t = (int32_t)(hi << 12 | (((df << 12) - hi * sum) << 12) / sum);
     return {from.x + (int32_t)(((int64_t)(to.x - from.x) * t) >> 24), from.y + (int32_t)(((int64_t)(to.y - from.y) * t) >> 24),
-            from.z + (int32_t)(((int64_t)(to.z - from.z) * t) >> 24)};
+            from.z + (int32_t)(((int64_t)(to.z - from.z) * t) >> 24),
+            from.u + (((to.u - from.u) * (t >> 12) + 2048) >> 12), from.v + (((to.v - from.v) * (t >> 12) + 2048) >> 12)};
 }
 
 /// Cuts a polygon in two at x or z = at. The halves share the corners on the
@@ -59,8 +61,9 @@ inline void halves(const Poly& in, int32_t Point::*axis, int32_t at, Poly& below
 /// sx, sy and returns how many: 0 when nothing is left. The edges are
 /// h*x + c*z >= 0, so no division is needed before the projection. Without
 /// `clip` every corner must be in front of the camera and project where the GPU
-/// takes it.
-inline int project(const Poly& in, const Screen& s, int32_t nearZ, bool clip, int16_t sx[kMaxCorners], int16_t sy[kMaxCorners]) {
+/// takes it. The corners' UVs go in su and sv.
+inline int project(const Poly& in, const Screen& s, int32_t nearZ, bool clip, int16_t sx[kMaxCorners], int16_t sy[kMaxCorners],
+                   uint8_t su[kMaxCorners], uint8_t sv[kMaxCorners]) {
     const Point* poly = in.v;
     int n = in.n;
     Poly behind, front, other;
@@ -102,6 +105,8 @@ inline int project(const Poly& in, const Screen& s, int32_t nearZ, bool clip, in
         // Rounded as the GTE does, or a cut triangle and its uncut neighbour
         // leave a line of pixels open between them. x / z is bounded: within
         // the screen, or within what the GPU takes.
+        su[i] = (uint8_t)poly[i].u;
+        sv[i] = (uint8_t)poly[i].v;
         if (z < 1) z = 1;
         const int32_t scale = (int32_t)(((uint32_t)s.h << 17) / (uint32_t)z + 1) >> 1;
         x = s.ofx + (int32_t)(((int64_t)x * scale) >> 16);

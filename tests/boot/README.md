@@ -334,6 +334,12 @@ gone by:
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-uianim 'BOOT OK: uianim'
     build/cli/splashpack-cli export tests/boot/scene/uianim.scene -o tests/boot/fixture-uianim/scene_0.splashpack
 
+`fixture-shadowholes/` has three cards with a silhouette shadow and holes in their texture, at 4, 8 and 16 bpp.
+`shadowholes.lua` looks for the holes in the shadows on the screen; at 16 bpp there are none:
+
+    BOOT_DOFILE=tests/boot/shadowholes.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-shadowholes 'BOOT OK: shadow holes'
+    build/cli/splashpack-cli export tests/boot/scene/shadowholes.scene -o tests/boot/fixture-shadowholes/scene_0.splashpack
+
 `fixture-textalign/` has texts at the left, the centre and the right of their rects, in the system font and
 in one whose glyphs are blocks. `textalign_look.lua` measures them on the screen before and after the
 script makes them longer:

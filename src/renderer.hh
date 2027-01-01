@@ -53,9 +53,21 @@ struct FogConfig {
     bool edgeFade = false;
     // Fog mask CLUTs (CLUT attribute words, 0 = none) for 4bpp and 8bpp
     // textures: entry 0 transparent, every other entry white with STP set.
+    // Silhouette shadows use them too, with fog off as well.
     uint16_t maskClut4 = 0;
     uint16_t maskClut8 = 0;
 };
+
+// A white texel modulated by colour c gives c * 31 / 128 per 5-bit channel, so
+// what is drawn through a fog mask CLUT has ~c / 2 (c * 33 / 64) to give what
+// an untextured primitive gives with c.
+inline psyqo::Color fogMaskTint(psyqo::Color c) {
+    return {
+        .r = (uint8_t)((c.r * 33 + 32) >> 6),
+        .g = (uint8_t)((c.g * 33 + 32) >> 6),
+        .b = (uint8_t)((c.b * 33 + 32) >> 6),
+    };
+}
 
 // A shiny triangle's reflection texture coordinates at its three corners
 // (shinemath.hh), carried through the split and the clipper with its UVs.

@@ -669,17 +669,6 @@ static inline psyqo::Color fogTexColor(psyqo::Color vc, int32_t ir) {
     };
 }
 
-// A white texel modulated by colour c gives c * 31 / 128 per 5-bit channel, so
-// the mask pass draws with ~c / 2 (c * 33 / 64) to add what the untextured
-// pass adds with c.
-static inline psyqo::Color fogMaskTint(psyqo::Color c) {
-    return {
-        .r = (uint8_t)((c.r * 33 + 32) >> 6),
-        .g = (uint8_t)((c.g * 33 + 32) >> 6),
-        .b = (uint8_t)((c.b * 33 + 32) >> 6),
-    };
-}
-
 // The fog is added over the darkened textured triangle. For a 4bpp or 8bpp
 // cutout texture with a fog mask CLUT in VRAM, the fog pass is the same
 // triangle drawn through that CLUT: entry 0 is transparent, so the texture's
