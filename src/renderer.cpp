@@ -220,11 +220,8 @@ void psxsplash::Renderer::SetVideoMode(uint8_t videoMode) {
     // VRAM, and it keeps a 32-line display from then on. The screen is about
     // to be cleared anyway.
     psyqo::Hardware::GPU::Ctrl = 0x05000000;
-    m_gpu.reinitialize(GpuConfig(videoMode));
+    m_gpu.reinitialize(GpuConfig(videoMode));  // turns the display on again
     setCurrentScreen(mode);
-    // The reset turned the display off (GP1(03h) = 1); initialize() is the
-    // only other place that turns it on.
-    psyqo::Hardware::GPU::Ctrl = 0x03000000;
     m_gpu.enableScissor();
     write<Register::OFX, Safe>(uint32_t(mode.width / 2) << 16);
     write<Register::OFY, Safe>(uint32_t(mode.height / 2) << 16);
