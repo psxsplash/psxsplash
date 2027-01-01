@@ -66,7 +66,7 @@ endif
 FEATURE_SRCS_bootlogo = src/bootlogo.cpp
 FEATURE_SRCS_agents = src/luaapi/agent.cpp
 FEATURE_SRCS_net = src/sio1.cpp src/pcdrvsocket.cpp src/netlink.cpp src/nettest.cpp src/networkmanager.cpp src/luatableserializer.cpp src/luaapi/net.cpp
-FEATURE_SRCS_ui = src/uisystem.cpp src/loadingscreen.cpp src/luaapi/ui.cpp
+FEATURE_SRCS_ui = src/uisystem.cpp src/ui/uirender.cpp src/loadingscreen.cpp src/luaapi/ui.cpp
 FEATURE_SRCS_sprites = src/spritesystem.cpp src/spritemath.cpp src/tilesystem.cpp src/tilemath.cpp src/luaapi/sprite.cpp src/luaapi/tile.cpp
 FEATURE_SRCS_skin = src/skinmesh.cpp src/skinpose.cpp src/luaapi/skinnedanim.cpp
 FEATURE_SRCS_cutscene = src/cutscene.cpp src/interpolation.cpp src/animation.cpp src/luaapi/cutscene.cpp
