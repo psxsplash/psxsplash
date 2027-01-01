@@ -15,6 +15,19 @@ src/random.cpp\
 src/luautility.cpp\
 src/lua.cpp \
 src/luaapi.cpp \
+src/luaapi/helpers.cpp \
+src/luaapi/actor.cpp \
+src/luaapi/entity.cpp \
+src/luaapi/vec3.cpp \
+src/luaapi/input.cpp \
+src/luaapi/camera.cpp \
+src/luaapi/audio.cpp \
+src/luaapi/debug.cpp \
+src/luaapi/math.cpp \
+src/luaapi/scene.cpp \
+src/luaapi/persist.cpp \
+src/luaapi/interact.cpp \
+src/luaapi/player.cpp \
 src/isqrt.cpp \
 src/luadebug.cpp \
 src/scenemanager.cpp \
@@ -51,21 +64,22 @@ override FEATURES += sprites
 endif
 
 FEATURE_SRCS_bootlogo = src/bootlogo.cpp
-FEATURE_SRCS_net = src/sio1.cpp src/pcdrvsocket.cpp src/netlink.cpp src/nettest.cpp src/networkmanager.cpp src/luatableserializer.cpp
-FEATURE_SRCS_ui = src/uisystem.cpp src/loadingscreen.cpp
-FEATURE_SRCS_sprites = src/spritesystem.cpp src/spritemath.cpp src/tilesystem.cpp src/tilemath.cpp
-FEATURE_SRCS_skin = src/skinmesh.cpp src/skinpose.cpp
-FEATURE_SRCS_cutscene = src/cutscene.cpp src/interpolation.cpp src/animation.cpp
-FEATURE_SRCS_lights = src/lightmath.cpp
+FEATURE_SRCS_agents = src/luaapi/agent.cpp
+FEATURE_SRCS_net = src/sio1.cpp src/pcdrvsocket.cpp src/netlink.cpp src/nettest.cpp src/networkmanager.cpp src/luatableserializer.cpp src/luaapi/net.cpp
+FEATURE_SRCS_ui = src/uisystem.cpp src/loadingscreen.cpp src/luaapi/ui.cpp
+FEATURE_SRCS_sprites = src/spritesystem.cpp src/spritemath.cpp src/tilesystem.cpp src/tilemath.cpp src/luaapi/sprite.cpp src/luaapi/tile.cpp
+FEATURE_SRCS_skin = src/skinmesh.cpp src/skinpose.cpp src/luaapi/skinnedanim.cpp
+FEATURE_SRCS_cutscene = src/cutscene.cpp src/interpolation.cpp src/animation.cpp src/luaapi/cutscene.cpp
+FEATURE_SRCS_lights = src/lightmath.cpp src/luaapi/light.cpp
 FEATURE_SRCS_streaming = src/streamreader.cpp src/streamselftest.cpp src/worldstreamer.cpp src/streamplanner.cpp
-FEATURE_SRCS_memcard = src/memorycardmanager.cpp src/luatableserializer.cpp
-FEATURE_SRCS_collision = src/collision.cpp
+FEATURE_SRCS_memcard = src/memorycardmanager.cpp src/luatableserializer.cpp src/luaapi/memcard.cpp
+FEATURE_SRCS_collision = src/collision.cpp src/luaapi/collision.cpp
 FEATURE_SRCS_shadows = src/shadowrender.cpp
 FEATURE_SRCS_terrain = src/terrain.cpp src/terrainrender.cpp
-FEATURE_SRCS_movie = src/movieplayer.cpp src/movietexture.cpp src/srt.cpp
-FEATURE_SRCS_backgrounds = src/backgroundsystem.cpp src/backgroundmath.cpp
-FEATURE_SRCS_particles = src/particlesystem.cpp
-FEATURE_SRCS_music = src/songplayer.cpp third_party/nugget/players/xmplayer/xmplayer.c
+FEATURE_SRCS_movie = src/movieplayer.cpp src/movietexture.cpp src/srt.cpp src/luaapi/movie.cpp
+FEATURE_SRCS_backgrounds = src/backgroundsystem.cpp src/backgroundmath.cpp src/luaapi/background.cpp
+FEATURE_SRCS_particles = src/particlesystem.cpp src/luaapi/particles.cpp
+FEATURE_SRCS_music = src/songplayer.cpp third_party/nugget/players/xmplayer/xmplayer.c src/luaapi/music.cpp
 
 SRCS += $(sort $(foreach f,$(FEATURES),$(FEATURE_SRCS_$(f))))
 
