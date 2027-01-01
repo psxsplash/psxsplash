@@ -12,7 +12,7 @@ local all_features = {"bootlogo", "net", "ui", "sprites", "skin", "cutscene", "l
                       "particles", "movie", "music", "terrain"}
 local feature_srcs = {
     bootlogo = {"src/bootlogo.cpp"},
-    agents = {"src/luaapi/agent.cpp"},
+    agents = {"src/scene/sceneagents.cpp", "src/luaapi/agent.cpp"},
     net = {"src/sio1.cpp", "src/pcdrvsocket.cpp", "src/netlink.cpp", "src/nettest.cpp", "src/networkmanager.cpp",
            "src/luatableserializer.cpp", "src/luaapi/net.cpp"},
     ui = {"src/uisystem.cpp", "src/ui/uirender.cpp", "src/loadingscreen.cpp", "src/luaapi/ui.cpp"},
@@ -26,7 +26,8 @@ local feature_srcs = {
     memcard = {"src/memorycardmanager.cpp", "src/luatableserializer.cpp", "src/luaapi/memcard.cpp"},
     collision = {"src/collision.cpp", "src/luaapi/collision.cpp"},
     shadows = {"src/shadowrender.cpp"},
-    movie = {"src/movieplayer.cpp", "src/movietexture.cpp", "src/srt.cpp", "src/luaapi/movie.cpp"},
+    movie = {"src/movieplayer.cpp", "src/movietexture.cpp", "src/srt.cpp",
+             "src/scene/scenemovie.cpp", "src/luaapi/movie.cpp"},
     terrain = {"src/terrain.cpp", "src/terrainrender.cpp"},
     backgrounds = {"src/backgroundsystem.cpp", "src/backgroundmath.cpp", "src/luaapi/background.cpp"},
     particles = {"src/particlesystem.cpp", "src/luaapi/particles.cpp"},
@@ -101,7 +102,9 @@ for _, variant in ipairs(variants) do
                   "src/luaapi/input.cpp", "src/luaapi/camera.cpp", "src/luaapi/audio.cpp", "src/luaapi/debug.cpp",
                   "src/luaapi/math.cpp", "src/luaapi/scene.cpp", "src/luaapi/persist.cpp", "src/luaapi/interact.cpp",
                   "src/luaapi/player.cpp",
-                  "src/isqrt.cpp", "src/luadebug.cpp", "src/scenemanager.cpp", "src/fileloader.cpp",
+                  "src/isqrt.cpp", "src/luadebug.cpp", "src/scenemanager.cpp",
+                  "src/scene/sceneinit.cpp", "src/scene/sceneload.cpp", "src/scene/sceneevents.cpp", "src/scene/sceneperfmap.cpp",
+                  "src/fileloader.cpp",
                   "src/audiomanager.cpp", "src/reverb.cpp", "src/controls.cpp", "src/profiler.cpp", "src/bvh.cpp",
                   "src/memoverlay.cpp", "src/spawnpool.cpp", "src/musicmanager.cpp", "src/psexetag.cpp")
 
