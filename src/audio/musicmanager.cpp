@@ -5,10 +5,7 @@
 
 #include <common/syscalls/syscalls.h>
 #include <psyqo/fixed-point.hh>
-#include <psyqo/spu.hh>
 #include <psyqo/xprintf.h>
-
-#include <common/hardware/spu.h>
 
 #include "lstate.h"
 
@@ -33,12 +30,6 @@ void MusicManager::playCDDATrack(int trackNum, bool loop) {
 // mState has just entered Starting for mState.track().
 void MusicManager::startTrack() {
     CDRomHelper::WakeDrive();
-
-    if (!(SPU_CTRL & 0x1)) {
-        SPU_CTRL |= 0x1;
-        SPU_VOL_CD_LEFT = 0x7fff;
-        SPU_VOL_CD_RIGHT = 0x7fff;
-    }
 
     // Called twice: when the track starts, and when it is over (see cddastate.hh).
     mCDRomDevice->playCDDATrack(mState.track(), [this](bool success) { mState.callback(success); });
@@ -99,9 +90,8 @@ void MusicManager::tellCDDA(lua_State* L) {
         luaState.pop();
     }
 
-    // psyqo answers GETLOCP only once the track plays: asked while a play is
-    // still starting (as a looping track is each time it comes round), the
-    // reply lands in the startup handshake and aborts. No location, no call.
+    // There is no location while a play is still starting, as a looping track is
+    // each time it comes round. No location, no call.
     if (!mState.playing()) {
         if (cb != LUA_NOREF) luaState.unref(LUA_REGISTRYINDEX, cb);
         return;

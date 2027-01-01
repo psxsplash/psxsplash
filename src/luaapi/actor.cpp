@@ -130,16 +130,13 @@ int LuaAPI::Actor_GetName(lua_State* L) {
 ///
 /// The allocation-free alternative to Actor.GetPosition, for the 2D case.
 ///
-/// GetPosition costs FOUR Lua tables and three Lua calls every time: one for the
-/// vector plus one metatable-carrying FixedPoint per component (psyqo-lua's
-/// push(FixedPoint) runs the FixedPoint constructor). A 2D game reading ten
-/// avatars' positions each frame was generating well over a thousand tables a
-/// second purely to throw them away - and psyqo-lua's collector runs on a 33MHz
-/// R3000 with no tuning.
+/// GetPosition makes a Lua table every time. A 2D game reading ten avatars'
+/// positions each frame makes hundreds of them a second, for the collector to
+/// free.
 ///
 /// Every 2D caller then immediately did the same dance on the way out, reading
-/// `._raw` and shifting down 12 by hand. This returns what they actually wanted
-/// in the first place: two numbers, no garbage.
+/// `._raw` and shifting down 12 by hand. This returns what they wanted in the
+/// first place: two numbers, no garbage.
 int LuaAPI::Actor_GetPositionXZ(lua_State* L) {
     psyqo::Lua lua(L);
     if (!s_sceneManager) {

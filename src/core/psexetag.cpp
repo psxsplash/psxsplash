@@ -20,7 +20,8 @@
 // ALL_FEATURES in the Makefile (bootlogo net ui sprites skin cutscene lights
 // streaming memcard nav agents collision shadows backgrounds shine particles
 // movie). 17 memoverlay, 18 fpsoverlay, 19 roomdebug, 20 profiler,
-// 21 sio1echo, 22 nettest, 23 stream selftest, 24 stream log.
+// 21 sio1echo, 22 nettest, 23 stream selftest, 24 stream log, 25 loads Lua
+// bytecode with numbers that have a point (always set).
 
 #include <stdint.h>
 
@@ -38,7 +39,7 @@ constexpr uint32_t kFeatures =
     bit(PSXSPLASH_FEATURE_LIGHTS, 6) | bit(PSXSPLASH_FEATURE_STREAMING, 7) | bit(PSXSPLASH_FEATURE_MEMCARD, 8) |
     bit(PSXSPLASH_FEATURE_NAV, 9) | bit(PSXSPLASH_FEATURE_AGENTS, 10) | bit(PSXSPLASH_FEATURE_COLLISION, 11) |
     bit(PSXSPLASH_FEATURE_SHADOWS, 12) | bit(PSXSPLASH_FEATURE_BACKGROUNDS, 13) | bit(PSXSPLASH_FEATURE_SHINE, 14) |
-    bit(PSXSPLASH_FEATURE_PARTICLES, 15) | bit(PSXSPLASH_FEATURE_MOVIE, 16)
+    bit(PSXSPLASH_FEATURE_PARTICLES, 15) | bit(PSXSPLASH_FEATURE_MOVIE, 16) | bit(true, 25)
 #ifdef PSXSPLASH_MEMOVERLAY
     | bit(true, 17)
 #endif

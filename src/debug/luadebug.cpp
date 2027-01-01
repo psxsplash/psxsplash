@@ -49,6 +49,9 @@ void waitHblanks(uint32_t n) {
 
 // One scalar value, as printed: numbers in decimal, strings quoted.
 int scalar(lua_State* L, int idx, char* out, int cap) {
+    int isFixed;
+    const int raw = lua_tofixedx(L, idx, &isFixed);
+    if (isFixed) return snprintf(out, cap, "{_raw=%d}", raw);
     switch (lua_type(L, idx)) {
         case LUA_TNIL:
             return snprintf(out, cap, "nil");
@@ -130,7 +133,11 @@ bool isApiTable(lua_State* L, int idx) {
 void printVar(const char* kind, const char* prefix, const char* name, lua_State* L, int idx) {
     char value[kValueCap];
     valueText(L, idx, value, sizeof(value));
-    ramsyscall_printf("psxsplash: lua %s %s%s %s %s\n", kind, prefix, name, lua_typename(L, lua_type(L, idx)), value);
+    // A FixedPoint is a table to scripts too (type(x)).
+    int isFixed;
+    lua_tofixedx(L, idx, &isFixed);
+    const char* type = isFixed ? "table" : lua_typename(L, lua_type(L, idx));
+    ramsyscall_printf("psxsplash: lua %s %s%s %s %s\n", kind, prefix, name, type, value);
 }
 
 // The globals in table `idx`: no functions and no API tables. Returns how
