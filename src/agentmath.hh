@@ -2,6 +2,8 @@
 
 #include <stdint.h>
 
+#include "movemath.hh"
+
 // Agent arrival bookkeeping free of psyqo, so that tests/host/test_agent.cpp can
 // compile this exact code natively. Distances are 20.12 world units, measured in
 // XZ as the larger of |dx| and |dz|, the same metric the agent tick steps by.
@@ -36,15 +38,15 @@ inline bool arrive(bool& arrived) {
     return true;
 }
 
-/// One tick of walking (dx, dz) toward a waypoint: `speed` raw units per 30 fps
-/// frame along the larger axis, the other in proportion. An agent's step is only
+/// One tick of walking (dx, dz) toward a waypoint: `speed16` sixteenths of a raw
+/// unit per 30 fps frame along the larger axis, the other in proportion. An agent's step is only
 /// a few units long, so what is left below one unit is kept in the carries (in
 /// 1/4096 unit) for the next tick: without them the speed depends on the frame
 /// rate, and the smaller axis stands still until the end of the way.
-inline void step(int32_t dx, int32_t dz, int32_t speed, int32_t dt12, uint16_t& carryX, uint16_t& carryZ,
+inline void step(int32_t dx, int32_t dz, int32_t speed16, int32_t dt12, uint16_t& carryX, uint16_t& carryZ,
                  int32_t& moveX, int32_t& moveZ) {
     int32_t distance = xzDistance(dx, dz);
-    int64_t reach = (int64_t)speed * dt12;
+    int64_t reach = ((int64_t)speed16 * dt12) >> movemath::SPEED_SHIFT;
     if (((int64_t)distance << 12) <= reach) {
         moveX = dx;
         moveZ = dz;

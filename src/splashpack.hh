@@ -84,7 +84,8 @@ struct SPLASHPACKAgentV2 {
     uint16_t alertTimeout;      ///< Frames before "target lost" fires after LOS break
     uint8_t  stateAnimClip[8];  ///< Skinned-mesh clip index per AgentState (0xFF = none)
     uint8_t  visionRegionDepth; ///< Max nav-region hops for LOS check (0 = same region only)
-    uint8_t  reserved[3];
+    uint8_t  moveSpeed16;       ///< What moveSpeed was rounded by, in sixteenths (movemath::speed16)
+    uint8_t  reserved[2];
 };
 static_assert(sizeof(SPLASHPACKAgentV2) == 28, "SPLASHPACKAgentV2 must be 28 bytes");
 
@@ -183,8 +184,8 @@ struct SplashpackSceneSetup {
     const RoomPortalRef* roomPortalRefs = nullptr;
     uint16_t roomPortalRefCount = 0;
 
-    psyqo::FixedPoint<12, uint16_t> moveSpeed;       // Per-frame speed constant (fp12)
-    psyqo::FixedPoint<12, uint16_t> sprintSpeed;     // Per-frame sprint constant (fp12)
+    int32_t moveSpeed16;                             // Sixteenths of a raw unit per frame (movemath::speed16)
+    int32_t sprintSpeed16;
     // v33: 0 in all three means the engine default.
     int32_t turnSpeed = 0;                           // fp12 pi-units per frame at full stick
     playeractions::SprintMode sprintMode = playeractions::SprintMode::Hold;

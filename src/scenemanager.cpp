@@ -545,8 +545,7 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
 
     for (int i = 0; i < inputmap::MAX_PLAYERS; i++) {
         m_controls[i].setPlayer(i + 1);
-        m_controls[i].setMoveSpeed(sceneSetup.moveSpeed);
-        m_controls[i].setSprintSpeed(sceneSetup.sprintSpeed);
+        m_controls[i].setSpeeds16(sceneSetup.moveSpeed16, sceneSetup.sprintSpeed16);
         m_controls[i].setTurnSpeed(sceneSetup.turnSpeed);
         m_controls[i].setSprintMode(sceneSetup.sprintMode);
     }
@@ -1544,7 +1543,7 @@ psxsplash::SceneManager::AgentRuntimeState* psxsplash::SceneManager::ensureAgent
     auto*& slot = m_agentStates[actorId];
     if (!slot) {
         slot = new AgentRuntimeState{};
-        slot->moveSpeed = m_defaultAgentMoveSpeed;
+        slot->moveSpeed16 = m_defaultAgentMoveSpeed16;
         slot->stopDistance = m_defaultAgentStopDistance;
         slot->targetActorId = 0xFFFF;
     }
@@ -1561,12 +1560,12 @@ void psxsplash::SceneManager::freeAgentStates() {
 void psxsplash::SceneManager::initializeAgentStates(const SplashpackSceneSetup& sceneSetup) {
     freeAgentStates();
     m_agentStates.resize(getActorCount(), nullptr);
-    m_defaultAgentMoveSpeed = sceneSetup.moveSpeed;
+    m_defaultAgentMoveSpeed16 = sceneSetup.moveSpeed16;
     m_defaultAgentStopDistance.value = 64;
 
     if (auto* playerAgent = ensureAgent(PLAYER_ACTOR_ID)) {
         playerAgent->flags = AGENT_FLAG_REGISTERED | AGENT_FLAG_ENABLED;
-        playerAgent->moveSpeed = sceneSetup.moveSpeed;
+        playerAgent->moveSpeed16 = sceneSetup.moveSpeed16;
     }
 
     // Walk through agents and their trailing waypoints together
@@ -1588,7 +1587,8 @@ void psxsplash::SceneManager::initializeAgentStates(const SplashpackSceneSetup& 
         if (cfg->flags & 0x04) agent.flags |= AGENT_FLAG_HAS_HEARING;
         if (cfg->flags & 0x08) agent.flags |= AGENT_FLAG_HAS_PATROL;
 
-        agent.moveSpeed.value    = cfg->moveSpeed    != 0 ? cfg->moveSpeed    : m_defaultAgentMoveSpeed.value;
+        agent.moveSpeed16        = movemath::speed16(cfg->moveSpeed, cfg->moveSpeed16);
+        if (agent.moveSpeed16 == 0) agent.moveSpeed16 = m_defaultAgentMoveSpeed16;
         agent.stopDistance.value = cfg->stopDistance != 0 ? cfg->stopDistance : m_defaultAgentStopDistance.value;
         agent.visionRange.value  = cfg->visionRange;
         agent.visionCosAngle     = cfg->visionCosAngle;
@@ -1727,7 +1727,7 @@ void psxsplash::SceneManager::tickAgents() {
 
         int32_t moveX;
         int32_t moveZ;
-        agentmath::step(dx, dz, agent.moveSpeed.value, m_dt12, agent.carryX, agent.carryZ, moveX, moveZ);
+        agentmath::step(dx, dz, agent.moveSpeed16, m_dt12, agent.carryX, agent.carryZ, moveX, moveZ);
 
         int32_t newX = actorPosition.x.value + moveX;
         int32_t newZ = actorPosition.z.value + moveZ;
@@ -2751,7 +2751,7 @@ void psxsplash::SceneManager::clearScene() {
     m_forcedRoomCount = 0;
     m_currentRoom = -1;
     m_sceneType = 0;
-    m_defaultAgentMoveSpeed.value = 0;
+    m_defaultAgentMoveSpeed16 = 0;
     m_defaultAgentStopDistance.value = 0;
 }
 
