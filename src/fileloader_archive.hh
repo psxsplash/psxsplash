@@ -71,7 +71,11 @@ class FileLoaderArchive final : public FileLoader {
                     m_driveReset = true;
                     inner->resolve();
                 })
-                .then(m_archive.scheduleInitialize(kArchiveLBA, m_drive))
+                // Not scheduleInitialize: a scheduled one that never runs, because the
+                // reset failed, keeps the manager busy, and PCdrv needs it then.
+                .then([this](psyqo::TaskQueue::Task* inner) {
+                    m_archive.initialize(kArchiveLBA, m_drive, [inner](bool ok) { inner->complete(ok); });
+                })
                 .then([this](psyqo::TaskQueue::Task* inner) {
                     // A disc of movies and no game: the scenes come over PCdrv,
                     // the movies from this disc, read again into their own index.
