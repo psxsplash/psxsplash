@@ -71,6 +71,17 @@ private:
     static TileSystem* s_tileSystem;
     static ParticleSystem* s_particleSystem;
 
+    // Frames since the scene was loaded
+    static uint32_t s_frameCount;
+
+    // One per namespace (src/luaapi/), called by RegisterAll
+    static void RegisterActor(psyqo::Lua& L);
+    static void RegisterAgent(psyqo::Lua& L);
+    static void RegisterNet(psyqo::Lua& L);
+    static void RegisterEntity(psyqo::Lua& L);
+    static void RegisterVec3(psyqo::Lua& L);
+    static void RegisterInput(psyqo::Lua& L);
+
     // ========================================================================
     // SPRITE API - 2D sprites (screen-space), authored sheets + animations
     // ========================================================================
