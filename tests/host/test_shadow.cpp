@@ -306,6 +306,7 @@ TEST(silhouette_depth_buckets) {
 struct Range {
     int32_t nearZ, farZ = 0x3FFFFFFF, minX = -0x3FFFFFFF, maxX = 0x3FFFFFFF;
 };
+static uint8_t cu[flatclip::kMaxCorners], cv[flatclip::kMaxCorners];  // the UVs of the last one
 static int clip(const flatclip::Point v[3], const flatclip::Screen& s, const Range& r, int16_t* x, int16_t* y, bool edges = true) {
     using namespace flatclip;
     Poly p{{v[0], v[1], v[2]}, 3}, out, part;
@@ -313,7 +314,7 @@ static int clip(const flatclip::Point v[3], const flatclip::Screen& s, const Ran
     halves(part, &Point::x, r.maxX, p, out);
     halves(p, &Point::z, r.nearZ, out, part);
     halves(part, &Point::z, r.farZ, p, out);
-    return project(p, s, 8, edges, x, y);
+    return project(p, s, 8, edges, x, y, cu, cv);
 }
 
 TEST(flat_clip) {
@@ -368,6 +369,19 @@ TEST(flat_clip) {
             CHECK_EQ(depthBucket(caster, cut, cut, 14, step), caster);
             CHECK(depthBucket(caster, cut, cut - 1, 14, step) < caster);
         }
+    }
+    // A cut corner has the UV of where it is: here u is x + 100 and v is z / 2.
+    const Point card[3] = {{-100, 50, 100, 0, 50}, {100, 50, 100, 200, 50}, {0, 50, 500, 100, 250}};
+    CHECK_EQ(::clip(card, s, {8}, x, y), 3);
+    CHECK(cu[0] == 0 && cu[1] == 200 && cu[2] == 100 && cv[1] == 50 && cv[2] == 250);
+    const int cut = ::clip(card, s, {200, 0x3FFFFFFF, -50, 20}, x, y);
+    CHECK(cut >= 4);
+    for (int i = 0; i < cut; i++) {
+        // Back from the screen: y is 50 everywhere, so the depth is 120 * 50 / (y - 120).
+        CHECK(y[i] > 120);
+        const int32_t z = 6000 / (y[i] - 120), wx = (x[i] - 160) * (cv[i] * 2) / 120;
+        CHECK(cv[i] >= 99 && abs(cv[i] * 2 - z) <= z / 10 + 2);
+        CHECK(cu[i] >= 49 && cu[i] <= 121 && abs(wx - (cu[i] - 100)) <= 5);
     }
     // Every plane at once, in a big world: a full screen.
     const Point huge[3] = {{-30000000, 30000000, -1000}, {30000000, 30000000, 1000}, {0, -60000000, 2000000}};

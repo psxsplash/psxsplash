@@ -54,9 +54,10 @@ psyqo::Vec3 psxsplash::Renderer::loadCameraRotation(int32_t x, int32_t y, int32_
 }
 
 // Silhouettes: the caster's own triangles flattened onto the floor plane
-// under it along the light (shadowmath::LightMix), flat and untextured, drawn
+// under it along the light (shadowmath::LightMix), in one colour, drawn
 // with the GPU mask bit so that where triangles overlap a pixel is darkened
-// once. Measured on an SCPH-5501: with GP0(E6h) set+check two overlapping
+// once. A triangle with a cutout texture is drawn with it, through the fog mask
+// CLUT (Renderer::insertFogPass), so that light falls through its holes. Measured on an SCPH-5501: with GP0(E6h) set+check two overlapping
 // subtract triangles darken the overlap once; set alone darkens it twice.
 //
 // The triangles go in several buckets (shadowmath::depthBucket), each bucket's
@@ -378,7 +379,10 @@ void psxsplash::Renderer::renderSilhouette(const ShadowDraw& d, OT& ot, Balloc& 
     // All of it or none: a caster that does not fit what is left of the
     // primitive buffer casts nothing this frame. As for the world's own
     // triangles, an eighth stays free for what draws after them.
-    static constexpr size_t kTriangleBytes = sizeof(psyqo::Fragments::SimpleFragment<Triangle>);
+    // Any triangle may have a cutout texture where a mesh has one.
+    const bool masks = m_fog.maskClut4 || m_fog.maskClut8;
+    const size_t kTriangleBytes = masks ? sizeof(psyqo::Fragments::SimpleFragment<TexturedTriangle>)
+                                        : sizeof(psyqo::Fragments::SimpleFragment<Triangle>);
     static constexpr size_t kBracketBytes = 4 * sizeof(psyqo::Fragments::SimpleFragment<TPage>) +
                                             3 * sizeof(psyqo::Fragments::SimpleFragment<MaskControl>) +
                                             2 * sizeof(psyqo::Fragments::SimpleFragment<Rectangle>);
@@ -416,7 +420,30 @@ void psxsplash::Renderer::renderSilhouette(const ShadowDraw& d, OT& ot, Balloc& 
     int32_t bucketOf[2 * shadowmath::kDepthSteps - 1];
     Rectangle* restoreRect = nullptr;
     const psyqo::Color colour = {.r = d.dark, .g = d.dark, .b = d.dark};
-    auto emit = [&](const psyqo::Vertex& a, const psyqo::Vertex& b, const psyqo::Vertex& c, int32_t minZ, int32_t cut) {
+    const psyqo::Color maskTint = fogMaskTint(colour);
+    // The triangle being drawn: its mask CLUT, 0 when it has no holes, and texture.
+    uint16_t mask = 0;
+    psyqo::PrimPieces::TPageAttr texture;
+    psyqo::PrimPieces::UVCoords uv[3];
+    auto look = [&](const Tri& tri) {
+        mask = 0;
+        if (!(tri.flags & CUTOUT_FLAG)) return;
+        const auto mode = tri.tpage.getColorMode();
+        mask = mode == TPageAttr::Tex4Bits ? m_fog.maskClut4 : mode == TPageAttr::Tex8Bits ? m_fog.maskClut8 : 0;
+        if (!mask) return;
+        texture = tri.tpage;
+        texture.set(TPageAttr::FullBackSubFullFront);
+        uv[0] = tri.uvA; uv[1] = tri.uvB;
+        uv[2].u = tri.uvC.u; uv[2].v = tri.uvC.v;
+        if (!(tri.flags & ANIM_FLAG)) return;
+        for (auto& c : uv) { c.u += obj->uvOffset.u; c.v += obj->uvOffset.v; }
+    };
+    struct Corner {
+        psyqo::Vertex at;
+        psyqo::PrimPieces::UVCoords uv;
+    };
+    auto emit = [&](const Corner& ca, const Corner& cb, const Corner& cc, int32_t minZ, int32_t cut) {
+        const psyqo::Vertex &a = ca.at, &b = cb.at, &c = cc.at;
         if (balloc.remaining() < kTriangleBytes + kBracketBytes + reserve) return;
         int step = 0;
         const int32_t z = trail ? d.bucket : shadowmath::depthBucket(d.bucket, cut, minZ, WORLD_DEPTH_MIN, step);
@@ -435,11 +462,23 @@ void psxsplash::Renderer::renderSilhouette(const ShadowDraw& d, OT& ot, Balloc& 
                 maskCtl(MaskControl(MaskControl::FromSource, MaskControl::Test::No), z);
             }
         }
-        auto& f = balloc.allocateFragment<Triangle>();
-        f.primitive.pointA = a; f.primitive.pointB = b; f.primitive.pointC = c;
-        f.primitive.setColor(colour);
-        f.primitive.setSemiTrans();
-        ot.insert(f, z);
+        if (mask) {
+            auto& f = balloc.allocateFragment<TexturedTriangle>();
+            f.primitive.pointA = a; f.primitive.pointB = b; f.primitive.pointC = c;
+            f.primitive.uvA = ca.uv; f.primitive.uvB = cb.uv;
+            f.primitive.uvC.u = cc.uv.u; f.primitive.uvC.v = cc.uv.v;
+            f.primitive.tpage = texture;
+            f.primitive.clutIndex = psyqo::PrimPieces::ClutIndex(mask & 0x3f, mask >> 6);
+            f.primitive.setColor(maskTint);
+            f.primitive.setSemiTrans();
+            ot.insert(f, z);
+        } else {
+            auto& f = balloc.allocateFragment<Triangle>();
+            f.primitive.pointA = a; f.primitive.pointB = b; f.primitive.pointC = c;
+            f.primitive.setColor(colour);
+            f.primitive.setSemiTrans();
+            ot.insert(f, z);
+        }
         if (trail) {
             minX = eastl::min(minX, eastl::min(a.x, eastl::min(b.x, c.x)));
             maxX = eastl::max(maxX, eastl::max(a.x, eastl::max(b.x, c.x)));
@@ -478,7 +517,7 @@ void psxsplash::Renderer::renderSilhouette(const ShadowDraw& d, OT& ot, Balloc& 
                 if (area == 0 || (area < 0 && closed)) return;
             }
             if (!cutUp && !clip) {
-                emit(p[0], p[1], p[2], minZ, besideCut);
+                emit({p[0], uv[0]}, {p[1], uv[1]}, {p[2], uv[2]}, minZ, besideCut);
                 return;
             }
         } else if (maxZ <= 0) {
@@ -487,12 +526,14 @@ void psxsplash::Renderer::renderSilhouette(const ShadowDraw& d, OT& ot, Balloc& 
         flatclip::Poly whole;
         whole.n = 3;
         view(whole.v);
+        for (int k = 0; k < 3; k++) { whole.v[k].u = uv[k].u; whole.v[k].v = uv[k].v; }
         const int32_t nearest = eastl::max(minZ, CLIP_NEAR_Z);
         auto piece = [&](const flatclip::Poly& poly, int32_t from, int32_t cut) {
             int16_t sx[flatclip::kMaxCorners], sy[flatclip::kMaxCorners];
-            const int n = poly.n < 3 ? 0 : flatclip::project(poly, screen, CLIP_NEAR_Z, clip, sx, sy);
-            for (int i = 1; i + 1 < n; i++)
-                emit({{.x = sx[0], .y = sy[0]}}, {{.x = sx[i], .y = sy[i]}}, {{.x = sx[i + 1], .y = sy[i + 1]}}, from, cut);
+            uint8_t su[flatclip::kMaxCorners], sv[flatclip::kMaxCorners];
+            const int n = poly.n < 3 ? 0 : flatclip::project(poly, screen, CLIP_NEAR_Z, clip, sx, sy, su, sv);
+            auto corner = [&](int i) { return Corner{{{.x = sx[i], .y = sy[i]}}, {.u = su[i], .v = sv[i]}}; };
+            for (int i = 1; i + 1 < n; i++) emit(corner(0), corner(i), corner(i + 1), from, cut);
         };
         if (!cutUp) {
             piece(whole, nearest, besideCut);
@@ -556,6 +597,7 @@ void psxsplash::Renderer::renderSilhouette(const ShadowDraw& d, OT& ot, Balloc& 
         const uint8_t* boneIdx = skin->boneIndices;
         for (int ti = 0; ti < count; ti++) {
             const Tri& tri = tris[ti];
+            if (masks) look(tri);
             const psyqo::GTE::PackedVec3* corners[3] = {&tri.v0, &tri.v1, &tri.v2};
             psyqo::Vertex p[3];
             int32_t sz[3];
@@ -600,9 +642,14 @@ void psxsplash::Renderer::renderSilhouette(const ShadowDraw& d, OT& ot, Balloc& 
         if (compact) reader.open(obj->compactMesh);
         for (int ti = 0; ti < count; ti++) {
             if (compact) {
-                reader.corners(ti);
+                Tri& tri = reader.corners(ti);
+                if (masks) {
+                    CompactReader::complete(tri);
+                    look(tri);
+                }
             } else {
                 const Tri& tri = tris[ti];
+                if (masks) look(tri);
                 writeSafe<PseudoRegister::V0>(tri.v0);
                 writeSafe<PseudoRegister::V1>(tri.v1);
                 writeSafe<PseudoRegister::V2>(tri.v2);
