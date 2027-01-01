@@ -31,6 +31,10 @@ src/luaapi/player.cpp \
 src/isqrt.cpp \
 src/luadebug.cpp \
 src/scenemanager.cpp \
+src/scene/sceneinit.cpp \
+src/scene/sceneload.cpp \
+src/scene/sceneevents.cpp \
+src/scene/sceneperfmap.cpp \
 src/fileloader.cpp \
 src/audiomanager.cpp \
 src/reverb.cpp \
@@ -64,7 +68,7 @@ override FEATURES += sprites
 endif
 
 FEATURE_SRCS_bootlogo = src/bootlogo.cpp
-FEATURE_SRCS_agents = src/luaapi/agent.cpp
+FEATURE_SRCS_agents = src/scene/sceneagents.cpp src/luaapi/agent.cpp
 FEATURE_SRCS_net = src/sio1.cpp src/pcdrvsocket.cpp src/netlink.cpp src/nettest.cpp src/networkmanager.cpp src/luatableserializer.cpp src/luaapi/net.cpp
 FEATURE_SRCS_ui = src/uisystem.cpp src/ui/uirender.cpp src/ui/uianim.cpp src/loadingscreen.cpp src/luaapi/ui.cpp
 FEATURE_SRCS_sprites = src/spritesystem.cpp src/spritemath.cpp src/tilesystem.cpp src/tilemath.cpp src/luaapi/sprite.cpp src/luaapi/tile.cpp
@@ -76,7 +80,7 @@ FEATURE_SRCS_memcard = src/memorycardmanager.cpp src/luatableserializer.cpp src/
 FEATURE_SRCS_collision = src/collision.cpp src/luaapi/collision.cpp
 FEATURE_SRCS_shadows = src/shadowrender.cpp
 FEATURE_SRCS_terrain = src/terrain.cpp src/terrainrender.cpp
-FEATURE_SRCS_movie = src/movieplayer.cpp src/movietexture.cpp src/srt.cpp src/luaapi/movie.cpp
+FEATURE_SRCS_movie = src/movieplayer.cpp src/movietexture.cpp src/srt.cpp src/scene/scenemovie.cpp src/luaapi/movie.cpp
 FEATURE_SRCS_backgrounds = src/backgroundsystem.cpp src/backgroundmath.cpp src/luaapi/background.cpp
 FEATURE_SRCS_particles = src/particlesystem.cpp src/luaapi/particles.cpp
 FEATURE_SRCS_music = src/songplayer.cpp third_party/nugget/players/xmplayer/xmplayer.c src/luaapi/music.cpp
