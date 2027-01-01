@@ -15,6 +15,8 @@
 
 namespace psxsplash {
 
+class SpriteSystem;
+
 // The element pool is what an authored UI costs, and it is what caps how much of
 // a game's screen can be built in the editor instead of assembled from sprites at
 // run time. 128 was enough while a canvas was a list of text rows; a scene that
@@ -57,6 +59,14 @@ struct UIImageData {
     uint8_t  frame;          // current cell, kept so getFrame needs no division
 };
 
+/// The sheet animation of an image, in place of its text buffer.
+struct UIImageAnim {
+    int8_t  anim;   // index into SpriteSystem's animations, or -1
+    uint8_t frame;  // within the animation
+    uint8_t timer;
+    bool    playing;
+};
+
 struct UIProgressData {
     uint8_t bgR, bgG, bgB;
     uint8_t value; // 0-100, mutable
@@ -90,7 +100,10 @@ struct UIElement {
     UIBlend blend;             // every type but system-font Text; see uiblend.hh
     union { UIImageData image; UIProgressData progress; UITextData textData; UILineData lineData;
             UITriangleRef triangle; };
-    char textBuf[UI_TEXT_BUF]; // UIText: mutable, starts with default
+    union {
+        char textBuf[UI_TEXT_BUF]; // UIText: mutable, starts with default
+        UIImageAnim imageAnim;     // Image
+    };
 };
 
 static_assert(sizeof(void*) != 4 || sizeof(UIElement) == 108, "UIElement size, budgeted per authored element");
@@ -176,7 +189,17 @@ public:
                            uint8_t fillR, uint8_t fillG, uint8_t fillB);
     /// Point a sheet-backed image at another cell of its sheet. No effect on any
     /// other element type, or on an image that was not authored from a sheet.
+    /// An animation it was playing ends.
     void setFrame(int handle, uint8_t frame);
+    /// Play an animation of the image's sheet, -1 for the one it has (authored, or
+    /// played last). One that plays already goes on, unless `restart`. False when
+    /// the element is no image of a sheet, or the animation is of another sheet.
+    bool playAnim(int handle, const SpriteSystem& sprites, int anim, bool restart);
+    /// The image keeps the cell it shows.
+    void stopAnim(int handle);
+    bool isAnimPlaying(int handle) const;
+    /// Once per frame, before the draw. Images that are not shown stand still.
+    void updateAnims(int32_t dt12, const SpriteSystem& sprites);
     void setBehindScene(int handle, bool behind);
     /// Current cell of a sheet-backed image, or -1 when the element is not one.
     /// The -1 is what lets Lua ask "can I SetFrame this?" without a second call.
@@ -212,6 +235,10 @@ private:
     UIElement* m_elements = nullptr;
     int m_canvasCount  = 0;
     int m_elementCount = 0;
+    int32_t m_animAccum = 0;  // time short of a vsync, 2048 is one
+
+    UIImageAnim* imageAnim(int handle) const;
+    static void showCell(UIImageData& image, uint8_t frame);
 
     // Pending text for system font only (custom fonts render in OT)
     PendingText* m_pendingTexts = nullptr;

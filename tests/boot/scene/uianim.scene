@@ -1,0 +1,632 @@
+{
+ "format": "splashedit-ng/scene",
+ "version": 1,
+ "settings": {
+  "gteScaling": 100.0,
+  "sceneType": "exterior",
+  "fog": {
+   "enabled": false,
+   "color": [
+    0.5,
+    0.5,
+    0.6
+   ],
+   "density": 5
+  },
+  "networkId": "",
+  "script": null
+ },
+ "objects": [
+  {
+   "name": "Environment",
+   "active": true,
+   "transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "components": [],
+   "children": [
+    {
+     "name": "Floor",
+     "active": true,
+     "transform": {
+      "position": [
+       0.0,
+       -0.1,
+       1.5
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "mesh",
+       "mesh": "meshes/floor.mesh",
+       "materials": [
+        {
+         "texture": null,
+         "color": [
+          0.62,
+          0.58,
+          0.52,
+          1.0
+         ]
+        }
+       ],
+       "bitDepth": 8,
+       "vertexColors": "baked",
+       "flatColor": [
+        128,
+        128,
+        128
+       ],
+       "smoothNormals": true,
+       "uvOffsetMaterial": 0
+      },
+      {
+       "type": "collider",
+       "kind": "static",
+       "platform": false
+      }
+     ],
+     "children": []
+    },
+    {
+     "name": "Back Wall",
+     "active": true,
+     "transform": {
+      "position": [
+       0.0,
+       2.25,
+       -6.15
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "mesh",
+       "mesh": "meshes/back_wall.mesh",
+       "materials": [
+        {
+         "texture": null,
+         "color": [
+          0.55,
+          0.5,
+          0.47,
+          1.0
+         ]
+        }
+       ],
+       "bitDepth": 8,
+       "vertexColors": "baked",
+       "flatColor": [
+        128,
+        128,
+        128
+       ],
+       "smoothNormals": true,
+       "uvOffsetMaterial": 0
+      },
+      {
+       "type": "collider",
+       "kind": "static",
+       "platform": false
+      }
+     ],
+     "children": []
+    },
+    {
+     "name": "Side Wall",
+     "active": true,
+     "transform": {
+      "position": [
+       -7.15,
+       2.25,
+       -0.5
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "mesh",
+       "mesh": "meshes/side_wall.mesh",
+       "materials": [
+        {
+         "texture": null,
+         "color": [
+          0.55,
+          0.5,
+          0.47,
+          1.0
+         ]
+        }
+       ],
+       "bitDepth": 8,
+       "vertexColors": "baked",
+       "flatColor": [
+        128,
+        128,
+        128
+       ],
+       "smoothNormals": true,
+       "uvOffsetMaterial": 0
+      },
+      {
+       "type": "collider",
+       "kind": "static",
+       "platform": false
+      }
+     ],
+     "children": []
+    },
+    {
+     "name": "Pillar",
+     "active": true,
+     "transform": {
+      "position": [
+       -3.5,
+       1.8,
+       -3.5
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "mesh",
+       "mesh": "meshes/pillar.mesh",
+       "materials": [
+        {
+         "texture": null,
+         "color": [
+          0.62,
+          0.58,
+          0.52,
+          1.0
+         ]
+        }
+       ],
+       "bitDepth": 8,
+       "vertexColors": "baked",
+       "flatColor": [
+        128,
+        128,
+        128
+       ],
+       "smoothNormals": true,
+       "uvOffsetMaterial": 0
+      },
+      {
+       "type": "collider",
+       "kind": "static",
+       "platform": false
+      }
+     ],
+     "children": []
+    },
+    {
+     "name": "Pillar (2)",
+     "active": true,
+     "transform": {
+      "position": [
+       3.0,
+       1.8,
+       -4.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "mesh",
+       "mesh": "meshes/pillar.mesh",
+       "materials": [
+        {
+         "texture": null,
+         "color": [
+          0.62,
+          0.58,
+          0.52,
+          1.0
+         ]
+        }
+       ],
+       "bitDepth": 8,
+       "vertexColors": "baked",
+       "flatColor": [
+        128,
+        128,
+        128
+       ],
+       "smoothNormals": true,
+       "uvOffsetMaterial": 0
+      },
+      {
+       "type": "collider",
+       "kind": "static",
+       "platform": false
+      }
+     ],
+     "children": []
+    },
+    {
+     "name": "Platform",
+     "active": true,
+     "transform": {
+      "position": [
+       4.0,
+       0.4,
+       -5.3
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "components": [
+      {
+       "type": "mesh",
+       "mesh": "meshes/platform.mesh",
+       "materials": [
+        {
+         "texture": null,
+         "color": [
+          0.62,
+          0.58,
+          0.52,
+          1.0
+         ]
+        }
+       ],
+       "bitDepth": 8,
+       "vertexColors": "baked",
+       "flatColor": [
+        128,
+        128,
+        128
+       ],
+       "smoothNormals": true,
+       "uvOffsetMaterial": 0
+      },
+      {
+       "type": "collider",
+       "kind": "static",
+       "platform": false
+      }
+     ],
+     "children": []
+    }
+   ]
+  },
+  {
+   "name": "Main Camera",
+   "active": true,
+   "transform": {
+    "position": [
+     7.6,
+     5.2,
+     9.2
+    ],
+    "rotation": [
+     0.046900615,
+     -0.93790716,
+     0.14017116,
+     0.31381935
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "components": [],
+   "children": []
+  },
+  {
+   "name": "Checker",
+   "active": true,
+   "transform": {
+    "position": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "components": [
+    {
+     "type": "script",
+     "lua": "scripts/uianim_check.lua"
+    }
+   ],
+   "children": []
+  }
+ ],
+ "spriteSheets": [
+  {
+   "name": "spark",
+   "texture": "textures/spark.png",
+   "bitDepth": 4,
+   "cellWidth": 8,
+   "cellHeight": 8,
+   "anims": [
+    {
+     "name": "twinkle",
+     "firstFrame": 0,
+     "frameCount": 4,
+     "frameDuration": 6,
+     "loop": true
+    },
+    {
+     "name": "burst",
+     "firstFrame": 1,
+     "frameCount": 3,
+     "frameDuration": 4,
+     "loop": false
+    }
+   ]
+  },
+  {
+   "name": "tv",
+   "texture": "textures/tv.png",
+   "bitDepth": 4,
+   "cellWidth": 16,
+   "cellHeight": 16,
+   "anims": [
+    {
+     "name": "snow",
+     "firstFrame": 4,
+     "frameCount": 4,
+     "frameDuration": 3,
+     "loop": true
+    }
+   ]
+  }
+ ],
+ "canvases": [
+  {
+   "name": "hud",
+   "visible": true,
+   "sortOrder": 0,
+   "defaultFont": null,
+   "elements": [
+    {
+     "type": "image",
+     "name": "auto",
+     "visible": true,
+     "rect": [
+      20,
+      20,
+      16,
+      16
+     ],
+     "anchorMin": [
+      0,
+      0
+     ],
+     "anchorMax": [
+      0,
+      0
+     ],
+     "color": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "texture": null,
+     "bitDepth": 8,
+     "cutout": true,
+     "sheet": "spark",
+     "cell": 0,
+     "anim": "twinkle"
+    },
+    {
+     "type": "image",
+     "name": "waits",
+     "visible": true,
+     "rect": [
+      50,
+      20,
+      16,
+      16
+     ],
+     "anchorMin": [
+      0,
+      0
+     ],
+     "anchorMax": [
+      0,
+      0
+     ],
+     "color": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "texture": null,
+     "bitDepth": 8,
+     "cutout": true,
+     "sheet": "spark",
+     "cell": 2,
+     "anim": "burst",
+     "animAtStart": false
+    },
+    {
+     "type": "image",
+     "name": "tv",
+     "visible": true,
+     "rect": [
+      80,
+      20,
+      16,
+      16
+     ],
+     "anchorMin": [
+      0,
+      0
+     ],
+     "anchorMax": [
+      0,
+      0
+     ],
+     "color": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "texture": null,
+     "bitDepth": 8,
+     "cutout": true,
+     "sheet": "tv",
+     "cell": 9,
+     "anim": "snow"
+    },
+    {
+     "type": "image",
+     "name": "still",
+     "visible": true,
+     "rect": [
+      110,
+      20,
+      16,
+      16
+     ],
+     "anchorMin": [
+      0,
+      0
+     ],
+     "anchorMax": [
+      0,
+      0
+     ],
+     "color": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "texture": null,
+     "bitDepth": 8,
+     "cutout": true,
+     "sheet": "spark",
+     "cell": 3
+    }
+   ]
+  },
+  {
+   "name": "later",
+   "visible": false,
+   "sortOrder": 0,
+   "defaultFont": null,
+   "elements": [
+    {
+     "type": "image",
+     "name": "once",
+     "visible": true,
+     "rect": [
+      20,
+      20,
+      16,
+      16
+     ],
+     "anchorMin": [
+      0,
+      0
+     ],
+     "anchorMax": [
+      0,
+      0
+     ],
+     "color": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "texture": null,
+     "bitDepth": 8,
+     "cutout": true,
+     "sheet": "spark",
+     "cell": 0,
+     "anim": "burst"
+    }
+   ]
+  }
+ ]
+}

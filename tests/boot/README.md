@@ -327,6 +327,13 @@ out of earshot, which must not play. `startsound.lua` reads the voices' volumes 
     BOOT_DOFILE=tests/boot/startsound.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-startsound 'BOOT OK: startsound'
     build/cli/splashpack-cli export tests/boot/scene/startsound.scene -o tests/boot/fixture-startsound/scene_0.splashpack
 
+`fixture-uianim/` has UI images that play an animation of their sprite sheet: from the start, from a script,
+and on a canvas that is hidden at first, where it waits. The script compares the cells with the time that has
+gone by:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-uianim 'BOOT OK: uianim'
+    build/cli/splashpack-cli export tests/boot/scene/uianim.scene -o tests/boot/fixture-uianim/scene_0.splashpack
+
 `fixture-textalign/` has texts at the left, the centre and the right of their rects, in the system font and
 in one whose glyphs are blocks. `textalign_look.lua` measures them on the screen before and after the
 script makes them longer:

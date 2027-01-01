@@ -37,6 +37,11 @@ void LuaAPI::RegisterUI(psyqo::Lua& L) {
         {"SetProgressColors", UI_SetProgressColors},
         {"SetFrame", UI_SetFrame},
         {"GetFrame", UI_GetFrame},
+        // PlayAnim(handle [, name] [, restart]) -> boolean: an animation of the image's sheet, or
+        // the one it has in the editor.
+        {"PlayAnim", UI_PlayAnim},
+        {"StopAnim", UI_StopAnim},            // StopAnim(handle)
+        {"IsAnimPlaying", UI_IsAnimPlaying},  // IsAnimPlaying(handle) -> boolean
         {"GetElementType", UI_GetElementType},
         {"GetElementCount", UI_GetElementCount},
         {"GetElementByIndex", UI_GetElementByIndex},
@@ -282,6 +287,41 @@ int LuaAPI::UI_GetFrame(lua_State* L) {
     }
     int handle = static_cast<int>(lua.toNumber(1));
     lua.pushNumber(static_cast<lua_Number>(s_uiSystem->getFrame(handle)));
+    return 1;
+}
+
+int LuaAPI::UI_PlayAnim(lua_State* L) {
+    psyqo::Lua lua(L);
+    bool plays = false;
+#if PSXSPLASH_FEATURE_SPRITES
+    const bool named = lua_type(L, 2) == LUA_TSTRING;
+    if (s_uiSystem && s_spriteSystem && lua.isNumber(1)) {
+        const int anim = named ? s_spriteSystem->animIndex(lua.toString(2)) : -1;
+        const int restart = named || lua.isNil(2) ? 3 : 2;
+        plays = (!named || anim >= 0) &&
+                s_uiSystem->playAnim(static_cast<int>(lua.toNumber(1)), *s_spriteSystem, anim,
+                                     lua.isBoolean(restart) && lua.toBoolean(restart));
+    }
+#endif
+    lua.push(plays);
+    return 1;
+}
+
+int LuaAPI::UI_StopAnim(lua_State* L) {
+#if PSXSPLASH_FEATURE_SPRITES
+    psyqo::Lua lua(L);
+    if (s_uiSystem && lua.isNumber(1)) s_uiSystem->stopAnim(static_cast<int>(lua.toNumber(1)));
+#endif
+    return 0;
+}
+
+int LuaAPI::UI_IsAnimPlaying(lua_State* L) {
+    psyqo::Lua lua(L);
+    bool plays = false;
+#if PSXSPLASH_FEATURE_SPRITES
+    plays = s_uiSystem && lua.isNumber(1) && s_uiSystem->isAnimPlaying(static_cast<int>(lua.toNumber(1)));
+#endif
+    lua.push(plays);
     return 1;
 }
 
