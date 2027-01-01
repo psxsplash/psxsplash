@@ -18,14 +18,15 @@ local feature_srcs = {
     ui = {"src/uisystem.cpp", "src/ui/uirender.cpp", "src/ui/uianim.cpp", "src/loadingscreen.cpp", "src/luaapi/ui.cpp"},
     sprites = {"src/spritesystem.cpp", "src/spritemath.cpp", "src/tilesystem.cpp", "src/tilemath.cpp",
                "src/luaapi/sprite.cpp", "src/luaapi/tile.cpp"},
-    skin = {"src/skinmesh.cpp", "src/skinpose.cpp", "src/luaapi/skinnedanim.cpp"},
+    skin = {"src/skinmesh.cpp", "src/skinpose.cpp", "src/render/skinned.cpp", "src/luaapi/skinnedanim.cpp"},
     cutscene = {"src/cutscene.cpp", "src/interpolation.cpp", "src/animation.cpp", "src/luaapi/cutscene.cpp"},
-    lights = {"src/lightmath.cpp", "src/luaapi/light.cpp"},
+    lights = {"src/lightmath.cpp", "src/render/lights.cpp", "src/luaapi/light.cpp"},
     streaming = {"src/streamreader.cpp", "src/streamselftest.cpp", "src/worldstreamer.cpp",
                  "src/streamplanner.cpp"},
     memcard = {"src/memorycardmanager.cpp", "src/luatableserializer.cpp", "src/luaapi/memcard.cpp"},
     collision = {"src/collision.cpp", "src/luaapi/collision.cpp"},
     shadows = {"src/shadowrender.cpp"},
+    shine = {"src/render/shine.cpp"},
     movie = {"src/movieplayer.cpp", "src/movietexture.cpp", "src/srt.cpp",
              "src/scene/scenemovie.cpp", "src/luaapi/movie.cpp"},
     terrain = {"src/terrain.cpp", "src/terrainrender.cpp"},
@@ -94,7 +95,9 @@ for _, variant in ipairs(variants) do
     target(name, function()
         add_rules("psyqo-lua.app")
         -- -O2 for the renderer, as in the Makefile.
-        add_files("src/renderer.cpp", {cxflags = "-O2", force = {cxflags = "-O2"}})
+        local o2 = {cxflags = "-O2", force = {cxflags = "-O2"}}
+        add_files("src/renderer.cpp", "src/render/triangles.cpp", "src/render/clip.cpp", "src/render/fog.cpp",
+                  "src/render/rooms.cpp", o2)
         add_files("src/main.cpp", "src/screenfx.cpp", "src/palettecycler.cpp", "src/splashpack.cpp", "src/camera.cpp", "src/screenmode.cpp",
                   "src/worldcollision.cpp", "src/navregion.cpp", "src/random.cpp", "src/luautility.cpp",
                   "src/lua.cpp", "src/luaapi.cpp",
@@ -115,7 +118,7 @@ for _, variant in ipairs(variants) do
             if features[f] then
                 for _, src in ipairs(feature_srcs[f] or {}) do
                     if not added[src] then
-                        add_files(src)
+                        if src:startswith("src/render/") then add_files(src, o2) else add_files(src) end
                         added[src] = true
                     end
                 end
