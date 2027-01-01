@@ -12,8 +12,9 @@ local all_features = {"bootlogo", "net", "ui", "sprites", "skin", "cutscene", "l
                       "particles", "movie", "music", "terrain"}
 local feature_srcs = {
     bootlogo = {"src/bootlogo.cpp"},
+    agents = {"src/luaapi/agent.cpp"},
     net = {"src/sio1.cpp", "src/pcdrvsocket.cpp", "src/netlink.cpp", "src/nettest.cpp", "src/networkmanager.cpp",
-           "src/luatableserializer.cpp"},
+           "src/luatableserializer.cpp", "src/luaapi/net.cpp"},
     ui = {"src/uisystem.cpp", "src/loadingscreen.cpp"},
     sprites = {"src/spritesystem.cpp", "src/spritemath.cpp", "src/tilesystem.cpp", "src/tilemath.cpp"},
     skin = {"src/skinmesh.cpp", "src/skinpose.cpp"},
@@ -94,7 +95,10 @@ for _, variant in ipairs(variants) do
         add_files("src/renderer.cpp", {cxflags = "-O2", force = {cxflags = "-O2"}})
         add_files("src/main.cpp", "src/screenfx.cpp", "src/palettecycler.cpp", "src/splashpack.cpp", "src/camera.cpp", "src/screenmode.cpp",
                   "src/worldcollision.cpp", "src/navregion.cpp", "src/random.cpp", "src/luautility.cpp",
-                  "src/lua.cpp", "src/luaapi.cpp", "src/isqrt.cpp", "src/luadebug.cpp", "src/scenemanager.cpp", "src/fileloader.cpp",
+                  "src/lua.cpp", "src/luaapi.cpp",
+                  "src/luaapi/helpers.cpp", "src/luaapi/actor.cpp", "src/luaapi/entity.cpp", "src/luaapi/vec3.cpp",
+                  "src/luaapi/input.cpp",
+                  "src/isqrt.cpp", "src/luadebug.cpp", "src/scenemanager.cpp", "src/fileloader.cpp",
                   "src/audiomanager.cpp", "src/reverb.cpp", "src/controls.cpp", "src/profiler.cpp", "src/bvh.cpp",
                   "src/memoverlay.cpp", "src/spawnpool.cpp", "src/musicmanager.cpp", "src/psexetag.cpp")
 
