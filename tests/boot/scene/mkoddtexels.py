@@ -9,11 +9,11 @@ where it is: oddtexels_look.lua has the same rule.
 import json
 import os
 import shutil
-import struct
 import subprocess
 import sys
 import tempfile
-import zlib
+
+from scenepng import empty_scene, png
 
 
 def texel(x, y):
@@ -21,24 +21,15 @@ def texel(x, y):
     return [v << 3 | v >> 2 for v in (2 * i + 4, 7 * i % 13 * 2 + 3, 5 * i % 13 * 2 + 3)] + [255]
 
 
-def png(path, w, h):
-    rows = b"".join(b"\0" + b"".join(bytes(texel(x, y)) for x in range(w)) for y in range(h))
-    chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-    with open(path, "wb") as f:
-        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)) +
-                chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
-
-
 def main():
     cli, out = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
     here = os.path.dirname(os.path.abspath(__file__))
-    scene = json.load(open(os.path.join(here, "textalign.scene")))
+    scene = empty_scene()
     with tempfile.TemporaryDirectory() as project:
         for d in ("scripts", "textures"):
             os.mkdir(os.path.join(project, d))
         shutil.copy(os.path.join(here, "scripts", "oddtexels.lua"), os.path.join(project, "scripts"))
-        png(os.path.join(project, "textures", "cells.png"), 52, 13)
-        scene["fonts"] = []
+        png(os.path.join(project, "textures", "cells.png"), 52, 13, texel)
         scene["spriteSheets"] = [{"name": "cells", "texture": "textures/cells.png", "bitDepth": 4, "cellWidth": 13,
                                   "cellHeight": 13, "anims": []}]
         scene["canvases"] = [{"name": "hud", "visible": True, "sortOrder": 0, "defaultFont": None, "elements": [

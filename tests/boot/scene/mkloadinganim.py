@@ -9,23 +9,14 @@ as large as its cell and one larger. A long sound makes the scene take a while t
 import json
 import os
 import random
-import shutil
-import struct
 import subprocess
 import sys
 import tempfile
 import wave
-import zlib
+
+from scenepng import empty_scene, png
 
 COLOURS = [(248, 0, 0), (0, 248, 0), (0, 0, 248), (248, 248, 0), (248, 0, 248)]
-
-
-def png(path, w, h, texel):
-    rows = b"".join(b"\0" + b"".join(bytes(texel(x, y)) for x in range(w)) for y in range(h))
-    chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-    with open(path, "wb") as f:
-        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)) +
-                chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
 
 
 def element(kind, name, rect, **more):
@@ -35,8 +26,7 @@ def element(kind, name, rect, **more):
 
 def main():
     cli, out = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
-    here = os.path.dirname(os.path.abspath(__file__))
-    scene = json.load(open(os.path.join(here, "textalign.scene")))
+    scene = empty_scene()
     with tempfile.TemporaryDirectory() as project:
         for d in ("scripts", "textures", "sounds"):
             os.mkdir(os.path.join(project, d))
@@ -44,7 +34,6 @@ def main():
         png(os.path.join(project, "textures", "lamps.png"), 80, 16,
             lambda x, y: (*COLOURS[x // 16], 255 if (x % 16 - 7.5) ** 2 + (y - 7.5) ** 2 < 56 else 0))
         scene["settings"]["loadingCanvas"] = "wait"
-        scene["fonts"] = []
         scene["spriteSheets"] = [{"name": "lamps", "texture": "textures/lamps.png", "bitDepth": 4, "cellWidth": 16,
                                   "cellHeight": 16, "anims": [{"name": "turn", "firstFrame": 1, "frameCount": 4,
                                                                "frameDuration": 2, "loop": True}]}]
