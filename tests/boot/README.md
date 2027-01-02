@@ -51,7 +51,13 @@ moves Bone 6 m away at update 240:
 
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 300 tests/boot/fixture-agents 'BOOT OK: agents'
 
-`fixture-callbacks/` is the same scene with a cutscene and an animation of 10 frames: a callback must
+`fixture-agentway/` measures the way Hound takes with `Agent.MoveTo`: around a pillar at most a quarter
+longer than the straight line, across the free floor at most 3%. Build it with
+`splashpack-cli build tests/boot/scene/agentway.scene -o <dir>` and copy the three files:
+
+    tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-agentway 'BOOT OK: agent way'
+
+`fixture-callbacks/` is the scene of `fixture-agents` with a cutscene and an animation of 10 frames: a callback must
 go to the play it was given to, a cutscene name that does not exist must leave the running one alone,
 and Hound must get `onTargetSeen` once when Bone, which it has heard, comes into sight, and walk once to
 where Bone was. Build it with

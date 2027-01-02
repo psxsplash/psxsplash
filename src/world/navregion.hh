@@ -237,6 +237,11 @@ public:
     /// Return the walkoff edge bitmask for a region.
     uint8_t getWalkoffEdgeMask(uint16_t regionIndex) const;
 
+    /// Where to walk from (x, z) on `path` toward the target, which (outX, outZ) is on entry: the next corner
+    /// of the shortest way through the path's portals. `index` is the next region to enter, and moves on past
+    /// the regions that are behind. True when the target itself is next.
+    bool nextCorner(const NavPath& path, int& index, int32_t x, int32_t z, int32_t& outX, int32_t& outZ) const;
+
     bool findPath(uint16_t startRegion, uint16_t endRegion,
                   NavPath& path) const;
 

@@ -150,6 +150,21 @@ TEST(one_shot_stops_after_duration) {
     CHECK_EQ(e.count, 7);
 }
 
+TEST(size_over_the_lifetime) {
+    ParticleEmitterRecord r = fountain();
+    r.size = 100;
+    r.lifetime = 50;
+    r.endSizePlus1 = 0;  // a pack from before it
+    CHECK_EQ(sizeAt(r, 0), 100);
+    CHECK_EQ(sizeAt(r, 49), 100);
+    r.endSizePlus1 = 1;  // down to nothing
+    CHECK_EQ(sizeAt(r, 0), 100);
+    CHECK_EQ(sizeAt(r, 25), 50);
+    CHECK_EQ(sizeAt(r, 50), 0);
+    r.endSizePlus1 = 301;
+    CHECK_EQ(sizeAt(r, 25), 200);
+}
+
 TEST(colour_and_anim) {
     CHECK_EQ(colorAt(255, 0, 0, 30), 255);
     CHECK_EQ(colorAt(255, 0, 15, 30), 128);

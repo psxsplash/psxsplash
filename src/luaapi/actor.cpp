@@ -297,15 +297,15 @@ int LuaAPI::Actor_FindPath(lua_State* L) {
     lua_newtable(L);
     int waypointIndex = 1;
 
-    for (int i = 1; i < path.stepCount; ++i) {
-        psyqo::Vec3 regionCenter;
-        if (!s_sceneManager->getNavRegionCenter(path.regions[i], regionCenter)) continue;
-        PushVec3(lua, regionCenter.x, regionCenter.y, regionCenter.z);
+    psyqo::Vec3 at;
+    if (!s_sceneManager->getActorPosition(actorId, at)) at = targetPosition;
+    int next = 1;
+    // A way has at most one corner for each region.
+    for (bool last = false; !last && waypointIndex <= NAV_MAX_PATH_STEPS;) {
+        last = s_sceneManager->nextPathPoint(path, next, at, targetPosition, at);
+        PushVec3(lua, at.x, at.y, at.z);
         lua_rawseti(L, -2, waypointIndex++);
     }
-
-    PushVec3(lua, targetPosition.x, targetPosition.y, targetPosition.z);
-    lua_rawseti(L, -2, waypointIndex++);
     return 1;
 }
 

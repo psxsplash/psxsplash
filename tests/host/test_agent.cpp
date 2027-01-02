@@ -6,7 +6,9 @@
 // that catches an actor must fire once, however long it then shadows it, and again
 // only after the actor got away and was caught again.
 
+#include <math.h>
 #include <stdint.h>
+#include <string.h>
 
 #include <initializer_list>
 
@@ -160,6 +162,118 @@ TEST(StepEndsOnTheWaypoint) {
             }
             CHECK(ticks <= xzDistance(dx, dz) * 4096 / 7500 + 2);
         }
+    }
+}
+
+// ---- firstCorner: the shortest way through the gates of a route ----
+
+namespace {
+
+struct Edge {
+    int32_t fromX, fromZ, ax, az, bx, bz;
+};
+
+double length(double dx, double dz) { return sqrt(dx * dx + dz * dz); }
+
+// Walks from corner to corner as the engine does: one it stands on is behind it.
+double walk(const Edge* edges, int count, int32_t x, int32_t z, int32_t targetX, int32_t targetZ, int& corners) {
+    auto gate = [&](int i) {
+        const Edge& e = edges[i];
+        return gateFrom(e.fromX, e.fromZ, e.ax, e.az, e.bx, e.bz);
+    };
+    double way = 0;
+    corners = 0;
+    for (int first = 0; corners <= count;) {
+        int32_t toX = targetX, toZ = targetZ;
+        const int at = firstCorner(x, z, first, count, gate, toX, toZ);
+        way += length(toX - x, toZ - z);
+        x = toX, z = toZ;
+        if (at == count) return way;
+        corners += 1;
+        first = at + 1;
+    }
+    return 1e30;
+}
+
+// The same by trying: 129 points on each gate, the shortest way to each from those on the gate before.
+double tried(const Edge* edges, int count, int32_t x, int32_t z, int32_t targetX, int32_t targetZ) {
+    constexpr int kPoints = 129;
+    double px[kPoints] = {double(x)}, pz[kPoints] = {double(z)}, best[kPoints] = {0};
+    int had = 1;
+    for (int i = 0; i < count; i++) {
+        const Edge& e = edges[i];
+        const Gate g = gateFrom(e.fromX, e.fromZ, e.ax, e.az, e.bx, e.bz);
+        double nx[kPoints], nz[kPoints], nb[kPoints];
+        for (int k = 0; k < kPoints; k++) {
+            const double t = double(k) / (kPoints - 1);
+            nx[k] = g.leftX + (g.rightX - g.leftX) * t, nz[k] = g.leftZ + (g.rightZ - g.leftZ) * t, nb[k] = 1e30;
+            for (int j = 0; j < had; j++) nb[k] = fmin(nb[k], best[j] + length(nx[k] - px[j], nz[k] - pz[j]));
+        }
+        memcpy(px, nx, sizeof px), memcpy(pz, nz, sizeof pz), memcpy(best, nb, sizeof best);
+        had = kPoints;
+    }
+    double out = 1e30;
+    for (int j = 0; j < had; j++) out = fmin(out, best[j] + length(targetX - px[j], targetZ - pz[j]));
+    return out;
+}
+
+}  // namespace
+
+TEST(StraightWayHasNoCorner) {
+    // Rooms 4096 wide in a row, doors over their whole side: centres would be a detour for a way along a wall.
+    Edge edges[4];
+    for (int i = 0; i < 4; i++) edges[i] = {i * 4096 + 2048, 2048, (i + 1) * 4096, 0, (i + 1) * 4096, 4096};
+    int corners;
+    CHECK(walk(edges, 4, 100, 400, 20000, 400, corners) == 19900);
+    CHECK_EQ(corners, 0);
+}
+
+TEST(WayAroundACorner) {
+    // An L: right, then up. Both gates end on the inner corner, a sixteenth in, and the way takes both.
+    const Edge edges[2] = {{2048, 2048, 4096, 0, 4096, 4096}, {6144, 2048, 8192, 4096, 4096, 4096}};
+    int32_t toX = 4500, toZ = 20000;
+    auto gate = [&](int i) { return gateFrom(edges[i].fromX, edges[i].fromZ, edges[i].ax, edges[i].az, edges[i].bx, edges[i].bz); };
+    CHECK_EQ(firstCorner(200, 2048, 0, 2, gate, toX, toZ), 0);
+    CHECK_EQ(toX, 4096);
+    CHECK_EQ(toZ, 4096 - 256);
+    toX = 4500, toZ = 20000;
+    CHECK_EQ(firstCorner(4096, 4096 - 256, 1, 2, gate, toX, toZ), 1);
+    CHECK_EQ(toX, 4096 + 256);
+    CHECK_EQ(toZ, 4096);
+    toX = 4500, toZ = 20000;
+    CHECK_EQ(firstCorner(4096 + 256, 4096, 2, 2, gate, toX, toZ), 2);
+    CHECK_EQ(toX, 4500);
+    CHECK_EQ(toZ, 20000);
+}
+
+TEST(ShortestWayThroughWindingCorridors) {
+    uint32_t seed = 1;
+    auto random = [&](int n) {
+        seed = seed * 1103515245 + 12345;
+        return int((seed >> 8) % uint32_t(n));
+    };
+    for (int run = 0; run < 2000; run++) {
+        const int count = 1 + random(12);
+        Edge edges[12];
+        double x = 0, z = 0, way = random(628) / 100.0;
+        const int32_t startX = random(400) - 200, startZ = random(400) - 200;
+        double lastX = 0, lastZ = 0;
+        for (int i = 0; i < count; i++) {
+            way += (random(200) - 100) / 90.0;
+            const double reach = 3000 + random(4000), half = 300 + random(1200);
+            x += cos(way) * reach, z += sin(way) * reach;
+            const int32_t ax = int32_t(x - sin(way) * half), az = int32_t(z + cos(way) * half);
+            const int32_t bx = int32_t(x + sin(way) * half), bz = int32_t(z - cos(way) * half);
+            // Which end is which is up to the exporter.
+            edges[i] = random(2) ? Edge{int32_t(lastX), int32_t(lastZ), ax, az, bx, bz}
+                                 : Edge{int32_t(lastX), int32_t(lastZ), bx, bz, ax, az};
+            lastX = x, lastZ = z;
+        }
+        const int32_t targetX = int32_t(x + cos(way) * 2000), targetZ = int32_t(z + sin(way) * 2000);
+        int corners;
+        const double walked = walk(edges, count, startX, startZ, targetX, targetZ, corners);
+        const double shortest = tried(edges, count, startX, startZ, targetX, targetZ);
+        CHECK(walked <= shortest * 1.0005 + 4 && walked >= shortest * 0.995 - 4);
     }
 }
 

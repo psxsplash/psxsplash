@@ -155,11 +155,13 @@ void ParticleSystem::renderOT(const psyqo::Matrix33& rotation, const psyqo::Vec3
         // Dithering stays on: untextured triangles drawn after this read it
         // from the GPU's current texpage.
         tpage.setDithering(true);
-        tpage.set(psyqo::Prim::TPageAttr::FullBackAndFullFront);
+        const bool blend = (r.flags & PARTICLE_BLEND) != 0;
+        tpage.set(blend ? static_cast<psyqo::Prim::TPageAttr::SemiTrans>((r.flags >> PARTICLE_BLEND_MODE_SHIFT) & 3)
+                        : psyqo::Prim::TPageAttr::FullBackAndFullFront);
         // clutX is already in 16-pixel units, as for sprites.
         const psyqo::PrimPieces::ClutIndex clut(sheet->clutX, sheet->clutY);
         // Height follows the cell's shape.
-        const int32_t sizeW = r.size, sizeH = (int32_t)r.size * sheet->cellH / sheet->cellW;
+        int32_t sizeW = r.size, sizeH = sizeW * sheet->cellH / sheet->cellW;
 
         uint32_t slot = e.head;
         for (uint16_t k = 0; k < e.count; k++, slot = slot + 1 >= r.maxParticles ? 0 : slot + 1) {
@@ -197,6 +199,11 @@ void ParticleSystem::renderOT(const psyqo::Matrix33& rotation, const psyqo::Vec3
                 cx = ((int32_t)readRaw<Register::OFX, Safe>() >> 16) + vx * projH / sz;
                 cy = ((int32_t)readRaw<Register::OFY, Safe>() >> 16) + vy * projH / sz;
             }
+            if (r.endSizePlus1) {
+                sizeW = particlemath::sizeAt(r, p.age);
+                if (sizeW == 0) continue;
+                sizeH = sizeW * sheet->cellH / sheet->cellW;
+            }
             int32_t w = sizeW * projH / sz, h = sizeH * projH / sz;
             if (w < 1) w = 1;
             if (h < 1) h = 1;
@@ -218,6 +225,7 @@ void ParticleSystem::renderOT(const psyqo::Matrix33& rotation, const psyqo::Vec3
 
             auto& q = balloc.allocateFragment<psyqo::Prim::TexturedQuad>();
             q.primitive.setColor(col);
+            if (blend) q.primitive.setSemiTrans();
             q.primitive.pointA = {{.x = (int16_t)x0, .y = (int16_t)y0}};
             q.primitive.pointB = {{.x = (int16_t)(x0 + w), .y = (int16_t)y0}};
             q.primitive.pointC = {{.x = (int16_t)x0, .y = (int16_t)(y0 + h)}};

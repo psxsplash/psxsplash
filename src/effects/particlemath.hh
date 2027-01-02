@@ -41,7 +41,10 @@ static constexpr int32_t PARTICLE_TICK_DT = 2048;
 enum ParticleFlags : uint8_t {
     PARTICLE_LOOP = 1,      ///< emits until stopped; else for `duration` ticks
     PARTICLE_AUTOPLAY = 2,  ///< plays when the scene loads
+    PARTICLE_BLEND = 4,     ///< semi-transparent, in the GPU blend mode of the next two bits
 };
+
+static constexpr int PARTICLE_BLEND_MODE_SHIFT = 3;
 
 static constexpr uint16_t PARTICLE_NO_OBJECT = 0xFFFF;
 static constexpr uint8_t PARTICLE_NO_ANIM = 0xFF;
@@ -67,7 +70,7 @@ struct ParticleEmitterRecord {
     uint8_t flags;           ///< ParticleFlags
     uint8_t startColor[3];   ///< tint at birth, 128 neutral
     uint8_t endColor[3];     ///< tint at death
-    uint16_t pad;
+    uint16_t endSizePlus1;   ///< width at death + 1; 0 = as size (packs from before it)
     uint32_t seed;           ///< the LCG's state at Play
 };
 static_assert(sizeof(ParticleEmitterRecord) == 76, "ParticleEmitterRecord must be 76 bytes");
@@ -192,6 +195,12 @@ inline void tick(ParticleEmitterState& e) {
 inline uint8_t colorAt(uint8_t start, uint8_t end, uint16_t age, uint16_t lifetime) {
     if (lifetime == 0) return start;
     return (uint8_t)((int32_t)start + ((int32_t)end - (int32_t)start) * (int32_t)age / (int32_t)lifetime);
+}
+
+/// Width at `age`, linear over the lifetime.
+inline int32_t sizeAt(const ParticleEmitterRecord& r, uint16_t age) {
+    if (r.endSizePlus1 == 0 || r.lifetime == 0) return r.size;
+    return (int32_t)r.size + ((int32_t)r.endSizePlus1 - 1 - (int32_t)r.size) * (int32_t)age / (int32_t)r.lifetime;
 }
 
 /// Which cell of an animation a particle shows at `age` (ticks are vsyncs,
