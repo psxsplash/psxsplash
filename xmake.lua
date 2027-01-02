@@ -117,7 +117,7 @@ for _, variant in ipairs(variants) do
                   "src/audio/audiomanager.cpp", "src/audio/reverb.cpp", "src/input/controls.cpp",
                   "src/debug/profiler.cpp", "src/world/bvh.cpp",
                   "src/debug/memoverlay.cpp", "src/scene/spawnpool.cpp", "src/audio/musicmanager.cpp",
-                  "src/core/psexetag.cpp")
+                  "src/core/psexetag.cpp", "src/core/usedfeatures.cpp")
 
         local features = selected_features()
         local added = {}
@@ -175,10 +175,8 @@ for _, variant in ipairs(variants) do
 
         -- The top of RAM the heap leaves to the stack; see the Makefile.
         add_ldflags("-Wl,--defsym=__stack_reserve=0x8000", {force = true})
-        if features.bootlogo then
-            -- One piece of the image, given to the heap after the logo played.
-            add_ldflags("-Wl,-T," .. path.join(os.scriptdir(), "src/ui/bootlogo.ld"), {force = true})
-        end
+        -- The boot logo and some features are one piece of the image each; see the Makefile.
+        add_ldflags("-Wl,-T," .. path.join(os.scriptdir(), "src/core/reclaim.ld"), {force = true})
     end)
 
     target(name .. ".ps-exe", function()

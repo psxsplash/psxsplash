@@ -7,6 +7,7 @@
 #include <psyqo/gte-registers.hh>
 #include <psyqo/primitives/common.hh>
 
+#include "../core/usedfeatures.hh"
 #include "../world/bvh.hh"
 #include "../world/collision.hh"
 #include "../core/gameobject.hh"
@@ -85,6 +86,12 @@ static void loadTracks(uint8_t* data, uint32_t tracksOff, CutsceneTrack* tracks,
     }
 }
 #endif
+
+uint32_t SplashPackLoader::unusedFeatures(const uint8_t* data) {
+    const auto* header = reinterpret_cast<const SPLASHPACKFileHeader*>(data);
+    // LoadSplashpack stops at a file that is none.
+    return __builtin_memcmp(header->magic, "SP", 2) == 0 ? header->unusedFeatures : 0;
+}
 
 void SplashPackLoader::LoadSplashpack(uint8_t *data, SplashpackSceneSetup &setup) {
     psyqo::Kernel::assert(data != nullptr, "Splashpack loading data pointer is null");
@@ -569,7 +576,7 @@ void SplashPackLoader::LoadSplashpack(uint8_t *data, SplashpackSceneSetup &setup
             __builtin_memcpy(cfg.icon.pixels[f], mc->iconPixels[f], 128);
         }
 
-        MemoryCardManager::Get().setConfig(cfg);
+        if (features::used(Feature::MemCard)) MemoryCardManager::Get().setConfig(cfg);
     }
 #endif
 

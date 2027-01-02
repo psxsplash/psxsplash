@@ -1,4 +1,5 @@
 #include "luaapi.hh"
+#include "../core/usedfeatures.hh"
 #include "../features.hh"
 #include "../scene/scenemanager.hh"
 
@@ -30,16 +31,18 @@ void LuaAPI::RegisterAll(psyqo::Lua& L, SceneManager* scene, CutscenePlayer* cut
     RegisterActor(L);
 
 #if PSXSPLASH_FEATURE_AGENTS
-    RegisterAgent(L);
-#else
-    RegisterCompiledOut(L, "Agent", "agents");
+    if (features::used(Feature::Agents)) {
+        RegisterAgent(L);
+    } else
 #endif
+        RegisterCompiledOut(L, "Agent", "agents");
 
 #if PSXSPLASH_FEATURE_NET
-    RegisterNet(L);
-#else
-    RegisterCompiledOut(L, "Net", "net");
+    if (features::used(Feature::Net)) {
+        RegisterNet(L);
+    } else
 #endif
+        RegisterCompiledOut(L, "Net", "net");
 
     RegisterEntity(L);
 
@@ -78,40 +81,46 @@ void LuaAPI::RegisterAll(psyqo::Lua& L, SceneManager* scene, CutscenePlayer* cut
     RegisterPersist(L);
 
 #if PSXSPLASH_FEATURE_MEMCARD
-    RegisterMemCard(L);
-#else
-    RegisterCompiledOut(L, "MemCard", "memcard");
+    if (features::used(Feature::MemCard)) {
+        RegisterMemCard(L);
+    } else
 #endif
+        RegisterCompiledOut(L, "MemCard", "memcard");
 
 #if PSXSPLASH_FEATURE_CUTSCENE
-    RegisterCutscene(L);
-#else
-    RegisterCompiledOut(L, "Cutscene", "cutscene");
+    if (features::used(Feature::Cutscene)) {
+        RegisterCutscene(L);
+    } else
 #endif
+        RegisterCompiledOut(L, "Cutscene", "cutscene");
 
 #if PSXSPLASH_FEATURE_MUSIC
-    RegisterMusic(L);
-#else
-    RegisterCompiledOut(L, "Music", "music");
+    if (features::used(Feature::Music)) {
+        RegisterMusic(L);
+    } else
 #endif
+        RegisterCompiledOut(L, "Music", "music");
 
 #if PSXSPLASH_FEATURE_MOVIE
-    RegisterMovie(L);
-#else
-    RegisterCompiledOut(L, "Movie", "movie");
+    if (features::used(Feature::Movie)) {
+        RegisterMovie(L);
+    } else
 #endif
+        RegisterCompiledOut(L, "Movie", "movie");
 
 #if PSXSPLASH_FEATURE_CUTSCENE
-    RegisterAnimation(L);
-#else
-    RegisterCompiledOut(L, "Animation", "cutscene");
+    if (features::used(Feature::Cutscene)) {
+        RegisterAnimation(L);
+    } else
 #endif
+        RegisterCompiledOut(L, "Animation", "cutscene");
 
 #if PSXSPLASH_FEATURE_SKIN
-    RegisterSkinnedAnim(L);
-#else
-    RegisterCompiledOut(L, "SkinnedAnim", "skin");
+    if (features::used(Feature::Skin)) {
+        RegisterSkinnedAnim(L);
+    } else
 #endif
+        RegisterCompiledOut(L, "SkinnedAnim", "skin");
 
     RegisterControls(L);
 
@@ -128,16 +137,18 @@ void LuaAPI::RegisterAll(psyqo::Lua& L, SceneManager* scene, CutscenePlayer* cut
 #endif
 
 #if PSXSPLASH_FEATURE_SPRITES
-    RegisterSprite(L);
-#else
-    RegisterCompiledOut(L, "Sprite", "sprites");
+    if (features::used(Feature::Sprites)) {
+        RegisterSprite(L);
+    } else
 #endif
+        RegisterCompiledOut(L, "Sprite", "sprites");
 
 #if PSXSPLASH_FEATURE_PARTICLES
-    RegisterParticles(L);
-#else
-    RegisterCompiledOut(L, "Particles", "particles");
+    if (features::used(Feature::Particles)) {
+        RegisterParticles(L);
+    } else
 #endif
+        RegisterCompiledOut(L, "Particles", "particles");
 
 #if PSXSPLASH_FEATURE_LIGHTS
     RegisterLight(L);
@@ -152,10 +163,11 @@ void LuaAPI::RegisterAll(psyqo::Lua& L, SceneManager* scene, CutscenePlayer* cut
 #endif
 
 #if PSXSPLASH_FEATURE_SPRITES
-    RegisterTile(L);
-#else
-    RegisterCompiledOut(L, "Tile", "sprites");
+    if (features::used(Feature::Sprites)) {
+        RegisterTile(L);
+    } else
 #endif
+        RegisterCompiledOut(L, "Tile", "sprites");
 
     RegisterPlayer(L);
 }
@@ -179,9 +191,9 @@ void LuaAPI::Add(psyqo::Lua& L, const Constant* fields, size_t count) {
     const char* feature = lua_tostring(L, lua_upvalueindex(2));
     const char* field = lua_tostring(L, 2);
     return luaL_error(L,
-                      "%s.%s: %s is not included in this build (engine feature '%s'). SplashEdit "
-                      "builds it in when a scene or script uses %s; re-export, or add '%s' to FEATURES.",
-                      name, field ? field : "?", name, feature, name, feature);
+                      "%s.%s: there is no %s in this game (engine feature '%s'). Its memory went to the heap because "
+                      "no script of the game names %s, or this engine was built without it. Export the game again.",
+                      name, field ? field : "?", name, feature, name);
 }
 
 void LuaAPI::RegisterCompiledOut(psyqo::Lua& L, const char* name, const char* feature) {

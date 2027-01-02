@@ -15,6 +15,7 @@ src/scene/camera.cpp \
 src/core/screenmode.cpp \
 src/world/worldcollision.cpp \
 src/world/navregion.cpp \
+src/core/usedfeatures.cpp \
 src/math/random.cpp\
 src/lua/luautility.cpp\
 src/lua/lua.cpp \
@@ -182,11 +183,12 @@ LDFLAGS := $(subst luaI_realloc=libc_realloc,luaI_realloc=lua_oom_realloc,$(LDFL
 # Keep it the same in xmake.lua and in SplashEdit's kEngineStackReserve.
 LDFLAGS += -Wl,--defsym=__stack_reserve=0x8000
 
-# The boot logo is one piece of the image, given to the heap after it played.
-ifneq ($(filter bootlogo,$(FEATURES)),)
-LDFLAGS += -Wl,-T,src/ui/bootlogo.ld
-$(BINDIR)$(TARGET).elf: src/ui/bootlogo.ld
-endif
+# The boot logo and some features are one piece of the image each, which goes to
+# the heap after the logo played, and when a game doesn't use them.
+LDFLAGS += -Wl,-T,src/core/reclaim.ld
+$(BINDIR)$(TARGET).elf: src/core/reclaim.ld
+# Keeps the relocations in the .elf, for tests/reclaim-sections.py.
+LDFLAGS += -Wl,-q
 
 # NOPARSER=1  → Use precompiled bytecode, strip Lua parser from runtime (~25KB savings)
 ifeq ($(NOPARSER),1)

@@ -7,6 +7,7 @@
 #include <psyqo/vector.hh>
 
 #include "../core/irqack.hh"
+#include "../core/usedfeatures.hh"
 #include "../features.hh"
 #include "../net/sio1.hh"
 
@@ -182,7 +183,7 @@ void psxsplash::Controls::ShieldPadPollBegin() {
         // rearmRx(), NOT poll(): poll() also runs pumpTxBlocking, whose 48-byte
         // budget can spend 8.3ms. Calling it from the frame callback would add a
         // second full transmit pass per frame from inside GPU::flip.
-        Sio1::Get().rearmRx();
+        if (features::used(Feature::Net)) Sio1::Get().rearmRx();
     });
 #endif
 }
@@ -195,7 +196,7 @@ void psxsplash::Controls::ShieldPadPollEnd() {
         // Recreate the interrupt's edge, immediately after the only code in the
         // program that can have destroyed it. This is the tight net; Sio1::poll()
         // carries a second one for everything else. See Sio1::rearmRx().
-        Sio1::Get().rearmRx();
+        if (features::used(Feature::Net)) Sio1::Get().rearmRx();
     });
 #endif
 }

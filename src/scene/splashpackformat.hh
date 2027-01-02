@@ -73,7 +73,9 @@ struct SPLASHPACKFileHeader {
     uint8_t  uiFontCount;
     uint8_t  videoMode;      // screenmode.hh; 0 (320x240) in packs older than the field
     uint32_t uiTableOffset;
-    uint32_t pixelDataOffset;
+    // The features no scene and no script of the game needs (usedfeatures.hh). Was
+    // pixelDataOffset, which every exporter wrote 0.
+    uint32_t unusedFeatures;
     uint16_t animationCount;
     uint16_t roomPortalRefCount;
     uint32_t animationTableOffset;

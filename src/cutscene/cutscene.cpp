@@ -5,6 +5,7 @@
 #include <psyqo/gte-math.hh>
 #include <psyqo/soft-math.hh>
 #include <psyqo/trigonometry.hh>
+#include "../core/usedfeatures.hh"
 #include "../math/gtemath.hh"
 #include "../core/streq.hh"
 #include "../ui/uisystem.hh"
@@ -42,6 +43,7 @@ void fireCommandTrack(const CutsceneTrack& track, uint16_t from, uint16_t to, Sc
     switch (track.trackType) {
         case TrackType::ParticleEvent: {
 #if PSXSPLASH_FEATURE_PARTICLES
+            if (!features::used(Feature::Particles)) break;
             ParticleSystem* ps = sceneMgr->getParticleSystem();
             const int emitter = track.uiHandle;  // out of range (0xFF unresolved) is ignored by ParticleSystem
             fireParticleKeys(track.keyframes, track.keyframeCount, from, to, [&](ParticleAction action, uint32_t n) {

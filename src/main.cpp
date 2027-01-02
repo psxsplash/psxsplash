@@ -11,6 +11,7 @@
 #include "effects/screenfx.hh"
 #include "scene/scenemanager.hh"
 #include "features.hh"
+#include "core/usedfeatures.hh"
 #include "storage/fileloader.hh"
 #include "storage/memorycardmanager.hh"
 #include "net/sio1.hh"
@@ -19,7 +20,7 @@
 #include <psyqo/alloc.h>
 
 #include "ui/bootlogo.hh"
-// bootlogo.ld
+// reclaim.ld
 extern "C" char __boot_logo_start, __boot_logo_end;
 #endif
 
@@ -184,7 +185,7 @@ void MainScene::frame() {
 
 #if PSXSPLASH_FEATURE_MOVIE
     // Before the frame counter's test: the player needs every flip it gets.
-    if (m_sceneManager.tickMovie(gpu())) {
+    if (psxsplash::features::used(psxsplash::Feature::Movie) && m_sceneManager.tickMovie(gpu())) {
         m_lastFrameCounter = gpu().getFrameCount();
         gpu().pumpCallbacks();
         return;

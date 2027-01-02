@@ -13,6 +13,11 @@ request.
     tests/boot/fetch-authoring.sh /tmp/authoring
     tests/boot/boot.sh /tmp/redux/squashfs-root/AppRun third_party/nugget/openbios/openbios.bin psxsplash.ps-exe /tmp/authoring/authoring
 
+Before it packs the image, `boot.sh` has `unused.py` write into the scene's packs which features the scene
+doesn't use, as SplashEdit does for a game. The engine gives their memory to the heap and fills it with
+`break` instructions first, so every fixture also tests that nothing it does calls into them.
+`BOOT_UNUSED=0` leaves the packs alone.
+
 A second fixture, `fixture-cutscene/`, plays two cutscenes chained through `onComplete` with keys on
 their last frame, under frames slow enough that a tick never lands on that frame:
 
