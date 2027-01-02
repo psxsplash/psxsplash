@@ -14,7 +14,7 @@ end
 
 local function near(what, got, want, within)
     local d = got - want
-    if d > within or d < -within then fail(what .. " is " .. got .. ", not " .. want) end
+    if d > within or d < -within then fail(what .. " is " .. got._raw .. " / 4096, not " .. want._raw) end
 end
 
 local function enter(next)
@@ -23,22 +23,23 @@ end
 
 function onCreate(self)
     lift = Entity.Find("Lift")
-    start = Player.GetPosition()
-    last = start
+    last = Player.GetPosition()
 end
 
 function onUpdate(self, dt)
     local p = Player.GetPosition()
     frames = frames + 1
+    if not start and frames == 5 then start = p end    -- down on the floor by now
+    if not start then return end
     if state == "walk" then
-        -- On it, and standing still.
-        if p.y > start.y + M / 10 and p.z == last.z and frames > 30 then
-            near("y", p.y, start.y + M / 5, M / 20)
+        -- On it, and standing still. Y points down.
+        if p.y < start.y - M / 10 and p.z == last.z and frames > 30 then
+            near("y", p.y, start.y - M / 5, M / 20)
             offset = Vec3.sub(p, Entity.GetPosition(lift))
             Path.Start("Rail")
             enter("ride")
         elseif frames > 900 then
-            fail("never on the Lift, z " .. p.z)
+            fail("never on the Lift, z " .. p.z .. ", y " .. p.y .. " from " .. start.y)
             enter("end")
         end
     elseif state == "ride" then
@@ -51,8 +52,8 @@ function onUpdate(self, dt)
         if not Path.IsRunning("Rail") and frames > 30 then enter("there") end
     elseif state == "there" and frames == 10 then
         near("x", p.x, last.x, 0)
-        near("y", p.y, start.y + M * 17 / 10, M / 20)
-        near("way to the left", start.x - p.x, M * 3, M / 20)
+        near("y", p.y, start.y - FixedPoint.new(17) / 1000, M / 20)
+        near("way to the left", start.x - p.x, FixedPoint.new(3) / 100, M / 20)
         Entity.SetActive(lift, false)
         enter("fall")
     elseif state == "fall" and frames == 60 then
