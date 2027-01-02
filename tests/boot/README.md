@@ -346,6 +346,12 @@ is and which of the timeline events fired:
     tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-animframe 'BOOT OK: animframe'
     build/cli/splashpack-cli export tests/boot/scene/animframe.scene -o tests/boot/fixture-animframe/scene_0.splashpack
 
+`fixture-ride/` has a platform that follows a path, up and then to the left. The pad driver walks the player
+onto it. The player has to stay where it stands on it, and to fall when the platform is switched off:
+
+    BOOT_DOFILE=tests/boot/pad/ride_walk.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-ride 'BOOT OK: ride'
+    build/cli/splashpack-cli export tests/boot/scene/ride.scene -o tests/boot/fixture-ride/scene_0.splashpack
+
 `fixture-textalign/` has texts at the left, the centre and the right of their rects, in the system font and
 in one whose glyphs are blocks. `textalign_look.lua` measures them on the screen before and after the
 script makes them longer:

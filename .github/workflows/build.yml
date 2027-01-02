@@ -96,6 +96,9 @@ jobs:
       - name: UI images that play animations
         run: |
           tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 120 tests/boot/fixture-uianim 'BOOT OK: uianim'
+      - name: A platform that moves
+        run: |
+          BOOT_DOFILE=tests/boot/pad/ride_walk.lua tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 120 tests/boot/fixture-ride 'BOOT OK: ride'
       - name: Shadows with holes
         run: |
           BOOT_DOFILE=tests/boot/shadowholes.lua tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 120 tests/boot/fixture-shadowholes 'BOOT OK: shadow holes'
