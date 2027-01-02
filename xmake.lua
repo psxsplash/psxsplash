@@ -104,7 +104,7 @@ for _, variant in ipairs(variants) do
                   "src/render/rooms.cpp", o2)
         add_files("src/main.cpp", "src/effects/screenfx.cpp", "src/effects/palettecycler.cpp", "src/scene/splashpack.cpp",
                   "src/scene/camera.cpp", "src/core/screenmode.cpp",
-                  "src/world/worldcollision.cpp", "src/world/navregion.cpp", "src/math/random.cpp", "src/lua/luautility.cpp",
+                  "src/world/navregion.cpp", "src/math/random.cpp", "src/lua/luautility.cpp",
                   "src/lua/lua.cpp", "src/luaapi/luaapi.cpp",
                   "src/luaapi/helpers.cpp", "src/luaapi/actor.cpp", "src/luaapi/entity.cpp", "src/luaapi/vec3.cpp",
                   "src/luaapi/input.cpp", "src/luaapi/camera.cpp", "src/luaapi/audio.cpp", "src/luaapi/debug.cpp",

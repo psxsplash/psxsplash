@@ -13,7 +13,6 @@ src/effects/screenfx.cpp \
 src/scene/splashpack.cpp \
 src/scene/camera.cpp \
 src/core/screenmode.cpp \
-src/world/worldcollision.cpp \
 src/world/navregion.cpp \
 src/core/usedfeatures.cpp \
 src/math/random.cpp\
