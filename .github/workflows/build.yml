@@ -179,6 +179,9 @@ jobs:
       - name: Boot, cells of a sheet from an odd texel
         run: |
           BOOT_DOFILE=tests/boot/oddtexels_look.lua tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 120 tests/boot/fixture-oddtexels 'BOOT OK: odd texels'
+      - name: Boot over PCdrv, a CD drive that does not answer
+        run: |
+          BOOT_DOFILE=tests/boot/silentdrive.lua tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 180 tests/boot/fixture-arguments 'BOOT OK'
       # Movies get an engine-CI fixture once Redux's authoring tool encodes movies itself.
 
   boot-archive:

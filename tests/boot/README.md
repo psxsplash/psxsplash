@@ -383,6 +383,11 @@ watches them go through its colours while the scene is read. They move only duri
     BOOT_DISC=1 BOOT_DOFILE=tests/boot/loadinganim_look.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-loadinganim 'BOOT OK: loading animation'
     tests/boot/scene/mkloadinganim.py build/cli/splashpack-cli tests/boot/fixture-loadinganim
 
+`silentdrive.lua` keeps the CD drive's interrupt away. Any fixture has to start over PCdrv with it, 15 seconds
+later than usual:
+
+    BOOT_DOFILE=tests/boot/silentdrive.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-arguments 'BOOT OK'
+
 `fixture-oddtexels/` shows the cells of a sheet, 13 texels wide, as UI images and as sprites, flipped and not.
 `oddtexels_look.lua` checks every pixel. A rectangle from an odd texel shows wrong ones on a console, and so
 does pcsx-redux since 2026-12-22 (src/render/texrect.hh):
