@@ -21,6 +21,8 @@ jobs:
           set-safe-directory: true
       - name: Build
         run: make -j4 all
+      - name: Only the boot logo is in its section
+        run: tests/bootlogo-section.sh psxsplash.elf mipsel-linux-gnu-nm
       - name: Build the smallest engine
         run: make -j4 all FEATURES=none
 
