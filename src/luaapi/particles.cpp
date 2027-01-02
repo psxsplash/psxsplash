@@ -15,7 +15,9 @@ void LuaAPI::RegisterParticles(psyqo::Lua& L) {
         {"Find", Particles_Find},
         {"Play", Particles_Play},
         {"Stop", Particles_Stop},
+        {"StopAll", Particles_StopAll},
         {"Clear", Particles_Clear},
+        {"ClearAll", Particles_ClearAll},
         {"Burst", Particles_Burst},
         {"IsPlaying", Particles_IsPlaying},
         {"Count", Particles_Count},
@@ -60,9 +62,21 @@ int LuaAPI::Particles_Stop(lua_State* L) {
     return 0;
 }
 
+int LuaAPI::Particles_StopAll(lua_State*) {
+    if (s_particleSystem)
+        for (int i = 0; i < s_particleSystem->count(); i++) s_particleSystem->stop(i);
+    return 0;
+}
+
 int LuaAPI::Particles_Clear(lua_State* L) {
     psyqo::Lua lua(L);
     if (s_particleSystem) s_particleSystem->clear(particleEmitterArg(lua, s_particleSystem));
+    return 0;
+}
+
+int LuaAPI::Particles_ClearAll(lua_State*) {
+    if (s_particleSystem)
+        for (int i = 0; i < s_particleSystem->count(); i++) s_particleSystem->clear(i);
     return 0;
 }
 

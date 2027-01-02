@@ -202,9 +202,13 @@ private:
     // Particles.Stop(emitter)
     // Stops spawning; the live particles finish their lives.
     static int Particles_Stop(lua_State* L);
+    // Particles.StopAll()
+    static int Particles_StopAll(lua_State* L);
     // Particles.Clear(emitter)
     // Removes every live particle at once; a playing emitter keeps spawning.
     static int Particles_Clear(lua_State* L);
+    // Particles.ClearAll()
+    static int Particles_ClearAll(lua_State* L);
     // Particles.Burst(emitter, count)
     // Spawns count particles at once, playing or not (as many as the pool has room for).
     static int Particles_Burst(lua_State* L);
