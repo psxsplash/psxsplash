@@ -2,6 +2,7 @@
 
 #include <utility>
 
+#include "../core/usedfeatures.hh"
 #include "../world/collision.hh"
 #include "../debug/profiler.hh"
 #include "../render/renderer.hh"
@@ -124,8 +125,10 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
     // Behind a movie the game still ticks, but the drive is the movie's.
     if (!movieStreaming()) m_music.tick();
 #if PSXSPLASH_FEATURE_MUSIC
-    SongPlayer::Get().tick();
-    if (!movieStreaming()) serviceSong(gpu);
+    if (features::used(Feature::Music)) {
+        SongPlayer::Get().tick();
+        if (!movieStreaming()) serviceSong(gpu);
+    }
 #endif
 
     {
@@ -148,7 +151,7 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
     // game logic, so scripts and movement see fresh peer state. No-op (and never
     // blocks) unless a session has been started.
 #if PSXSPLASH_FEATURE_NET
-    NetworkManager::Get().preTick(*this, m_dt12);
+    if (features::used(Feature::Net)) NetworkManager::Get().preTick(*this, m_dt12);
 #endif
 
 #if defined(PSXSPLASH_PROFILER)
@@ -160,8 +163,10 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
 #endif
 
 #if PSXSPLASH_FEATURE_CUTSCENE
-    m_cutscenePlayer.tick(m_dt12);
-    m_animationPlayer.tick(m_dt12);
+    if (features::used(Feature::Cutscene)) {
+        m_cutscenePlayer.tick(m_dt12);
+        m_animationPlayer.tick(m_dt12);
+    }
 #endif
     ScreenFx::get().tick(m_dt12);
 
@@ -182,13 +187,13 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
     // before the draw, so a sprite never renders a frame behind the actor it is
     // pinned to.
 #if PSXSPLASH_FEATURE_SPRITES
-    m_spriteSystem.update(m_dt12);
+    if (features::used(Feature::Sprites)) m_spriteSystem.update(m_dt12);
 #if PSXSPLASH_FEATURE_UI
     m_uiSystem.updateAnims(m_dt12, m_spriteSystem);
 #endif
 #endif
 #if PSXSPLASH_FEATURE_PARTICLES
-    m_particleSystem.update(m_dt12);
+    if (features::used(Feature::Particles)) m_particleSystem.update(m_dt12);
 #endif
 
     uint32_t renderingStart = gpu.now();
@@ -511,7 +516,7 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
 #endif
 
 #if PSXSPLASH_FEATURE_AGENTS
-    tickAgents();
+    if (features::used(Feature::Agents)) tickAgents();
 #endif
 
     // Only snap camera to player when in player-follow mode and no
@@ -557,13 +562,13 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
 
 #if PSXSPLASH_FEATURE_NET
     // Networking: capture our owned state and send it at the net-tick cadence.
-    NetworkManager::Get().postTick(*this, m_dt12);
+    if (features::used(Feature::Net)) NetworkManager::Get().postTick(*this, m_dt12);
 #endif
 
 #if PSXSPLASH_FEATURE_MOVIE
     // Last, so the next flip's chain is the frame that shows it, and the chain
     // running now is the one flip would have waited for anyway.
-    if (m_movieTexture.tick(gpu)) fireMovieComplete(m_movieTexture.takeOnComplete(), "ended");
+    if (features::used(Feature::Movie) && m_movieTexture.tick(gpu)) fireMovieComplete(m_movieTexture.takeOnComplete(), "ended");
 #endif
 
     // Process pending scene transitions (at end of frame). A movie goes first:

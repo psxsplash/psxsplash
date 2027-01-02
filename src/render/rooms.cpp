@@ -1,3 +1,4 @@
+#include "../core/usedfeatures.hh"
 #include "../math/gtemath.hh"
 #include "../effects/particlesystem.hh"
 #include "roommath.hh"
@@ -269,7 +270,7 @@ void psxsplash::Renderer::RenderWithRooms(eastl::vector<GameObject*>& objects,
     m_hideRooms = m_anyHiddenRoom ? rooms : nullptr;
     m_hideRoomCount = roomCount - 1;
 #if PSXSPLASH_FEATURE_SHADOWS
-    prepareShadows(objects, cameraPosition, fogFarSZ);
+    if (features::used(Feature::Shadows)) prepareShadows(objects, cameraPosition, fogFarSZ);
 #endif
     int32_t camX = m_currentCamera->GetPosition().x.raw();
     int32_t camY = m_currentCamera->GetPosition().y.raw();
@@ -653,10 +654,10 @@ void psxsplash::Renderer::RenderWithRooms(eastl::vector<GameObject*>& objects,
 #endif
 
 #if PSXSPLASH_FEATURE_SKIN
-    renderSkinnedObjects(objects, cameraPosition, fogFarSZ, ot, balloc, &frustum);
+    if (features::used(Feature::Skin)) renderSkinnedObjects(objects, cameraPosition, fogFarSZ, ot, balloc, &frustum);
 #endif
 #if PSXSPLASH_FEATURE_SHADOWS
-    renderShadows(ot, balloc);
+    if (features::used(Feature::Shadows)) renderShadows(ot, balloc);
 #endif
     m_hideRooms = nullptr;  // only the room render filters by room
 #if PSXSPLASH_FEATURE_PARTICLES

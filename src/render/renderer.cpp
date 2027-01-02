@@ -1,5 +1,6 @@
 #include "renderer.hh"
 #include "facing.hh"
+#include "../core/usedfeatures.hh"
 
 #if PSXSPLASH_FEATURE_PARTICLES
 #include "../effects/particlesystem.hh"
@@ -493,7 +494,7 @@ void psxsplash::Renderer::Render(eastl::vector<GameObject*>& objects) {
     beginShineFrame(ot, balloc);
 #endif
 #if PSXSPLASH_FEATURE_SHADOWS
-    prepareShadows(objects, cameraPosition, fogFarSZ);
+    if (features::used(Feature::Shadows)) prepareShadows(objects, cameraPosition, fogFarSZ);
 #endif
     for (auto& obj : objects) {
         if (!obj->isDrawn()) continue;
@@ -513,10 +514,10 @@ void psxsplash::Renderer::Render(eastl::vector<GameObject*>& objects) {
     }
 #endif
 #if PSXSPLASH_FEATURE_SKIN
-    renderSkinnedObjects(objects, cameraPosition, fogFarSZ, ot, balloc);
+    if (features::used(Feature::Skin)) renderSkinnedObjects(objects, cameraPosition, fogFarSZ, ot, balloc);
 #endif
 #if PSXSPLASH_FEATURE_SHADOWS
-    renderShadows(ot, balloc);
+    if (features::used(Feature::Shadows)) renderShadows(ot, balloc);
 #endif
     // After the world: in a shared bucket the last insert draws first, so a
     // triangle at a layer's own depth stays in front of it.
@@ -546,7 +547,7 @@ void psxsplash::Renderer::RenderWithBVH(eastl::vector<GameObject*>& objects, con
     beginShineFrame(ot, balloc);
 #endif
 #if PSXSPLASH_FEATURE_SHADOWS
-    prepareShadows(objects, cameraPosition, fogFarSZ);
+    if (features::used(Feature::Shadows)) prepareShadows(objects, cameraPosition, fogFarSZ);
 #endif
     RefObject last;
     onScratchpadStack([&] { drawRefs(objects, bvh.triangleRefs(), m_visibleRanges, visibleCount, last, frustum, cameraPosition, fogFarSZ, ot, balloc); });
@@ -560,10 +561,10 @@ void psxsplash::Renderer::RenderWithBVH(eastl::vector<GameObject*>& objects, con
 #endif
 
 #if PSXSPLASH_FEATURE_SKIN
-    renderSkinnedObjects(objects, cameraPosition, fogFarSZ, ot, balloc, &frustum);
+    if (features::used(Feature::Skin)) renderSkinnedObjects(objects, cameraPosition, fogFarSZ, ot, balloc, &frustum);
 #endif
 #if PSXSPLASH_FEATURE_SHADOWS
-    renderShadows(ot, balloc);
+    if (features::used(Feature::Shadows)) renderShadows(ot, balloc);
 #endif
 #if PSXSPLASH_FEATURE_PARTICLES
     if (m_particleSystem)

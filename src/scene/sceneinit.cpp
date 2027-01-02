@@ -1,5 +1,6 @@
 #include <utility>
 
+#include "../core/usedfeatures.hh"
 #include "../world/collision.hh"
 #include "../storage/fileloader_archive.hh"
 #include "../math/gtemath.hh"
@@ -28,6 +29,9 @@ static constexpr int32_t PLAYER_RADIUS = 20;
 void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingScreen* loading) {
     auto& gpu = Renderer::GetInstance().getGPU();
 
+    // Before anything of a feature is set up.
+    features::setUnused(SplashPackLoader::unusedFeatures(splashpackData));
+
     L.Reset();
 
     // A new scene starts with no fade, flash, shake, bars or trail.
@@ -52,18 +56,22 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
     TileSystem* tileSystem = nullptr;
     ParticleSystem* particleSystem = nullptr;
 #if PSXSPLASH_FEATURE_CUTSCENE
-    cutscenePlayer = &m_cutscenePlayer;
-    animationPlayer = &m_animationPlayer;
+    if (features::used(Feature::Cutscene)) {
+        cutscenePlayer = &m_cutscenePlayer;
+        animationPlayer = &m_animationPlayer;
+    }
 #endif
 #if PSXSPLASH_FEATURE_UI
     uiSystem = &m_uiSystem;
 #endif
 #if PSXSPLASH_FEATURE_SPRITES
-    spriteSystem = &m_spriteSystem;
-    tileSystem = &m_tileSystem;
+    if (features::used(Feature::Sprites)) {
+        spriteSystem = &m_spriteSystem;
+        tileSystem = &m_tileSystem;
+    }
 #endif
 #if PSXSPLASH_FEATURE_PARTICLES
-    particleSystem = &m_particleSystem;
+    if (features::used(Feature::Particles)) particleSystem = &m_particleSystem;
 #endif
     LuaAPI::RegisterAll(L.getState(), this, cutscenePlayer, animationPlayer, uiSystem, spriteSystem,
                         tileSystem, particleSystem);
@@ -185,7 +193,7 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
         m_audio.setClipDistances(int(i), sceneSetup.audioClips[i].nearRaw, sceneSetup.audioClips[i].farRaw);
 
 #if PSXSPLASH_FEATURE_AGENTS
-    initializeAgentStates(sceneSetup);
+    if (features::used(Feature::Agents)) initializeAgentStates(sceneSetup);
 #endif
 
     if (loading && loading->isActive()) loading->updateProgress(gpu, 55);
@@ -196,7 +204,7 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
     m_cutsceneCount = sceneSetup.cutsceneCount;
 
     // Initialize cutscene player (v12+)
-    m_cutscenePlayer.init(
+    if (cutscenePlayer) cutscenePlayer->init(
         m_cutsceneCount > 0 ? m_cutscenes : nullptr,
         m_cutsceneCount,
         &m_currentCamera,
@@ -209,7 +217,7 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
     m_animationCount = sceneSetup.animationCount;
 
     // Initialize animation player
-    m_animationPlayer.init(
+    if (animationPlayer) animationPlayer->init(
         m_animationCount > 0 ? m_animations : nullptr,
         m_animationCount,
         uiSystem,
@@ -341,7 +349,7 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
     // Sprite system (v22+). The sheets' pixels ride the same VRAM atlas as UI
     // images and 3D textures, so there is nothing to upload here - only the
     // sheet/anim tables to parse.
-    m_spriteSystem.init();
+    if (spriteSystem) spriteSystem->init();
     if (sceneSetup.spriteSheetCount > 0 && sceneSetup.spriteTableOffset != 0) {
         m_spriteSystem.loadFromSplashpack(splashpackData, sceneSetup.spriteSheetCount,
                                           sceneSetup.spriteAnimCount,
@@ -354,7 +362,7 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
     // Tilemap (v23+). It draws from one of the sprite sheets loaded just above,
     // so this must come after the sprite system is populated. A scene with no
     // tilemap leaves the offset 0 and the tile system inactive.
-    m_tileSystem.init();
+    if (tileSystem) tileSystem->init();
     if (sceneSetup.tilemapTableOffset != 0) {
         m_tileSystem.loadFromSplashpack(splashpackData, sceneSetup.tilemapTableOffset,
                                         &m_spriteSystem);
@@ -372,7 +380,7 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
 #if PSXSPLASH_FEATURE_PARTICLES
     // Particle emitters (v32+): their pool is allocated here, once, from the
     // pack's sizes. They draw from the sprite sheets loaded just above.
-    m_particleSystem.unload();
+    if (particleSystem) particleSystem->unload();
     if (sceneSetup.particleTable != nullptr && sceneSetup.spriteSheetCount > 0) {
         m_particleSystem.load(splashpackData, sceneSetup.particleTable, &m_spriteSystem, m_gameObjects);
         Renderer::GetInstance().SetParticleSystem(&m_particleSystem);

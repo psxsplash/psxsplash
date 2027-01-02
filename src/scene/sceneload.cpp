@@ -1,5 +1,6 @@
 #include <utility>
 
+#include "../core/usedfeatures.hh"
 #include "../storage/cdromhelper.hh"
 #include "../storage/fileloader_archive.hh"
 #include "../ui/loadingscreen.hh"
@@ -195,7 +196,7 @@ void psxsplash::SceneManager::loadScene(psyqo::GPU& gpu, int sceneIndex, bool is
         }
     }
 #if PSXSPLASH_FEATURE_MUSIC
-    SongPlayer::Get().compact();
+    if (features::used(Feature::Music)) SongPlayer::Get().compact();
 #endif
 
     if (loading.isActive()) loading.updateProgress(gpu, 10);
@@ -566,8 +567,10 @@ void psxsplash::SceneManager::clearScene() {
 
 #if PSXSPLASH_FEATURE_MOVIE
     // Its target and its script go with the scene.
-    m_movieTexture.stop();
-    m_movieTexture.takeOnComplete();
+    if (features::used(Feature::Movie)) {
+        m_movieTexture.stop();
+        m_movieTexture.takeOnComplete();
+    }
 #endif
 
     // 0. Drop network replication state: actorIds refer to different objects in
@@ -581,7 +584,9 @@ void psxsplash::SceneManager::clearScene() {
     //    players it was about to join. Such a scene keeps its slot and re-Hellos
     //    with c_flagRebind once the new scene is up.
 #if PSXSPLASH_FEATURE_NET
-    if (NetworkManager::Get().isPersistent()) {
+    if (!features::used(Feature::Net)) {
+        // Not even its memory is there.
+    } else if (NetworkManager::Get().isPersistent()) {
         NetworkManager::Get().resetSceneBindings();
     } else {
         NetworkManager::Get().reset();
@@ -593,7 +598,7 @@ void psxsplash::SceneManager::clearScene() {
     L.Shutdown();
 #if PSXSPLASH_FEATURE_MEMCARD
     // The save buffer, if a script used the card this scene.
-    MemoryCardManager::Get().releaseBuffer();
+    if (features::used(Feature::MemCard)) MemoryCardManager::Get().releaseBuffer();
 #endif
 
     // Streamed geometry pool (StreamReader was drained before we got here).
@@ -628,9 +633,9 @@ void psxsplash::SceneManager::clearScene() {
     s_activePromptCanvas = -1; // Reset prompt tracking
 #if PSXSPLASH_FEATURE_CUTSCENE
     m_cutsceneCount = 0;
-    m_cutscenePlayer.init(nullptr, 0, nullptr, nullptr);  // Reset cutscene player
+    if (features::used(Feature::Cutscene)) m_cutscenePlayer.init(nullptr, 0, nullptr, nullptr);  // Reset cutscene player
     m_animationCount = 0;
-    m_animationPlayer.init(nullptr, 0);  // Reset animation player
+    if (features::used(Feature::Cutscene)) m_animationPlayer.init(nullptr, 0);  // Reset animation player
 #endif
 #if PSXSPLASH_FEATURE_SKIN
     m_skinnedMeshCount = 0;
@@ -669,12 +674,12 @@ void psxsplash::SceneManager::clearScene() {
     // Same for sprites: the sheet/anim names point into splashpack data, and the
     // instances point at GameObjects that are about to go away.
     Renderer::GetInstance().SetSpriteSystem(nullptr);
-    m_spriteSystem.init();
+    if (features::used(Feature::Sprites)) m_spriteSystem.init();
 
     // Same for the tilemap: its cells and objects point straight into splashpack
     // data, which is about to be freed and reloaded.
     Renderer::GetInstance().SetTileSystem(nullptr);
-    m_tileSystem.init();
+    if (features::used(Feature::Sprites)) m_tileSystem.init();
 #endif
 #if PSXSPLASH_FEATURE_BACKGROUNDS
     // The records and the object list are about to go away.
@@ -686,7 +691,7 @@ void psxsplash::SceneManager::clearScene() {
     // The emitters point into splashpack data and at the GameObjects: free
     // the pool with them.
     Renderer::GetInstance().SetParticleSystem(nullptr);
-    m_particleSystem.unload();
+    if (features::used(Feature::Particles)) m_particleSystem.unload();
 #endif
 
     // Reset room/portal pointers (they point into splashpack data which is being freed)

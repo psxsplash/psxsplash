@@ -281,6 +281,8 @@ struct SplashpackSceneSetup {
 
 class SplashPackLoader {
   public:
+    /// The header's word for features::setUnused, which comes before the rest.
+    static uint32_t unusedFeatures(const uint8_t *data);
     void LoadSplashpack(uint8_t *data, SplashpackSceneSetup &setup);
 };
 

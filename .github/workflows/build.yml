@@ -21,6 +21,8 @@ jobs:
           set-safe-directory: true
       - name: Build
         run: make -j4 all
+      - name: Nothing calls into memory that went to the heap
+        run: python3 tests/reclaim-sections.py psxsplash.elf
       - name: Build the smallest engine
         run: make -j4 all FEATURES=none
 
@@ -43,7 +45,9 @@ jobs:
         run: tests/boot/fetch-authoring.sh "$RUNNER_TEMP/authoring"
       # Each fixture is packed into psxsplash.bin and read over PCdrv with no disc, as Play runs it.
       - name: Boot the test scene
-        run: tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 120
+        run: |
+          tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 120
+          BOOT_UNUSED=0 tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 120
       - name: Chained cutscenes
         run: |
           tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 300 tests/boot/fixture-cutscene 'BOOT OK: cutscenes'

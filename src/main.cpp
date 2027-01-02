@@ -11,12 +11,17 @@
 #include "effects/screenfx.hh"
 #include "scene/scenemanager.hh"
 #include "features.hh"
+#include "core/usedfeatures.hh"
 #include "storage/fileloader.hh"
 #include "storage/memorycardmanager.hh"
 #include "net/sio1.hh"
 #include "audio/songplayer.hh"
 #if PSXSPLASH_FEATURE_BOOTLOGO
+#include <psyqo/alloc.h>
+
 #include "ui/bootlogo.hh"
+// reclaim.ld
+extern "C" char __boot_logo_start, __boot_logo_end;
 #endif
 
 #if defined(PSXSPLASH_NETTEST)
@@ -163,6 +168,8 @@ void MainScene::frame() {
             return;
         }
         m_bootLogoPlaying = false;
+        // Nothing of the logo runs again. The first scene gets its memory.
+        psyqo_heap_add(&__boot_logo_start, &__boot_logo_end - &__boot_logo_start);
     }
     if (m_initDone && !m_ready) {
         m_sceneManager.loadScene(gpu(), 0, /*isFirstScene=*/true);
@@ -178,7 +185,7 @@ void MainScene::frame() {
 
 #if PSXSPLASH_FEATURE_MOVIE
     // Before the frame counter's test: the player needs every flip it gets.
-    if (m_sceneManager.tickMovie(gpu())) {
+    if (psxsplash::features::used(psxsplash::Feature::Movie) && m_sceneManager.tickMovie(gpu())) {
         m_lastFrameCounter = gpu().getFrameCount();
         gpu().pumpCallbacks();
         return;

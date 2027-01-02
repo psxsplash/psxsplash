@@ -18,6 +18,13 @@ trap '[ -n "$pid" ] && kill $pid 2>/dev/null; [ -n "${BOOT_LOG:-}" ] && cp "$wor
 version=$(od -An -tu2 -j2 -N2 "$fixture/scene_0.splashpack" | tr -d ' ')
 echo "fixture: splashpack v$version"
 mkdir "$work/img"
+# As SplashEdit does it for a game: the engine gives the memory of what the scene doesn't use to the heap.
+# BOOT_UNUSED=0 keeps everything.
+if [ "${BOOT_UNUSED:-1}" != 0 ]; then
+  cp -r "$fixture" "$work/fixture"
+  fixture=$work/fixture
+  python3 "$here/unused.py" "$fixture" || exit 1
+fi
 python3 "$here/../../tools/mkdisc.py" "$authoring" "$exe" "$fixture" "$work/img/psxsplash.bin" || exit 1
 
 media=(-pcdrv -pcdrvbase "$work/img")
