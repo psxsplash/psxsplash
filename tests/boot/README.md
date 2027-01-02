@@ -383,6 +383,13 @@ watches them go through its colours while the scene is read. They move only duri
     BOOT_DISC=1 BOOT_DOFILE=tests/boot/loadinganim_look.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-loadinganim 'BOOT OK: loading animation'
     tests/boot/scene/mkloadinganim.py build/cli/splashpack-cli tests/boot/fixture-loadinganim
 
+`fixture-oddtexels/` shows the cells of a sheet, 13 texels wide, as UI images and as sprites, flipped and not.
+`oddtexels_look.lua` checks every pixel. A rectangle from an odd texel shows wrong ones on a console, and so
+does pcsx-redux since 2026-12-22 (src/render/texrect.hh):
+
+    BOOT_DOFILE=tests/boot/oddtexels_look.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-oddtexels 'BOOT OK: odd texels'
+    tests/boot/scene/mkoddtexels.py build/cli/splashpack-cli tests/boot/fixture-oddtexels
+
 `fixture-uitriangle/` has a canvas of Triangle elements: flat, gouraud, textured, half-blended, one off
 the screen's left edge and one hidden. Its script checks their type (5), rect, colour and visibility,
 that a stretched box keeps its size when UI.SetPosition moves it,

@@ -127,6 +127,7 @@ class SpriteSystem {
     SpriteSheet m_sheets[SPRITE_MAX_SHEETS];
     SpriteAnim m_anims[SPRITE_MAX_ANIMS];
     SpriteInstance m_sprites[SPRITE_MAX];
+    int m_spareQuads = 0;  // quads the frame's sprites can take beyond one each
     int m_sheetCount = 0;
     int m_animCount = 0;
     int m_spriteCount = 0;  // live sprites, for diagnostics

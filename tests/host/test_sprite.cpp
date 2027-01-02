@@ -5,6 +5,7 @@
 // yaw sectors that snap to the wrong direction. All of that is arithmetic, so
 // all of it is checkable here rather than by squinting at an emulator.
 
+#include "render/texrect.hh"
 #include "sprites/spritemath.hh"
 
 #include "testing.hh"
@@ -211,6 +212,92 @@ TEST(facing_is_always_in_range_for_every_yaw) {
 
 TEST(facing_zero_directions_does_not_divide_by_zero) {
     CHECK_EQ(facingFromYaw(500, 0), 0);
+}
+
+// ---------------------------------------------------------------------------
+// texrect
+// ---------------------------------------------------------------------------
+
+namespace {
+
+struct Rect {
+    struct { int16_t x, y; } position, size;
+    struct { uint8_t u, v; } texInfo;
+};
+
+/// The texel the GPU shows at column `i` of a rectangle, as measured on consoles.
+int shownTexel(int u, int i, int bitDepth) {
+    const int line = 16 >> bitDepth;
+    if (!(u & 1) || !(i & 1)) return u + i;
+    return (u + i) % line ? u + i : u + i - 1;
+}
+
+bool exact(const Rect& r, int x0, int u0, int bitDepth) {
+    for (int i = 0; i < r.size.x; i++)
+        if (shownTexel(r.texInfo.u, i, bitDepth) - u0 != r.position.x + i - x0) return false;
+    return true;
+}
+
+}  // namespace
+
+TEST(texrect_cuts_exactly_the_rectangles_which_show_a_wrong_texel) {
+    int cuts = 0, wrong = 0;
+    for (int depth = 0; depth < 3; depth++)
+        for (int u = 0; u < 256; u++)
+            for (int w = 1; u + w <= 256; w++) {
+                Rect a{{100, 20}, {int16_t(w), 8}, {uint8_t(u), 3}};
+                const bool cut = texrect::needsCut(uint8_t(u), w, uint8_t(depth));
+                if (cut == exact(a, 100, u, depth)) wrong++;
+                if (!cut) continue;
+                cuts++;
+                Rect b;
+                texrect::cut(a, b);
+                if (!exact(a, 100, u, depth) || !exact(b, 100, u, depth)) wrong++;
+                if (a.size.x != 1 || b.position.x != 101 || b.size.x != w - 1 || b.size.y != 8 || b.texInfo.v != 3) wrong++;
+            }
+    CHECK_EQ(wrong, 0);
+    CHECK(cuts > 1000);
+}
+
+TEST(texrect_ends_show_every_texel) {
+    // What the GPU draws: pixel i of n has the coordinate from + i * (to - from) / n, rounded.
+    const auto shown = [](texrect::Ends e, int i, int n) {
+        return int(double(e.from) + double(i) * (int(e.to) - int(e.from)) / n + 0.5);
+    };
+    for (int flip = 0; flip < 2; flip++)
+        for (int count = 1; count <= 32; count++) {
+            const texrect::Ends e = texrect::ends(40, count, count, flip);
+            bool ok = true;
+            for (int i = 0; i < count; i++) ok = ok && shown(e, i, count) == (flip ? 40 + count - 1 - i : 40 + i);
+            CHECK(ok);
+        }
+    // Twice the size: no texel of a neighbour.
+    for (int flip = 0; flip < 2; flip++)
+        for (int i = 0; i < 64; i++) {
+            const int t = shown(texrect::ends(40, 16, 64, flip), i, 64);
+            CHECK(t >= 40 && t < 56);
+        }
+    // In parts: every place in the page, the edges included.
+    int wrong = 0, twice = 0;
+    for (int flip = 0; flip < 2; flip++)
+        for (int count = 1; count <= 32; count++)
+            for (int first = 0; first + count <= 256; first++) {
+                const texrect::Parts p = texrect::parts(first, count, count, flip);
+                int at = 0;
+                for (int k = 0; k < p.count; k++) {
+                    if (p.part[k].at != at) wrong++;
+                    for (int i = 0; i < p.part[k].size; i++, at++)
+                        if (shown(p.part[k].ends, i, p.part[k].size) != (flip ? first + count - 1 - at : first + at)) wrong++;
+                }
+                if (at != count) wrong++;
+                twice += p.count == 2;
+            }
+    CHECK_EQ(wrong, 0);
+    CHECK_EQ(twice, 62);
+    CHECK_EQ(texrect::parts(0, 16, 32, true).count, 1);
+    // No room for one past the end.
+    CHECK_EQ(texrect::ends(240, 16, 16, false).to, 255);
+    CHECK_EQ(texrect::ends(0, 16, 16, true).to, 0);
 }
 
 int main() { return psxsplash::test::runAll(); }

@@ -149,6 +149,11 @@ void UISystem::renderElement(UIElement& el,
             auto& spr = balloc.allocateFragment<psyqo::Prim::Sprite>();
             image.setSprite(spr.primitive);
             ot.insert(spr, z);
+            if (image.needsCut()) {
+                auto& rest = balloc.allocateFragment<psyqo::Prim::Sprite>();
+                texrect::cut(spr.primitive, rest.primitive);
+                ot.insert(rest, z);
+            }
             // A sprite takes its texpage, and so its blend mode, from draw
             // mode. The OT is LIFO, so the TPage inserted after the sprite
             // runs before it.
@@ -368,6 +373,11 @@ void UISystem::renderProportionalText(int fontIdx, int16_t x, int16_t y,
         texInfo.clut = clutIdx;
         frag.primitive.texInfo = texInfo;
         ot.insert(frag, 0);
+        if (texrect::needsCut(u, spriteW, 0)) {
+            auto& rest = balloc.allocateFragment<psyqo::Prim::Sprite>();
+            texrect::cut(frag.primitive, rest.primitive);
+            ot.insert(rest, 0);
+        }
 
         cursorX += advance;
     }
