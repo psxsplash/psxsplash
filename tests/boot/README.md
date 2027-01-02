@@ -377,6 +377,12 @@ their own in every language, and one language has none and shows the default's:
     BOOT_DOFILE=tests/boot/loadinglanguage_look.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-loadinglanguage 'BOOT OK: loading language'
     tests/boot/scene/mkloadinglanguage.py build/cli/splashpack-cli tests/boot/fixture-loadinglanguage
 
+`fixture-loadinganim/` has a loading screen with two Images that play an animation. `loadinganim_look.lua`
+watches them go through its colours while the scene is read. They move only during reads of a drive:
+
+    BOOT_DISC=1 BOOT_DOFILE=tests/boot/loadinganim_look.lua tests/boot/boot.sh <pcsx-redux> <openbios.bin> psxsplash.ps-exe <authoring> 120 tests/boot/fixture-loadinganim 'BOOT OK: loading animation'
+    tests/boot/scene/mkloadinganim.py build/cli/splashpack-cli tests/boot/fixture-loadinganim
+
 `fixture-uitriangle/` has a canvas of Triangle elements: flat, gouraud, textured, half-blended, one off
 the screen's left edge and one hidden. Its script checks their type (5), rect, colour and visibility,
 that a stretched box keeps its size when UI.SetPosition moves it,
