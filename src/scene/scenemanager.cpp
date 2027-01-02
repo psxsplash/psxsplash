@@ -732,23 +732,26 @@ void psxsplash::SceneManager::initMovingPlatforms(const uint8_t* table) {
 }
 
 // The regions follow their objects, and the player stays where it is on the one
-// it is over: in the air above it too, so a jump on a moving platform ends on it.
+// it stands on. In the air too as long as it is over it, so that a jump on a moving
+// platform ends on it.
 void psxsplash::SceneManager::moveMovingPlatforms() {
     for (int i = 0; i < m_movingPlatformCount; i++) {
         const MovingPlatform& p = m_movingPlatforms[i];
         const GameObject* go = m_gameObjects[p.object];
         psyqo::Vec3& at = m_movingPlatformAt[i];
-        const bool away = !go->isActive();
-        if (away != bool(m_movingPlatformsAway & (1 << i))) {
-            m_movingPlatformsAway ^= 1 << i;
-            m_navRegions.shiftRegions(p.firstRegion, p.regionCount, away ? platformmath::kAway : -platformmath::kAway, 0, 0);
-        }
+        const bool away = !go->isActive(), wasAway = m_movingPlatformsAway & (1 << i);
+        if (away != wasAway) m_movingPlatformsAway ^= 1 << i;
         const int32_t dx = go->position.x.value - at.x.value, dy = go->position.y.value - at.y.value,
                       dz = go->position.z.value - at.z.value;
-        if (!(dx | dy | dz)) continue;
+        if (!(dx | dy | dz) && away == wasAway) continue;
+        const bool rides = !away && !wasAway && uint16_t(m_playerNavRegion - p.firstRegion) < p.regionCount &&
+                           (m_isGrounded || m_navRegions.nearRegions(p.firstRegion, p.regionCount, m_playerPosition.x.value,
+                                                                     m_playerPosition.z.value, m_playerRadius));
+        const int32_t fromX = at.x.value + (wasAway ? platformmath::kAway : 0);
+        m_navRegions.shiftRegions(p.firstRegion, p.regionCount, fromX, at.z.value,
+                                  go->position.x.value + (away ? platformmath::kAway : 0) - fromX, dy, dz);
         at = go->position;
-        m_navRegions.shiftRegions(p.firstRegion, p.regionCount, dx, dy, dz);
-        if (away || uint16_t(m_playerNavRegion - p.firstRegion) >= p.regionCount) continue;
+        if (!rides) continue;
         m_playerPosition.x.value += dx;
         m_playerPosition.z.value += dz;
         if (m_isGrounded) m_playerPosition.y.value += dy;

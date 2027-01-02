@@ -25,9 +25,11 @@ namespace platformmath {
 // far away in x (20.12). Distances between coordinates still fit in 64 bits.
 static constexpr int32_t kAway = 0x10000000;
 
-/// Moves `count` regions and the portals between them by (dx, dy, dz), 20.12.
+/// Moves `count` regions and the portals between them by (dx, dy, dz), 20.12,
+/// with the object from (fromX, fromZ). That is there for the rounding of a slope,
+/// which then depends on where the object is and not on how often it moved.
 template <class Region, class Portal>
-void shift(Region* regions, int count, Portal* portals, int32_t dx, int32_t dy, int32_t dz) {
+void shift(Region* regions, int count, Portal* portals, int32_t fromX, int32_t fromZ, int32_t dx, int32_t dy, int32_t dz) {
     for (int i = 0; i < count; i++) {
         Region& r = regions[i];
         for (int v = 0; v < r.vertCount; v++) {
@@ -35,7 +37,9 @@ void shift(Region* regions, int count, Portal* portals, int32_t dx, int32_t dy, 
             r.vertsZ[v] += dz;
         }
         // The plane is y = A x + B z + D, so a sloped top moves its D for x and z too.
-        r.planeD += dy - int32_t(((int64_t)r.planeA * dx + (int64_t)r.planeB * dz) >> 12);
+        const int64_t before = (int64_t)r.planeA * fromX + (int64_t)r.planeB * fromZ;
+        const int64_t after = (int64_t)r.planeA * (fromX + dx) + (int64_t)r.planeB * (fromZ + dz);
+        r.planeD += dy - int32_t((after >> 12) - (before >> 12));
         for (int p = 0; p < r.portalCount; p++) {
             Portal& q = portals[r.portalStart + p];
             q.ax += dx;
