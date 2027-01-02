@@ -402,8 +402,17 @@ void SpriteSystem::renderSprite(SpriteInstance& s, int depth,
         return;
     }
 
-    const texrect::Parts across = texrect::parts(u, sheet.cellW, w, s.flipX);
-    const texrect::Parts down = texrect::parts(v, sheet.cellH, h, s.flipY);
+    texrect::Parts across = texrect::parts(u, sheet.cellW, w, s.flipX);
+    texrect::Parts down = texrect::parts(v, sheet.cellH, h, s.flipY);
+    const int extra = across.count * down.count - 1;
+    if (extra > m_spareQuads) {
+        // The exporter reserves one quad for each of SPRITE_MAX sprites. With
+        // none left a texel is lost at the edge.
+        across = {{{0, w, texrect::ends(u, sheet.cellW, w, s.flipX)}, {}}, 1};
+        down = {{{0, h, texrect::ends(v, sheet.cellH, h, s.flipY)}, {}}, 1};
+    } else {
+        m_spareQuads -= extra;
+    }
     for (int row = 0; row < down.count; row++) {
         for (int col = 0; col < across.count; col++) {
             const texrect::Part &px = across.part[col], &py = down.part[row];
@@ -462,6 +471,7 @@ void SpriteSystem::renderOT(Renderer::OT& ot,
         drawable++;
     }
     if (drawable == 0) return;
+    m_spareQuads = SPRITE_MAX - drawable;
 
     // Prefix sum -> where each bucket starts in `order`.
     int starts[Renderer::SPRITE_LAYERS * SPRITE_MAX_SHEETS];
