@@ -133,7 +133,10 @@ void psxsplash::SceneManager::tickAgents() {
 
         psyqo::Vec3 actorPosition;
         psyqo::Vec3 waypoint;
-        if (!getActorPosition(actorId, actorPosition) || !getAgentWaypoint(actorId, agent, waypoint)) {
+        bool last = true;
+        const uint16_t currentRegion = getActorNavRegion(actorId);
+        if (!getActorPosition(actorId, actorPosition) || 
+            !getAgentWaypoint(agent, currentRegion, actorPosition, waypoint, last)) {
             stopActor(actorId);
             continue;
         }
@@ -153,10 +156,8 @@ void psxsplash::SceneManager::tickAgents() {
                 stopDistance);
         }
 
-        if (distance <= stopDistance) {
-            if (agent.currentPathIndex > 0 && agent.currentPathIndex < agent.path.stepCount - 1) {
-                ++agent.currentPathIndex;
-            } else if (agent.flags & AGENT_FLAG_TARGET_ACTOR) {
+        if (last && distance <= stopDistance) {
+            if (agent.flags & AGENT_FLAG_TARGET_ACTOR) {
                 // Parked at the actor it follows: it keeps following, and
                 // onTargetReached fires once per arrival (agentmath.hh).
                 if (agent.currentState != AGENT_STATE_FLEE && agentmath::arrive(agent.targetArrived)) {
@@ -206,7 +207,6 @@ void psxsplash::SceneManager::tickAgents() {
         int32_t newZ = actorPosition.z.value + moveZ;
         int32_t newY = actorPosition.y.value;
 
-        uint16_t currentRegion = getActorNavRegion(actorId);
         uint16_t nextRegion = m_navRegions.findRegionClosest(newX, actorPosition.y.value, newZ);
         if (nextRegion == NAV_NO_REGION) {
             if (currentRegion != NAV_NO_REGION) {

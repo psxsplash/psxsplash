@@ -1,4 +1,6 @@
 #include "navregion.hh"
+
+#include "agentmath.hh"
 #include "navmath.hh"
 
 #include <psyqo/fixed-point.hh>
@@ -394,6 +396,33 @@ int32_t NavRegionSystem::resolvePosition(int32_t& newX, int32_t& newY, int32_t& 
 // ============================================================================
 // Pathfinding stub
 // ============================================================================
+
+bool NavRegionSystem::nextCorner(const NavPath& path, int& index, int32_t x, int32_t z, int32_t& outX,
+                                 int32_t& outZ) const {
+    const int32_t targetX = outX, targetZ = outZ;
+    // Gate i is the portal from region i of the path to region i + 1.
+    auto gate = [&](int i) {
+        const NavRegion& from = m_regions[path.regions[i]];
+        int32_t cx = 0, cz = 0;
+        for (int v = 0; v < from.vertCount; v++) cx += from.vertsX[v], cz += from.vertsZ[v];
+        cx /= from.vertCount, cz /= from.vertCount;
+        for (int p = 0; p < from.portalCount; p++) {
+            const NavPortal& portal = m_portals[from.portalStart + p];
+            if (portal.neighborRegion != path.regions[i + 1]) continue;
+            return agentmath::gateFrom(cx, cz, portal.ax, portal.az, portal.bx, portal.bz);
+        }
+        return agentmath::Gate{targetX, targetZ, targetX, targetZ};  // findPath only takes regions with one
+    };
+    const int gates = path.stepCount - 1;
+    while (true) {
+        outX = targetX, outZ = targetZ;
+        const int at = agentmath::firstCorner(x, z, index > 0 ? index - 1 : 0, gates, gate, outX, outZ);
+        if (at >= gates) return true;
+        // On the corner already: the way goes on behind it.
+        if (agentmath::xzDistance(outX - x, outZ - z) > 1) return false;
+        index = at + 2;
+    }
+}
 
 bool NavRegionSystem::findPath(uint16_t startRegion, uint16_t endRegion,
                                 NavPath& path) const {

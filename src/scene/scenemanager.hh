@@ -1002,15 +1002,32 @@ namespace psxsplash {
             agent.currentPathIndex = (agent.path.stepCount > 1) ? 1 : 0;
             return true;
         }
-        bool getAgentWaypoint(uint16_t actorId, const AgentRuntimeState& agent, psyqo::Vec3& outWaypoint) const {
-            (void)actorId;
+      public:
+        // The next point of the shortest way along `path` from `from` to `target`, which is the last one and
+        // returns true (NavRegionSystem::nextCorner).
+        bool nextPathPoint(const NavPath& path, int& index, psyqo::Vec3 from, const psyqo::Vec3& target,
+                           psyqo::Vec3& out) const {
+            out = target;
+            if (m_navRegions.nextCorner(path, index, from.x.value, from.z.value, out.x.value, out.z.value)) return true;
+            const uint16_t region = m_navRegions.findRegionClosest(out.x.value, from.y.value, out.z.value);
+            out.y = from.y;
+            if (region != NAV_NO_REGION) out.y.value = m_navRegions.getFloorY(out.x.value, out.z.value, region);
+            return false;
+        }
+
+      private:
+        // Where the agent at `position` walks to next, in X and Z: a corner on its way, or the target when the
+        // way there is straight. False without a path.
+        bool getAgentWaypoint(AgentRuntimeState& agent, uint16_t region, const psyqo::Vec3& position,
+                              psyqo::Vec3& outWaypoint, bool& outLast) const {
             if ((agent.flags & AGENT_FLAG_MOVING) == 0 || agent.path.stepCount <= 0) return false;
-
-            if (agent.currentPathIndex > 0 && agent.currentPathIndex < agent.path.stepCount - 1) {
-                return getNavRegionCenter(agent.path.regions[agent.currentPathIndex], outWaypoint);
-            }
-
+            int index = agent.currentPathIndex;
+            for (int i = agent.path.stepCount - 1; i >= index; i--)
+                if (agent.path.regions[i] == region) index = i + 1;
             outWaypoint = agent.targetPosition;
+            outLast = m_navRegions.nextCorner(agent.path, index, position.x.value, position.z.value,
+                                              outWaypoint.x.value, outWaypoint.z.value);
+            agent.currentPathIndex = index;
             return true;
         }
         void clearScene();  // Deallocate current scene objects
