@@ -7,7 +7,7 @@ local frames = 0
 function onUpdate(self, dt)
     frames = frames + 1
     if frames == 30 then
-        local answer = 42
+        local answer, turn = 42, FixedPoint.new(3)
         marker = answer + 1 -- BREAK
         Debug.Log("BOOT OK: luadebug " .. marker)
     end

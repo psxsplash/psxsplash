@@ -86,7 +86,7 @@ int LuaAPI::MemCard_Save(lua_State* L) {
         lua.push("MemCard.Save: missing save key");
         return 2;
     }
-    if (!lua.isTable(3)) {
+    if (!lua.isTable(3) && !IsFixedPointSafe(lua, 3)) {
         lua.push(false);
         lua.push("MemCard.Save: third argument must be a table");
         return 2;

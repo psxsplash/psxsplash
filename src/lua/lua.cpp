@@ -699,7 +699,7 @@ uint32_t psxsplash::Lua::SerializeObjectSync(GameObject* go, uint8_t* buf, uint3
         return 0;
     }
     L.getField(-1, "sync");   // [self, self.sync]
-    if (!L.isTable(-1)) {
+    if (!L.isTable(-1) && !IsFixedPointSafe(L, -1)) {
         L.pop(2);
         return 0;
     }

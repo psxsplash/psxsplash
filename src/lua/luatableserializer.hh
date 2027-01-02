@@ -16,7 +16,7 @@ namespace psxsplash {
  * silently misinterpreted.
  *
  * Supported value types: nil, boolean, number (int32), string, nested tables,
- * and psyqo FixedPoint userdata. Anything else (functions, threads, other
+ * and psyqo FixedPoints. Anything else (functions, threads, other
  * userdata) is a hard error. Cyclic or pathologically deep tables are rejected
  * via a depth limit. No operation ever fails silently: every failure reports a
  * human readable reason through `outError`.

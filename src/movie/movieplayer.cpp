@@ -237,16 +237,17 @@ bool psxsplash::MoviePlayer::frame(Controls& pad, Result& result) {
         const bool pressed = held && !m_skipHeld;
         m_skipHeld = held;
         if (!m_request.skippable || !pressed) return false;
-        s_player->stop();
+        stopPlayer();
         result = Result::SKIPPED;
     } else if (m_stopAsked) {
-        s_player->stop();
+        stopPlayer();
         result = Result::STOPPED;
     } else {
         if (status == StrPlayer::Status::ENDED && m_request.loop && s_player->play(s_lba, s_sectors, s_options)) {
             return false;
         }
         result = status == StrPlayer::Status::ENDED ? Result::ENDED : Result::FAILED;
+        if (result == Result::FAILED) m_driveLost = true;
     }
     const auto& s = s_player->stats();
     m_lastShown = s.framesShown;
@@ -314,9 +315,17 @@ void psxsplash::MoviePlayer::releaseSubtitles() {
 
 void psxsplash::MoviePlayer::abandon() {
     if (!m_playing) return;
-    if (s_player) s_player->stop();
+    if (s_player) stopPlayer();
     printf("Movie %s: stopped, the scene behind it is going\n", m_request.name);
     finish();
+}
+
+// A Pause takes the drive a tenth of a second. The player gives up on one that says
+// nothing for three, and stop() does not tell.
+void psxsplash::MoviePlayer::stopPlayer() {
+    const uint32_t from = m_gpu->getLiveFrameCount();
+    s_player->stop();
+    if (m_gpu->getLiveFrameCount() - from >= 2 * m_gpu->getRefreshRate()) m_driveLost = true;
 }
 
 void psxsplash::MoviePlayer::finish() {
@@ -324,6 +333,13 @@ void psxsplash::MoviePlayer::finish() {
         s_player->~StrPlayer();
         s_player = nullptr;
     }
+    // A late answer to what the player asked would pass for one to the next read.
+    psyqo::CDRomDevice* cdrom = FileLoaderArchive::Get().getMovieDevice();
+    if (m_driveLost && cdrom) {
+        for (int i = 0; i < 3 && !cdrom->resetBlocking(*m_gpu); i++) {
+        }
+    }
+    m_driveLost = false;
     m_held = !m_request.behind();
     m_heldRgb24 = m_request.rgb24;
     m_playing = false;

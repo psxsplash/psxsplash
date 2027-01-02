@@ -134,8 +134,6 @@ bool writeTable(psyqo::Lua& lua, int idx, Writer& w, int depth, const char** out
 }
 
 bool writeValue(psyqo::Lua& lua, int idx, Writer& w, int depth, const char** outError) {
-    // FixedPoint is a Lua table carrying the psyqo.FixedPoint metatable, so it
-    // must be recognised before the generic table case below.
     if (IsFixedPointSafe(lua, idx)) {
         w.u8(TAG_FIXEDPOINT);
         w.u32(static_cast<uint32_t>(lua.toFixedPoint(idx).raw()));

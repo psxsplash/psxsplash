@@ -125,11 +125,13 @@ class MoviePlayer {
     bool skipPressed(Controls& pad);
     void drawSubtitles();
     void finish();
+    void stopPlayer();
 
     Request m_request;
     psyqo::GPU* m_gpu = nullptr;
     bool m_pending = false;
     bool m_playing = false;
+    bool m_driveLost = false;  // the player gave up on the drive: it has to be reset
     bool m_skipHeld = false;
     bool m_stopAsked = false;
     bool m_clockStarted = false;
