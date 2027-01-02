@@ -1,0 +1,64 @@
+-- A platform that moves (tests/boot/fixture-ride). The Lift is a static collider
+-- with "platform" on, 3 x 3 m and 0.2 m high, that follows the path "Rail": 1.5 m
+-- up, then 3 m to the left. pad/ride_walk.lua walks the player onto it. It has to
+-- stay where it stands on the Lift all the way, and to fall when the Lift is
+-- switched off. Passes with "BOOT OK: ride".
+local M = FixedPoint.new(1) / 100    -- a metre
+local lift, start, last, offset
+local state, frames, failed = "walk", 0, false
+
+local function fail(text)
+    if not failed then Debug.Log("BOOT FAIL ride: " .. state .. ", frame " .. frames .. ": " .. text) end
+    failed = true
+end
+
+local function near(what, got, want, within)
+    local d = got - want
+    if d > within or d < -within then fail(what .. " is " .. got .. ", not " .. want) end
+end
+
+local function enter(next)
+    state, frames = next, 0
+end
+
+function onCreate(self)
+    lift = Entity.Find("Lift")
+    start = Player.GetPosition()
+    last = start
+end
+
+function onUpdate(self, dt)
+    local p = Player.GetPosition()
+    frames = frames + 1
+    if state == "walk" then
+        -- On it, and standing still.
+        if p.y > start.y + M / 10 and p.z == last.z and frames > 30 then
+            near("y", p.y, start.y + M / 5, M / 20)
+            offset = Vec3.sub(p, Entity.GetPosition(lift))
+            Path.Start("Rail")
+            enter("ride")
+        elseif frames > 900 then
+            fail("never on the Lift, z " .. p.z)
+            enter("end")
+        end
+    elseif state == "ride" then
+        local at = Entity.GetPosition(lift)
+        -- The Lift is a frame ahead here: 5 cm at 1.5 m/s.
+        near("x", p.x - at.x, offset.x, M / 8)
+        near("y", p.y - at.y, offset.y, M / 8)
+        near("z", p.z - at.z, offset.z, M / 20)
+        if not Player.IsGrounded() then fail("in the air") end
+        if not Path.IsRunning("Rail") and frames > 30 then enter("there") end
+    elseif state == "there" and frames == 10 then
+        near("x", p.x, last.x, 0)
+        near("y", p.y, start.y + M * 17 / 10, M / 20)
+        near("way to the left", start.x - p.x, M * 3, M / 20)
+        Entity.SetActive(lift, false)
+        enter("fall")
+    elseif state == "fall" and frames == 60 then
+        near("y", p.y, start.y, M / 50)
+        if not failed then Debug.Log("BOOT OK: ride") end
+        enter("end")
+    end
+    last = p
+end
