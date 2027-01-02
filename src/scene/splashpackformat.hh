@@ -134,6 +134,9 @@ struct SPLASHPACKFileHeader {
     // --- v39 (appended; the header grows from 188 to 192) ---
     // Offset to the sounds the scene starts with (startsound.hh), or 0 if none.
     uint32_t startSoundTableOffset;
+    // --- v40 (appended; the header grows from 192 to 196) ---
+    // Offset to the platforms that move (movingplatform.hh), or 0 if none.
+    uint32_t movingPlatformTableOffset;
 };
 static_assert(sizeof(SPLASHPACKFileHeader) == splashpackHeaderSize(kSplashpackNewestVersion),
               "SPLASHPACKFileHeader must be the newest version's header size");

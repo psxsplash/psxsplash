@@ -273,6 +273,10 @@ struct SplashpackSceneSetup {
     // --- v39 ---
     // The sounds the scene starts with (startsound.hh), or nullptr.
     const uint8_t* startSoundTable = nullptr;
+
+    // --- v40 ---
+    // The platforms that move (movingplatform.hh), or nullptr.
+    const uint8_t* movingPlatformTable = nullptr;
 };
 
 class SplashPackLoader {

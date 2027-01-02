@@ -342,6 +342,9 @@ void psxsplash::SceneManager::GameTick(psyqo::GPU& gpu) {
         }
     }
 
+    // After everything that moves an object, and before the player's own steps.
+    if (m_movingPlatformCount) moveMovingPlatforms();
+
     // Save position BEFORE movement for collision detection
     psyqo::Vec3 oldPlayerPosition = m_playerPosition;
 
@@ -711,6 +714,50 @@ psxsplash::GameObject* psxsplash::SceneManager::findObjectByName(const char* nam
 
 // On a scene's first frame, with the camera in place: a clip that does not loop
 // is only played when it is heard from there.
+void psxsplash::SceneManager::initMovingPlatforms(const uint8_t* table) {
+    m_movingPlatformCount = 0;
+    m_movingPlatformsAway = 0;
+    if (!table || !m_navRegions.isLoaded()) return;
+    uint16_t count;
+    __builtin_memcpy(&count, table, sizeof(count));
+    const MovingPlatform* platforms = reinterpret_cast<const MovingPlatform*>(table + 4);
+    for (int i = 0; i < count && m_movingPlatformCount < MAX_MOVING_PLATFORMS; i++) {
+        const MovingPlatform& p = platforms[i];
+        if (p.object >= m_gameObjects.size() || !m_gameObjects[p.object]) continue;
+        if (p.firstRegion + p.regionCount > m_navRegions.getRegionCount()) continue;
+        m_movingPlatforms[m_movingPlatformCount] = p;
+        // The regions are baked where the object starts.
+        m_movingPlatformAt[m_movingPlatformCount++] = m_gameObjects[p.object]->position;
+    }
+}
+
+// The regions follow their objects, and the player stays where it is on the one
+// it stands on. In the air too as long as it is over it, so that a jump on a moving
+// platform ends on it.
+void psxsplash::SceneManager::moveMovingPlatforms() {
+    for (int i = 0; i < m_movingPlatformCount; i++) {
+        const MovingPlatform& p = m_movingPlatforms[i];
+        const GameObject* go = m_gameObjects[p.object];
+        psyqo::Vec3& at = m_movingPlatformAt[i];
+        const bool away = !go->isActive(), wasAway = m_movingPlatformsAway & (1 << i);
+        if (away != wasAway) m_movingPlatformsAway ^= 1 << i;
+        const int32_t dx = go->position.x.value - at.x.value, dy = go->position.y.value - at.y.value,
+                      dz = go->position.z.value - at.z.value;
+        if (!(dx | dy | dz) && away == wasAway) continue;
+        const bool rides = !away && !wasAway && uint16_t(m_playerNavRegion - p.firstRegion) < p.regionCount &&
+                           (m_isGrounded || m_navRegions.nearRegions(p.firstRegion, p.regionCount, m_playerPosition.x.value,
+                                                                     m_playerPosition.z.value, m_playerRadius));
+        const int32_t fromX = at.x.value + (wasAway ? platformmath::kAway : 0);
+        m_navRegions.shiftRegions(p.firstRegion, p.regionCount, fromX, at.z.value,
+                                  go->position.x.value + (away ? platformmath::kAway : 0) - fromX, dy, dz);
+        at = go->position;
+        if (!rides) continue;
+        m_playerPosition.x.value += dx;
+        m_playerPosition.z.value += dz;
+        if (m_isGrounded) m_playerPosition.y.value += dy;
+    }
+}
+
 void psxsplash::SceneManager::playStartSounds() {
     uint16_t count;
     __builtin_memcpy(&count, m_startSounds, sizeof(count));

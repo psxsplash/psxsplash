@@ -642,6 +642,7 @@ void psxsplash::SceneManager::clearScene() {
     Renderer::GetInstance().freeLightCache();
 #endif
     m_startSounds = nullptr;
+    m_movingPlatformCount = 0;
     m_lods = nullptr;
     m_lodCount = 0;
 #if PSXSPLASH_FEATURE_SHADOWS

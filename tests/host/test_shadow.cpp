@@ -53,14 +53,17 @@ TEST(version_gate) {
     CHECK(splashpackVersionSupported(36));
     CHECK(splashpackVersionSupported(37));
     CHECK(splashpackVersionSupported(38));
-    CHECK_EQ(kSplashpackNewestVersion, 39);
+    CHECK(splashpackVersionSupported(39));
+    CHECK_EQ(kSplashpackNewestVersion, 40);
     CHECK_EQ(PSXSPLASH_SPLASHPACK_NEWEST, kSplashpackNewestVersion);
     // A pack from a newer editor is refused, not parsed with this header.
     CHECK(!splashpackVersionSupported(kSplashpackNewestVersion + 1));
     CHECK(!splashpackVersionSupported(0xFFFF));
     CHECK_EQ(splashpackHeaderSize(34), kSplashpackHeaderSizeV33);
     CHECK_EQ(splashpackHeaderSize(37), kSplashpackHeaderSizeV36);
-    CHECK_EQ(splashpackHeaderSize(kSplashpackNewestVersion), kSplashpackHeaderSizeV39);
+    CHECK_EQ(splashpackHeaderSize(kSplashpackNewestVersion), kSplashpackHeaderSizeV40);
+    CHECK_EQ(splashpackHeaderSize(39), kSplashpackHeaderSizeV39);
+    CHECK_EQ(kSplashpackHeaderSizeV40 - kSplashpackHeaderSizeV39, 4);
     CHECK_EQ(splashpackHeaderSize(38), kSplashpackHeaderSizeV38);
     CHECK_EQ(kSplashpackHeaderSizeV39 - kSplashpackHeaderSizeV38, 4);
     CHECK_EQ(kSplashpackHeaderSizeV38 - kSplashpackHeaderSizeV36, 4);

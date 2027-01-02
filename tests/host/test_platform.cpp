@@ -5,6 +5,7 @@
 
 #include <stdint.h>
 
+#include "world/movingplatform.hh"
 #include "world/platformmath.hh"
 
 #include "testing.hh"
@@ -48,6 +49,62 @@ Step step(int32_t z, int32_t oldZ, int32_t feet, int32_t oldFeet, bool grounded 
 }
 
 }  // namespace
+
+TEST(a_moving_platform_takes_its_portals_along) {
+    struct R {
+        int32_t vertsX[8], vertsZ[8], planeA, planeB, planeD;
+        uint16_t portalStart;
+        uint8_t portalCount, vertCount;
+    };
+    struct P {
+        int32_t ax, az, bx, bz;
+    };
+    R r[] = {{{1, 2, 3, 4}, {5, 6, 7, 8}, 0, 0, 100, 0, 1, 4},
+             {{0, 10, 10, 0}, {0, 0, 10, 10}, 4096, 2048, -80, 1, 1, 4}};
+    P p[] = {{1, 2, 3, 4}, {10, 0, 10, 10}};
+    shift(r + 1, 1, p, 0, 0, 100, -7, 20);
+    CHECK_EQ(r[1].vertsX[1], 110);
+    CHECK_EQ(r[1].vertsZ[2], 30);
+    // y = x + z / 2 - 80 before: 7 higher at the same place of the slope.
+    CHECK_EQ(r[1].planeD, -80 - 7 - 100 - 10);
+    CHECK_EQ(p[1].ax, 110);
+    CHECK_EQ(p[1].bz, 30);
+    CHECK(r[0].vertsX[0] == 1 && r[0].planeD == 100 && p[0].ax == 1);
+    // Back where it started, a thousand times and in steps that don't divide.
+    r[1].planeA = 721;
+    r[1].planeB = -333;
+    const int32_t start = r[1].planeD;
+    int32_t x = 100;
+    for (int i = 0; i < 2000; i++) {
+        const int32_t dx = i % 2 ? -7 : 7;
+        shift(r + 1, 1, p, x, 20, dx, 0, 0);
+        x += dx;
+    }
+    CHECK_EQ(r[1].planeD, start);
+}
+
+TEST(onto_a_lift_level_with_the_floor) {
+    // In its shaft, 5 cm above the floor around it.
+    const Region r[] = {box(0, 0, 600, 400, 0), box(100, 500, 300, 700, -5, PLATFORM)};
+    Step s = step(410, 398, 0, 0, true, 0);
+    CHECK(on(r, s) == Gap::Stand);
+    CHECK_EQ(s.region, 0);
+    CHECK_EQ(s.z, 410);
+    s = step(455, 445, 0, 0, true, 0);
+    CHECK(on(r, s) == Gap::Stand);
+    CHECK_EQ(s.region, 1);
+    CHECK_EQ(s.floorY, -5);
+    // And off it again.
+    s = step(445, 455, -5, -5, true, 1);
+    CHECK(on(r, s) == Gap::Beside);
+    CHECK_EQ(s.region, 0);
+    // Beside the shaft's corner the floor's edge is a wall, and so it is when the lift is gone.
+    s = step(470, 460, 0, 0, true, 0);
+    s.x = s.oldX = 20;
+    CHECK(on(r, s) != Gap::Stand);
+    s = step(410, 398, 0, 0, true, 0);
+    CHECK(at(s) == Gap::None);
+}
 
 TEST(above_it_the_way_is_free) {
     Step s = step(410, 398, TOP - 20, TOP - 40);

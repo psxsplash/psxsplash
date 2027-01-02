@@ -89,6 +89,22 @@ Gap cross(Step& s, const Region* regions, uint16_t count, uint8_t platformFlag, 
         return Gap::Stand;
     }
     const bool onFoot = s.grounded && !fromPlatform;  // sliding out of the gap
+    // From the floor onto a platform level with it, such as a lift in its shaft:
+    // one that moves has no portal to the floor.
+    for (uint16_t i = 0; i < count && onFoot; i++) {
+        const Region& p = regions[i];
+        if (!(p.flags & platformFlag) || navmath::boxDistanceSq(s.x, s.z, p) > reachSq) continue;
+        const int64_t d = navmath::nearestBoundaryPoint(s.x, s.z, p, x, z, edge);
+        const int32_t floorY = floorAt(i, x, z), rise = s.oldFeet - floorY;
+        if (d > reachSq || rise > give || rise < -give) continue;
+        if (d <= radiusSq) {
+            s.region = i;
+        } else if (navmath::nearestBoundaryPoint(s.x, s.z, home, x, z, edge) > (int64_t)(s.radius + give) * (s.radius + give)) {
+            continue;  // in the gap, but over neither
+        }
+        s.floorY = floorAt(s.region, x, z);
+        return Gap::Stand;
+    }
 
     int32_t hx = s.x, hz = s.z;
     int homeEdge = -1;
