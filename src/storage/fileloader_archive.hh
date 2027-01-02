@@ -65,10 +65,12 @@ class FileLoaderArchive final : public FileLoader {
             // PCdrv, so PCdrv is set up only then; with no driver at all that
             // first call faults, and there would have been nothing to load anyway.
             useDrive(true);
+            watchDrive();
             m_initQueue.reset();
             m_initQueue.startWith(m_device.scheduleReset())
                 .then([this](psyqo::TaskQueue::Task* inner) {
                     m_driveReset = true;
+                    m_driveSilent = 0;
                     inner->resolve();
                 })
                 // Not scheduleInitialize: a scheduled one that never runs, because the
@@ -80,6 +82,7 @@ class FileLoaderArchive final : public FileLoader {
                     // A disc of movies and no game: the scenes come over PCdrv,
                     // the movies from this disc, read again into their own index.
                     if (!m_archive.getIndexEntry("scene_0.splashpack")) {
+                        m_driveSilent = 0;
                         m_media.initialize(kArchiveLBA, m_drive, [this, inner](bool ok) {
                             m_hasMedia = ok;
                             inner->reject();
@@ -96,6 +99,7 @@ class FileLoaderArchive final : public FileLoader {
                         return;
                     }
                     useDrive(false);
+                    m_driveSilent = 0;
                     // Re-entering this queue from its own catch is not safe: use the other one.
                     m_pcdrvQueue.reset();
                     m_pcdrvQueue.startWith(scheduleCDDAProbe())
@@ -314,6 +318,7 @@ class FileLoaderArchive final : public FileLoader {
             if (!m_loader.m_gpu) return false;
             for (int i = 0; i < c_readTries; i++) {
                 if (m_loader.m_device.readSectorsBlocking(sector, count, buffer, *m_loader.m_gpu)) return true;
+                if (m_loader.m_driveLost) return false;
                 m_loader.m_device.setDoubleSpeed(false);
             }
             return false;
@@ -388,7 +393,7 @@ class FileLoaderArchive final : public FileLoader {
 
     void issueAsync() {
         m_device.readSectors(m_async.lba, m_async.count, m_async.buffer, [this](bool ok) {
-            if (!ok && ++m_async.tries < c_readTries) {
+            if (!ok && !m_driveLost && ++m_async.tries < c_readTries) {
                 m_device.setDoubleSpeed(false);
                 issueAsync();
                 return;
@@ -403,6 +408,23 @@ class FileLoaderArchive final : public FileLoader {
         m_usingDrive = drive;
         m_cd = drive ? static_cast<psyqo::CDRom*>(&m_drive) : static_cast<psyqo::CDRom*>(&m_pcdrv);
         CDRomHelper::SetDriveInUse(drive);
+    }
+
+    // A drive that doesn't answer must not keep the game from starting over PCdrv
+    // (seen on a console with a worn disc). Each step of the init gets 15 seconds:
+    // a good disc needs a few, spinning up included.
+    void watchDrive() {
+        m_driveSilent = 0;
+        m_driveTimer = m_gpu->armPeriodicTimer(1000000, [this](uint32_t) {
+            if (m_device.isIdle() || ++m_driveSilent < 15) return;
+            printf("FileLoader: the CD drive does not answer\n");
+            // Only a reset may follow, and that can take as long again. So nothing
+            // does: no CD-DA and no movies from this drive.
+            m_driveLost = true;
+            m_driveReset = false;
+            m_driveSilent = 0;
+            m_device.cancel();
+        });
     }
 
     // Over PCdrv: does the drive hold a disc with a track after the first? GetTN
@@ -422,6 +444,7 @@ class FileLoaderArchive final : public FileLoader {
     }
 
     void initDone(bool ok) {
+        m_gpu->cancelTimer(m_driveTimer);
         const char* via = m_usingDrive ? "the CD drive" : "PCdrv " PSXSPLASH_ARCHIVE_IMAGE;
         if (ok) {
             m_ready = true;
@@ -443,6 +466,9 @@ class FileLoaderArchive final : public FileLoader {
     PCdrvReader m_pcdrv;
     psyqo::CDRom* m_cd = nullptr;
     bool m_usingDrive = true;
+    uintptr_t m_driveTimer = 0;
+    bool m_driveLost = false;    // it did not answer during the init
+    unsigned m_driveSilent = 0;  // seconds the drive has taken for this step of the init
     bool m_ready = false;
     bool m_overPCdrv = false;  // set once, at init
     bool m_driveReset = false;  // the drive answered its reset at init
