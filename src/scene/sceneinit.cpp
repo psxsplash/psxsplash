@@ -270,6 +270,7 @@ void psxsplash::SceneManager::InitializeScene(uint8_t* splashpackData, LoadingSc
 #endif
 
     m_startSounds = sceneSetup.startSoundTable;
+    initMovingPlatforms(sceneSetup.movingPlatformTable);
 
     // Levels of detail (v38+), kept in the splashpack.
     m_lods = nullptr;

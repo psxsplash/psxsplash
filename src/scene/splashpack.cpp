@@ -672,6 +672,11 @@ void SplashPackLoader::LoadSplashpack(uint8_t *data, SplashpackSceneSetup &setup
         setup.startSoundTable = data + header->startSoundTableOffset;
     }
 
+    // Platforms that move (v40+). The scene manager checks each one.
+    if (header->version >= 40 && header->movingPlatformTableOffset != 0 && header->movingPlatformTableOffset % 4 == 0) {
+        setup.movingPlatformTable = data + header->movingPlatformTableOffset;
+    }
+
     // Streamed world geometry. This word was reserved and written as 0 since v21.
     if (header->version >= 21) {
 #if PSXSPLASH_FEATURE_STREAMING

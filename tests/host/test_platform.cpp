@@ -5,6 +5,7 @@
 
 #include <stdint.h>
 
+#include "world/movingplatform.hh"
 #include "world/platformmath.hh"
 
 #include "testing.hh"
@@ -48,6 +49,28 @@ Step step(int32_t z, int32_t oldZ, int32_t feet, int32_t oldFeet, bool grounded 
 }
 
 }  // namespace
+
+TEST(a_moving_platform_takes_its_portals_along) {
+    struct R {
+        int32_t vertsX[8], vertsZ[8], planeA, planeB, planeD;
+        uint16_t portalStart;
+        uint8_t portalCount, vertCount;
+    };
+    struct P {
+        int32_t ax, az, bx, bz;
+    };
+    R r[] = {{{1, 2, 3, 4}, {5, 6, 7, 8}, 0, 0, 100, 0, 1, 4},
+             {{0, 10, 10, 0}, {0, 0, 10, 10}, 4096, 2048, -80, 1, 1, 4}};
+    P p[] = {{1, 2, 3, 4}, {10, 0, 10, 10}};
+    shift(r + 1, 1, p, 100, -7, 20);
+    CHECK_EQ(r[1].vertsX[1], 110);
+    CHECK_EQ(r[1].vertsZ[2], 30);
+    // y = x + z / 2 - 80 before: 7 higher at the same place of the slope.
+    CHECK_EQ(r[1].planeD, -80 - 7 - 100 - 10);
+    CHECK_EQ(p[1].ax, 110);
+    CHECK_EQ(p[1].bz, 30);
+    CHECK(r[0].vertsX[0] == 1 && r[0].planeD == 100 && p[0].ax == 1);
+}
 
 TEST(above_it_the_way_is_free) {
     Step s = step(410, 398, TOP - 20, TOP - 40);

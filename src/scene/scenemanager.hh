@@ -825,6 +825,13 @@ namespace psxsplash {
 #endif
         const uint8_t* m_startSounds = nullptr;  // startsound.hh, in the splashpack, until they play
         void playStartSounds();
+        // Platforms that move (v40+, movingplatform.hh), copied out of the splashpack.
+        MovingPlatform m_movingPlatforms[MAX_MOVING_PLATFORMS];
+        psyqo::Vec3 m_movingPlatformAt[MAX_MOVING_PLATFORMS];  // the object where its regions are now
+        uint16_t m_movingPlatformsAway = 0;  // bit i: platform i's object is off and its regions are out of reach
+        int m_movingPlatformCount = 0;
+        void initMovingPlatforms(const uint8_t* table);
+        void moveMovingPlatforms();
         LodRecord* m_lods = nullptr;  // in the splashpack
         uint16_t m_lodCount = 0;
         uint16_t m_lodVersions = 0;  // game objects that are versions of others

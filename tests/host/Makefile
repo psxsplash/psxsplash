@@ -183,7 +183,7 @@ $(INTERACT_BIN): test_interact.cpp testing.hh $(SRC_DIR)/scene/interactmath.hh $
 $(SOUND_BIN): test_sound.cpp testing.hh $(SRC_DIR)/audio/soundmath.hh isqrt_host.cpp | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_sound.cpp isqrt_host.cpp
 
-$(PLATFORM_BIN): test_platform.cpp testing.hh $(SRC_DIR)/world/platformmath.hh $(SRC_DIR)/world/navmath.hh isqrt_host.cpp | $(BUILD)
+$(PLATFORM_BIN): test_platform.cpp testing.hh $(SRC_DIR)/world/movingplatform.hh $(SRC_DIR)/world/platformmath.hh $(SRC_DIR)/world/navmath.hh isqrt_host.cpp | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_platform.cpp isqrt_host.cpp
 $(HITBOX_BIN): test_hitbox.cpp testing.hh $(SRC_DIR)/world/hitbox.hh $(SRC_DIR)/world/triggershape.hh | $(BUILD)
 	$(CXX) $(CXXFLAGS) -o $@ test_hitbox.cpp

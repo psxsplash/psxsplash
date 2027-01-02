@@ -18,6 +18,7 @@
 #include "../features.hh"
 #include "../core/gameobject.hh"
 #include "../mesh/terrain.hh"
+#include "movingplatform.hh"
 #include "platformmath.hh"
 
 namespace psxsplash {
@@ -217,6 +218,12 @@ public:
 
     /// True if the region has the platform flag set.
     bool isRegionPlatform(uint16_t regionIndex) const;
+
+    /// Moves `count` regions from `first` on, with the portals between them
+    /// (movingplatform.hh). They lie in the splashpack, which is in RAM.
+    void shiftRegions(uint16_t first, uint16_t count, int32_t dx, int32_t dy, int32_t dz) {
+        platformmath::shift(const_cast<NavRegion*>(m_regions) + first, count, const_cast<NavPortal*>(m_portals), dx, dy, dz);
+    }
 
     /// Return the walkoff edge bitmask for a region.
     uint8_t getWalkoffEdgeMask(uint16_t regionIndex) const;
