@@ -201,12 +201,18 @@ void psxsplash::SceneManager::loadScene(psyqo::GPU& gpu, int sceneIndex, bool is
 
     if (loading.isActive()) loading.updateProgress(gpu, 10);
 
+    // Reads a file of the scene, and the loading screen's images move meanwhile.
+    const auto read = [&](const char* name, int& size, const FileLoader::LoadProgressInfo* progress = nullptr) {
+        loading.makeRoom(FileLoaderArchive::Get().loadSize(name));
+        LoadingScreen::Moving moving(loading, gpu);
+        return FileLoader::Get().LoadFileSyncWithProgress(name, size, progress);
+    };
 
     {
         char vramFilename[32];
         FileLoader::BuildVramFilename(sceneIndex, vramFilename, sizeof(vramFilename));
         int vramSize = 0;
-        uint8_t* vramData = FileLoader::Get().LoadFileSync(vramFilename, vramSize);
+        uint8_t* vramData = read(vramFilename, vramSize);
         if (vramData) {
             uploadVramData(vramData, vramSize);
             FileLoader::Get().FreeFile(vramData);
@@ -247,7 +253,7 @@ void psxsplash::SceneManager::loadScene(psyqo::GPU& gpu, int sceneIndex, bool is
         char spuFilename[32];
         FileLoader::BuildSpuFilename(sceneIndex, spuFilename, sizeof(spuFilename));
         int spuSize = 0;
-        uint8_t* spuData = FileLoader::Get().LoadFileSync(spuFilename, spuSize);
+        uint8_t* spuData = read(spuFilename, spuSize);
         if (spuData) {
             uploadSpuData(spuData, spuSize);
             FileLoader::Get().FreeFile(spuData);
@@ -273,12 +279,13 @@ void psxsplash::SceneManager::loadScene(psyqo::GPU& gpu, int sceneIndex, bool is
             },
             &ctx, 25, 35
         };
-        newData = FileLoader::Get().LoadFileSyncWithProgress(
-            filename, fileSize, &progress);
+        newData = read(filename, fileSize, &progress);
     }
     else {
         newData = FileLoader::Get().LoadFileSync(filename, fileSize);
     }
+
+    loading.stopMoving();
 
     if (!newData) {
         return;

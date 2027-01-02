@@ -5,6 +5,7 @@
 #include "uiimagedraw.hh"
 #include "uitriangledraw.hh"
 
+#include <psyqo/hardware/gpu.hh>
 #include <psyqo/primitives/rectangles.hh>
 #include <psyqo/primitives/misc.hh>
 #include <psyqo/primitives/triangles.hh>
@@ -80,7 +81,7 @@ void LoadingScreen::uploadTextures(psyqo::GPU& gpu) {
     auto* header = reinterpret_cast<const LoaderPackHeader*>(m_data);
 
     // Atlas and CLUT entries start right after the header
-    const uint8_t* ptr = m_data + sizeof(LoaderPackHeader) + (header->version >= 3 ? sizeof(uint32_t) : 0);
+    const uint8_t* ptr = m_data + sizeof(LoaderPackHeader) + (header->version - 2) * sizeof(uint32_t);
 
     for (int ai = 0; ai < header->atlasCount; ai++) {
         auto* atlas = reinterpret_cast<const LoaderPackAtlas*>(ptr);
@@ -113,6 +114,7 @@ void LoadingScreen::uploadTextures(psyqo::GPU& gpu) {
 void LoadingScreen::applyLanguage(int language) {
     if (reinterpret_cast<const LoaderPackHeader*>(m_data)->version < 3) return;
     const uint32_t offset = *reinterpret_cast<const uint32_t*>(m_data + sizeof(LoaderPackHeader));
+    if (!offset) return;
     const auto* languages = reinterpret_cast<const LoaderPackLanguages*>(m_data + offset);
     if (language < 2 || language > languages->languageCount) return;
     const auto* text = reinterpret_cast<const uint32_t*>(languages + 1);
@@ -272,10 +274,12 @@ void LoadingScreen::drawCustomText(psyqo::GPU& gpu, int handle,
 // Render ALL elements to ONE framebuffer at the given VRAM Y offset.
 // Uses DrawingOffset so all draw functions use logical coordinates.
 // ----------------------------------------------------------------
-void LoadingScreen::renderToBuffer(psyqo::GPU& gpu, int16_t yOffset) {
+void LoadingScreen::renderToBuffer(psyqo::GPU& gpu, int16_t yOffset, int16_t areaX, int16_t areaY, int16_t areaW,
+                                   int16_t areaH) {
     // Configure GPU drawing area for this framebuffer
-    gpu.sendPrimitive(psyqo::Prim::DrawingAreaStart(psyqo::Vertex{{.x = 0, .y = yOffset}}));
-    gpu.sendPrimitive(psyqo::Prim::DrawingAreaEnd(psyqo::Vertex{{.x = m_resW, .y = (int16_t)(yOffset + m_resH)}}));
+    gpu.sendPrimitive(psyqo::Prim::DrawingAreaStart(psyqo::Vertex{{.x = areaX, .y = (int16_t)(yOffset + areaY)}}));
+    gpu.sendPrimitive(psyqo::Prim::DrawingAreaEnd(
+        psyqo::Vertex{{.x = (int16_t)(areaX + areaW), .y = (int16_t)(yOffset + areaY + areaH)}}));
     gpu.sendPrimitive(psyqo::Prim::DrawingOffset(psyqo::Vertex{{.x = 0, .y = yOffset}}));
 
     // Clear this buffer to black (Rectangle is shifted by DrawingOffset)
@@ -340,10 +344,123 @@ void LoadingScreen::renderToBuffer(psyqo::GPU& gpu, int16_t yOffset) {
 }
 
 // ----------------------------------------------------------------
+// Images that move
+// ----------------------------------------------------------------
+// The data port by hand: a transfer by DMA pumps callbacks while it waits.
+static void startTransfer(psyqo::GPU& gpu, uint32_t command, int16_t x, int16_t y, int16_t w, int16_t h) {
+    gpu.waitReady();
+    psyqo::GPU::sendRaw(command);
+    psyqo::GPU::sendRaw(uint32_t(y) << 16 | uint32_t(x));
+    psyqo::GPU::sendRaw(uint32_t(h) << 16 | uint32_t(w));
+}
+
+void LoadingScreen::keepFrames(psyqo::GPU& gpu) {
+    if (reinterpret_cast<const LoaderPackHeader*>(m_data)->version < 4) return;
+    const uint32_t offset = reinterpret_cast<const uint32_t*>(m_data + sizeof(LoaderPackHeader))[1];
+    if (!offset) return;
+    const uint32_t count = *reinterpret_cast<const uint32_t*>(m_data + offset);
+    const auto* records = reinterpret_cast<const LoaderPackAnim*>(m_data + offset + sizeof(uint32_t));
+    const LoaderPackAnim* sources[kMaxAnims];
+    uint32_t words = 0;
+    for (uint32_t i = 0; i < count && m_animCount < kMaxAnims; i++) {
+        const LoaderPackAnim& r = records[i];
+        const int handle = m_ui.getCanvasElementHandle(0, r.element);
+        if (!m_ui.getImageData(handle) || !m_ui.isElementVisible(handle) || r.frameCount < 2) continue;
+        Anim& a = m_anims[m_animCount];
+        int16_t x, y, w, h;
+        m_ui.getPosition(handle, x, y);
+        m_ui.getSize(handle, w, h);
+        a.x = x < 0 ? 0 : x;
+        a.y = y < 0 ? 0 : y;
+        a.w = int16_t((x + w > m_resW ? m_resW : x + w) - a.x);
+        a.h = int16_t((y + h > m_resH ? m_resH : y + h) - a.y);
+        if (a.w <= 0 || a.h <= 0) continue;
+        a.frameCount = r.frameCount;
+        a.frameDuration = r.frameDuration ? r.frameDuration : 1;
+        a.loop = r.loop != 0;
+        a.frame = a.timer = 0;
+        sources[m_animCount++] = &r;
+        words += a.words() * a.frameCount;
+    }
+    if (words) m_frames = new uint32_t[words];
+    if (!m_frames) {
+        m_animCount = 0;
+        return;
+    }
+    uint32_t* out = m_frames;
+    for (int i = 0; i < m_animCount; i++) {
+        Anim& a = m_anims[i];
+        const int handle = m_ui.getCanvasElementHandle(0, sources[i]->element);
+        a.frames = out;
+        // From the last to the first, which the screen then starts with.
+        for (int f = a.frameCount - 1; f >= 0; f--) {
+            m_ui.setFrame(handle, sources[i]->firstFrame + f);
+            renderToBuffer(gpu, kBuffer1Y, a.x, a.y, a.w, a.h);
+            startTransfer(gpu, 0xc0000000, a.x, int16_t(kBuffer1Y + a.y), a.w, a.h);
+            while (!(psyqo::Hardware::GPU::Ctrl & uint32_t(0x08000000))) {
+            }
+            uint32_t* const pixels = out + a.words() * f;
+            for (uint32_t n = 0; n < a.words(); n++) pixels[n] = psyqo::Hardware::GPU::Data;
+        }
+        out += a.words() * a.frameCount;
+    }
+    m_lastVsync = gpu.getLiveFrameCount();
+}
+
+void LoadingScreen::move(psyqo::GPU& gpu) {
+    if (!m_frames) return;
+    const uint32_t now = gpu.getLiveFrameCount();
+    const uint32_t vsyncs = now - m_lastVsync;
+    m_lastVsync = now;
+    for (int i = 0; i < m_animCount; i++) {
+        Anim& a = m_anims[i];
+        const uint8_t before = a.frame;
+        for (uint32_t v = 0; v < vsyncs; v++) {
+            if (++a.timer < a.frameDuration) continue;
+            a.timer = 0;
+            if (a.frame + 1 < a.frameCount) a.frame++;
+            else if (a.loop) a.frame = 0;
+        }
+        if (a.frame == before) continue;
+        const uint32_t* const pixels = a.frames + a.words() * a.frame;
+        for (const int16_t yOffset : {int16_t(0), kBuffer1Y}) {
+            startTransfer(gpu, 0xa0000000, a.x, int16_t(yOffset + a.y), a.w, a.h);
+            for (uint32_t n = 0; n < a.words(); n++) psyqo::GPU::sendRaw(pixels[n]);
+        }
+    }
+}
+
+void LoadingScreen::makeRoom(uint32_t bytes) {
+    if (!m_frames) return;
+    uint8_t* const room = new uint8_t[bytes];
+    if (!room) stopMoving();
+    delete[] room;
+}
+
+void LoadingScreen::stopMoving() {
+    delete[] m_frames;
+    m_frames = nullptr;
+    m_animCount = 0;
+}
+
+LoadingScreen::Moving::Moving(LoadingScreen& screen, psyqo::GPU& gpu) : m_gpu(gpu) {
+    if (!screen.m_frames) return;
+    LoadingScreen* const moved = &screen;
+    psyqo::GPU* const on = &gpu;
+    m_timer = gpu.armPeriodicTimer(8000, [moved, on](uint32_t) { moved->move(*on); });
+}
+
+LoadingScreen::Moving::~Moving() {
+    if (m_timer) m_gpu.cancelTimer(m_timer);
+}
+
+// ----------------------------------------------------------------
 // Render to both framebuffers, then FREE all loaded data
 // ----------------------------------------------------------------
 void LoadingScreen::renderInitialAndFree(psyqo::GPU& gpu) {
     if (!m_data) return;
+
+    keepFrames(gpu);
 
     // Render to framebuffer 0 (Y = 0)
     renderToBuffer(gpu, 0);
