@@ -161,6 +161,15 @@ void LoadingScreen::drawRect(psyqo::GPU& gpu, int16_t x, int16_t y,
     gpu.sendPrimitive(rect);
 }
 
+static void sendSprite(psyqo::GPU& gpu, psyqo::Prim::Sprite& sprite, uint8_t bitDepth) {
+    if (texrect::needsCut(sprite.texInfo.u, sprite.size.x, bitDepth)) {
+        psyqo::Prim::Sprite rest;
+        texrect::cut(sprite, rest);
+        gpu.sendPrimitive(rest);
+    }
+    gpu.sendPrimitive(sprite);
+}
+
 // ----------------------------------------------------------------
 // Draw a textured image (a sprite at 1:1, else two triangles; sendPrimitive).
 // The triangles carry their own TPage; the sprite needs a TPage sent first.
@@ -180,7 +189,7 @@ void LoadingScreen::drawImage(psyqo::GPU& gpu, int handle,
         gpu.sendPrimitive(tp);
         psyqo::Prim::Sprite spr;
         image.setSprite(spr);
-        gpu.sendPrimitive(spr);
+        sendSprite(gpu, spr, img->bitDepth);
         return;
     }
     for (int i = 0; i < 2; i++) {
@@ -264,7 +273,7 @@ void LoadingScreen::drawCustomText(psyqo::GPU& gpu, int handle,
         texInfo.v = v;
         texInfo.clut = clutIdx;
         sprite.texInfo = texInfo;
-        gpu.sendPrimitive(sprite);
+        sendSprite(gpu, sprite, 0);
 
         cursorX += advance;
     }

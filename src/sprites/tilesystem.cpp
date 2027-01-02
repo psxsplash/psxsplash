@@ -3,6 +3,7 @@
 #include <psyqo/kernel.hh>
 
 #include "../core/screenmode.hh"
+#include "../render/texrect.hh"
 #include "spritesystem.hh"
 
 namespace psxsplash {
@@ -163,6 +164,11 @@ void TileSystem::renderOT(Renderer::OT& ot,
             texInfo.clut = clutIdx;
             frag.primitive.texInfo = texInfo;
             ot.insert(frag, depth);
+            if (texrect::needsCut(u, m_tileW, m_sheet.bitDepth)) {
+                auto& rest = balloc.allocateFragment<psyqo::Prim::Sprite>();
+                texrect::cut(frag.primitive, rest.primitive);
+                ot.insert(rest, depth);
+            }
             emitted++;
         }
     }

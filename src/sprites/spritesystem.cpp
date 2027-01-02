@@ -4,6 +4,7 @@
 
 #include "../core/gameobject.hh"
 #include "../core/streq.hh"
+#include "../render/texrect.hh"
 
 namespace psxsplash {
 
@@ -393,13 +394,16 @@ void SpriteSystem::renderSprite(SpriteInstance& s, int depth,
         texInfo.clut = clutIdx;
         frag.primitive.texInfo = texInfo;
         ot.insert(frag, depth);
+        if (texrect::needsCut(u, w, sheet.bitDepth)) {
+            auto& rest = balloc.allocateFragment<psyqo::Prim::Sprite>();
+            texrect::cut(frag.primitive, rest.primitive);
+            ot.insert(rest, depth);
+        }
         return;
     }
 
-    const uint8_t uL = s.flipX ? (uint8_t)(u + sheet.cellW - 1) : u;
-    const uint8_t uR = s.flipX ? u : (uint8_t)(u + sheet.cellW - 1);
-    const uint8_t vT = s.flipY ? (uint8_t)(v + sheet.cellH - 1) : v;
-    const uint8_t vB = s.flipY ? v : (uint8_t)(v + sheet.cellH - 1);
+    const auto [uL, uR] = texrect::ends(u, sheet.cellW, w, s.flipX);
+    const auto [vT, vB] = texrect::ends(v, sheet.cellH, h, s.flipY);
 
     auto& q = balloc.allocateFragment<psyqo::Prim::TexturedQuad>();
     q.primitive.setColor(s.color);

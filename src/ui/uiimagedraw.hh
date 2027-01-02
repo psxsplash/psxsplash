@@ -6,6 +6,7 @@
 #include <psyqo/primitives/sprites.hh>
 #include <psyqo/primitives/triangles.hh>
 
+#include "../render/texrect.hh"
 #include "uisystem.hh"
 
 // The GPU primitives of an Image canvas element, shared by the ordering table
@@ -45,6 +46,8 @@ struct Placed {
     int texelsWide() const { return img.u1 - img.u0 + 1; }
     int texelsHigh() const { return img.v1 - img.v0 + 1; }
     bool drawnAsSprite() const { return w == texelsWide() && h == texelsHigh(); }
+    /// The sprite has to be cut in two (texrect::cut).
+    bool needsCut() const { return texrect::needsCut(img.u0, w, img.bitDepth); }
 
     void setSprite(psyqo::Prim::Sprite& spr) const {
         spr.position = {.x = x, .y = y};
@@ -63,13 +66,8 @@ struct Placed {
     /// bottom-right, bottom-left.
     void setTriangle(int which, const psyqo::PrimPieces::TPageAttr& tpage,
                      psyqo::Prim::GouraudTexturedTriangle& tri) const {
-        // Scaled: the GPU rounds the interpolated UV to nearest. Ending one past
-        // the last texel shows every texel below 2x, but from 2x up the last
-        // pixel rounds onto the atlas neighbour, so there keep the inclusive end
-        // (every texel still shows, one a pixel wider, the last a pixel narrower).
-        // A UV is a byte: at u1/v1 == 255 stay inclusive, losing that last texel.
-        const uint8_t uR = (w < 2 * texelsWide() && img.u1 < 255) ? img.u1 + 1 : img.u1;
-        const uint8_t vB = (h < 2 * texelsHigh() && img.v1 < 255) ? img.v1 + 1 : img.v1;
+        const uint8_t uR = texrect::ends(img.u0, texelsWide(), w, false).to;
+        const uint8_t vB = texrect::ends(img.v0, texelsHigh(), h, false).to;
         if (which == 0) {
             tri.pointA.x = x;     tri.pointA.y = y;
             tri.pointB.x = x + w; tri.pointB.y = y;

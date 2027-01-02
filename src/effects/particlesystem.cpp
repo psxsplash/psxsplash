@@ -8,6 +8,7 @@
 
 #include "../core/gameobject.hh"
 #include "../core/screenmode.hh"
+#include "../render/texrect.hh"
 #include "../sprites/spritemath.hh"
 #include "../sprites/spritesystem.hh"
 #include "../core/streq.hh"
@@ -218,7 +219,8 @@ void ParticleSystem::renderOT(const psyqo::Matrix33& rotation, const psyqo::Vec3
                                                                  anim->loop, p.age)
                                        : r.cell;
             spritemath::frameToUV(*sheet, frame, u, vv);
-            const uint8_t uR = (uint8_t)(u + sheet->cellW - 1), vB = (uint8_t)(vv + sheet->cellH - 1);
+            const uint8_t uR = texrect::ends(u, sheet->cellW, w, false).to;
+            const uint8_t vB = texrect::ends(vv, sheet->cellH, h, false).to;
             const psyqo::Color col = {.r = particlemath::colorAt(r.startColor[0], r.endColor[0], p.age, r.lifetime),
                                       .g = particlemath::colorAt(r.startColor[1], r.endColor[1], p.age, r.lifetime),
                                       .b = particlemath::colorAt(r.startColor[2], r.endColor[2], p.age, r.lifetime)};
