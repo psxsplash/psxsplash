@@ -14,6 +14,8 @@
 //   18  u16      newest splashpack version this engine reads
 //   20  u32      OT_SIZE       ordering table entries
 //   24  u32      BUMP_SIZE     bump allocator bytes
+//   28  u32      bytes below the heap's start that go to the heap once the
+//                boot logo has played, 0 in a build without it
 // The rest of the 96 bytes is zero.
 //
 // Feature bits: 0..16 are the PSXSPLASH_FEATURE_* subsystems in the order of
@@ -76,18 +78,25 @@ struct [[gnu::packed]] EngineTag {
     uint16_t splashpackNewest;
     uint32_t otSize;
     uint32_t bumpSize;
+    const char* givenBack;  // the address of a linker symbol, which is the number
 };
-static_assert(sizeof(EngineTag) == 28, "EngineTag layout");
+static_assert(sizeof(EngineTag) == 32, "EngineTag layout");
 static_assert(sizeof(EngineTag) <= 96, "the PS-X EXE header holds a 96-byte tag");
 
 }  // namespace
 
 extern "C" {
+extern const char __boot_logo_size;  // bootlogo.ld
 // Nothing references it; `used` keeps it through compilation and the linker
 // script KEEPs the section.
 [[gnu::section(".psexe.tag"), gnu::used]] const EngineTag g_psxsplashTag = {
     {'P', 'S', 'X', 'S', 'P', 'L', 'S', 'H'}, 1, 2, 0, kFeatures,
     psxsplash::kSplashpackOldestVersion, psxsplash::kSplashpackNewestVersion,
     OT_SIZE, BUMP_SIZE,
+#if PSXSPLASH_FEATURE_BOOTLOGO
+    &__boot_logo_size,
+#else
+    nullptr,
+#endif
 };
 }

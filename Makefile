@@ -182,6 +182,12 @@ LDFLAGS := $(subst luaI_realloc=libc_realloc,luaI_realloc=lua_oom_realloc,$(LDFL
 # Keep it the same in xmake.lua and in SplashEdit's kEngineStackReserve.
 LDFLAGS += -Wl,--defsym=__stack_reserve=0x8000
 
+# The boot logo is one piece of the image, given to the heap after it played.
+ifneq ($(filter bootlogo,$(FEATURES)),)
+LDFLAGS += -Wl,-T,src/ui/bootlogo.ld
+$(BINDIR)$(TARGET).elf: src/ui/bootlogo.ld
+endif
+
 # NOPARSER=1  → Use precompiled bytecode, strip Lua parser from runtime (~25KB savings)
 ifeq ($(NOPARSER),1)
 LIBRARIES := $(subst liblua.a,liblua-noparser.a,$(LIBRARIES))

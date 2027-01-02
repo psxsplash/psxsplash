@@ -175,6 +175,10 @@ for _, variant in ipairs(variants) do
 
         -- The top of RAM the heap leaves to the stack; see the Makefile.
         add_ldflags("-Wl,--defsym=__stack_reserve=0x8000", {force = true})
+        if features.bootlogo then
+            -- One piece of the image, given to the heap after the logo played.
+            add_ldflags("-Wl,-T," .. path.join(os.scriptdir(), "src/ui/bootlogo.ld"), {force = true})
+        end
     end)
 
     target(name .. ".ps-exe", function()
