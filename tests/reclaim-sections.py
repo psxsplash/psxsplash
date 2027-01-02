@@ -18,7 +18,7 @@ LOAD = 'psxsplash::SceneManager::loadScene('
 INIT = 'psxsplash::SceneManager::InitializeScene('
 RENDER = ('psxsplash::Renderer::Render(', 'psxsplash::Renderer::RenderWithBVH(', 'psxsplash::Renderer::RenderWithRooms(')
 GUARDED = {
-    '.unused_net': (REGISTER, CLEAR, TICK, 'psxsplash::Controls::ShieldPadPollBegin(', 'psxsplash::Controls::ShieldPadPollEnd('),
+    '.unused_net': (REGISTER, CLEAR, TICK, LOAD, 'psxsplash::Controls::ShieldPadPollBegin(', 'psxsplash::Controls::ShieldPadPollEnd('),
     '.unused_movie': (REGISTER, CLEAR, TICK, LOAD, 'MainScene::frame('),
     '.unused_agents': (REGISTER, TICK, INIT),
     # prepare() runs at boot, before any pack is there.

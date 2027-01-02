@@ -96,6 +96,12 @@ class NetworkManager final : public net::NetLinkHandler {
     // End of GameTick: at the net-tick cadence, capture owned state and send.
     void postTick(SceneManager& sm, int32_t dt12);
 
+    /// Call every few seconds while a scene loads. A server drops a console that
+    /// says nothing for long, and a large scene over a serial cable takes longer.
+    void whileLoading() {
+        if (m_state == State::Connected) m_link.keepAlive();
+    }
+
     // Which local actor is THIS console's player avatar (sent to peers). Default
     // actor 0 (the player).
     void setLocalAvatarActor(uint16_t actorId) { m_localAvatarActor = actorId; }

@@ -54,6 +54,10 @@ class NetLink {
     // and drive reliable retransmits. Call once per frame.
     void poll(int32_t dt12);
 
+    /// While the game doesn't run, as during a scene load: tells the peer this
+    /// console is still there. What the peer sends waits for the next poll().
+    void keepAlive();
+
     // Unreliable send (snapshots, ping, handshake). Returns false if the frame
     // could not be queued (payload too large or transport buffer full).
     // `flags` populates PacketHeader.flags (e.g. c_flagRebind on a Hello).

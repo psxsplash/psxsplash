@@ -1150,6 +1150,24 @@ TEST(a_handshake_completes_across_a_slow_lossy_link) {
     CHECK_EQ(host.handler.lastHello.sceneHash, 0xABCD1234u);
 }
 
+// A scene load runs no frames. keepAlive() stands in for poll() there: the peer
+// hears a Ping each time, and what it sent meanwhile is still to be read after.
+TEST(keep_alive_pings_and_leaves_what_arrived_unread) {
+    LinkPair p;
+    const uint32_t before = p.b2a.size();
+    for (uint32_t i = 1; i <= 3; i++) {  // a frame: sync byte, header, payload, CRC
+        p.client.keepAlive();
+        CHECK_EQ(p.b2a.size(), before + i * (sizeof(PacketHeader) + sizeof(PingPayload) + 3));
+    }
+    const uint8_t data[] = {1, 2, 3};
+    p.host.sendReliable(PacketType::AppData, data, sizeof(data));
+    p.host.poll(4096);
+    p.client.keepAlive();
+    CHECK_EQ(p.clientH.appDataCount, 0);
+    p.pump();
+    CHECK_EQ(p.clientH.appDataCount, 1);
+}
+
 int main() {
     printf("netlink host tests\n\n");
     return psxsplash::test::runAll();

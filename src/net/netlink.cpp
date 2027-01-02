@@ -72,6 +72,12 @@ void NetLink::poll(int32_t dt12) {
     pumpLatest();
 }
 
+void NetLink::keepAlive() {
+    m_pingDueDt = m_nowDt;
+    servicePing();
+    m_transport->poll();
+}
+
 // --- measurement ----------------------------------------------------------
 
 void NetLink::advanceClock(int32_t dt12) {

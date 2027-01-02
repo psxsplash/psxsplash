@@ -202,10 +202,23 @@ void psxsplash::SceneManager::loadScene(psyqo::GPU& gpu, int sceneIndex, bool is
     if (loading.isActive()) loading.updateProgress(gpu, 10);
 
     // Reads a file of the scene, and the loading screen's images move meanwhile.
-    const auto read = [&](const char* name, int& size, const FileLoader::LoadProgressInfo* progress = nullptr) {
+    // `from` and `to`: where the loading bar is before and after it, if the file moves the bar.
+    struct Ctx { LoadingScreen* ls; psyqo::GPU* gpu; bool bar; };
+    const auto read = [&](const char* name, int& size, uint8_t from = 0, uint8_t to = 0) {
         loading.makeRoom(FileLoaderArchive::Get().loadSize(name));
         LoadingScreen::Moving moving(loading, gpu);
-        return FileLoader::Get().LoadFileSyncWithProgress(name, size, progress);
+        Ctx ctx{&loading, &gpu, to != 0 && loading.isActive()};
+        const FileLoader::LoadProgressInfo progress{
+            [](uint8_t pct, void* ud) {
+                auto* c = static_cast<Ctx*>(ud);
+                if (c->bar) c->ls->updateProgress(*c->gpu, pct);
+#if PSXSPLASH_FEATURE_NET
+                if (features::used(Feature::Net)) NetworkManager::Get().whileLoading();
+#endif
+            },
+            &ctx, from, to
+        };
+        return FileLoader::Get().LoadFileSyncWithProgress(name, size, &progress);
     };
 
     {
@@ -267,23 +280,7 @@ void psxsplash::SceneManager::loadScene(psyqo::GPU& gpu, int sceneIndex, bool is
     FileLoader::BuildSceneFilename(sceneIndex, filename, sizeof(filename));
 
     int fileSize = 0;
-    uint8_t* newData = nullptr;
-
-    if (loading.isActive()) {
-        struct Ctx { LoadingScreen* ls; psyqo::GPU* gpu; };
-        Ctx ctx{ &loading, &gpu };
-        FileLoader::LoadProgressInfo progress{
-            [](uint8_t pct, void* ud) {
-                auto* c = static_cast<Ctx*>(ud);
-                c->ls->updateProgress(*c->gpu, pct);
-            },
-            &ctx, 25, 35
-        };
-        newData = read(filename, fileSize, &progress);
-    }
-    else {
-        newData = FileLoader::Get().LoadFileSync(filename, fileSize);
-    }
+    uint8_t* newData = read(filename, fileSize, 25, 35);
 
     loading.stopMoving();
 
