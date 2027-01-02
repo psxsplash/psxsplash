@@ -402,26 +402,31 @@ void SpriteSystem::renderSprite(SpriteInstance& s, int depth,
         return;
     }
 
-    const auto [uL, uR] = texrect::ends(u, sheet.cellW, w, s.flipX);
-    const auto [vT, vB] = texrect::ends(v, sheet.cellH, h, s.flipY);
-
-    auto& q = balloc.allocateFragment<psyqo::Prim::TexturedQuad>();
-    q.primitive.setColor(s.color);
-    q.primitive.pointA = {{.x = x, .y = y}};
-    q.primitive.pointB = {{.x = (int16_t)(x + w), .y = y}};
-    q.primitive.pointC = {{.x = x, .y = (int16_t)(y + h)}};
-    q.primitive.pointD = {{.x = (int16_t)(x + w), .y = (int16_t)(y + h)}};
-    q.primitive.uvA.u = uL;
-    q.primitive.uvA.v = vT;
-    q.primitive.uvB.u = uR;
-    q.primitive.uvB.v = vT;
-    q.primitive.uvC.u = uL;
-    q.primitive.uvC.v = vB;
-    q.primitive.uvD.u = uR;
-    q.primitive.uvD.v = vB;
-    q.primitive.clutIndex = clutIdx;
-    q.primitive.tpage = makeTPage(sheet);
-    ot.insert(q, depth);
+    const texrect::Parts across = texrect::parts(u, sheet.cellW, w, s.flipX);
+    const texrect::Parts down = texrect::parts(v, sheet.cellH, h, s.flipY);
+    for (int row = 0; row < down.count; row++) {
+        for (int col = 0; col < across.count; col++) {
+            const texrect::Part &px = across.part[col], &py = down.part[row];
+            const int16_t x0 = x + px.at, x1 = x0 + px.size, y0 = y + py.at, y1 = y0 + py.size;
+            auto& q = balloc.allocateFragment<psyqo::Prim::TexturedQuad>();
+            q.primitive.setColor(s.color);
+            q.primitive.pointA = {{.x = x0, .y = y0}};
+            q.primitive.pointB = {{.x = x1, .y = y0}};
+            q.primitive.pointC = {{.x = x0, .y = y1}};
+            q.primitive.pointD = {{.x = x1, .y = y1}};
+            q.primitive.uvA.u = px.ends.from;
+            q.primitive.uvA.v = py.ends.from;
+            q.primitive.uvB.u = px.ends.to;
+            q.primitive.uvB.v = py.ends.from;
+            q.primitive.uvC.u = px.ends.from;
+            q.primitive.uvC.v = py.ends.to;
+            q.primitive.uvD.u = px.ends.to;
+            q.primitive.uvD.v = py.ends.to;
+            q.primitive.clutIndex = clutIdx;
+            q.primitive.tpage = makeTPage(sheet);
+            ot.insert(q, depth);
+        }
+    }
 }
 
 void SpriteSystem::renderOT(Renderer::OT& ot,

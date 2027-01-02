@@ -47,5 +47,22 @@ constexpr Ends ends(int first, int count, int drawn, bool flip) {
     return {uint8_t(first), uint8_t(past && last < 255 ? last + 1 : last)};
 }
 
+/// The same for a polygon that can be drawn in two parts along this axis: at its
+/// own size it then shows every texel wherever it is in the texture page.
+struct Part {
+    int16_t at, size;  // pixels
+    Ends ends;
+};
+struct Parts {
+    Part part[2];
+    int count;
+};
+constexpr Parts parts(int first, int count, int drawn, bool flip) {
+    const bool room = flip ? first > 0 : first + count < 256;
+    if (room || drawn != count || count < 2) return {{{0, int16_t(drawn), ends(first, count, drawn, flip)}, {}}, 1};
+    const uint8_t a = uint8_t(flip ? first + count - 1 : first), b = uint8_t(flip ? first : first + count - 1);
+    return {{{0, int16_t(count - 1), {a, b}}, {int16_t(count - 1), 1, {b, b}}}, 2};
+}
+
 }  // namespace texrect
 }  // namespace psxsplash

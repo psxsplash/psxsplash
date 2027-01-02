@@ -176,6 +176,9 @@ jobs:
       - name: Boot, loading screen animation
         run: |
           BOOT_DISC=1 BOOT_DOFILE=tests/boot/loadinganim_look.lua tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 120 tests/boot/fixture-loadinganim 'BOOT OK: loading animation'
+      - name: Boot, cells of a sheet from an odd texel
+        run: |
+          BOOT_DOFILE=tests/boot/oddtexels_look.lua tests/boot/boot.sh "$RUNNER_TEMP/redux/squashfs-root/AppRun" third_party/nugget/openbios/openbios.bin psxsplash.ps-exe "$RUNNER_TEMP/authoring/authoring" 120 tests/boot/fixture-oddtexels 'BOOT OK: odd texels'
       # Movies get an engine-CI fixture once Redux's authoring tool encodes movies itself.
 
   boot-archive:

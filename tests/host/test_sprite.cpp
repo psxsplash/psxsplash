@@ -277,6 +277,24 @@ TEST(texrect_ends_show_every_texel) {
             const int t = shown(texrect::ends(40, 16, 64, flip), i, 64);
             CHECK(t >= 40 && t < 56);
         }
+    // In parts: every place in the page, the edges included.
+    int wrong = 0, twice = 0;
+    for (int flip = 0; flip < 2; flip++)
+        for (int count = 1; count <= 32; count++)
+            for (int first = 0; first + count <= 256; first++) {
+                const texrect::Parts p = texrect::parts(first, count, count, flip);
+                int at = 0;
+                for (int k = 0; k < p.count; k++) {
+                    if (p.part[k].at != at) wrong++;
+                    for (int i = 0; i < p.part[k].size; i++, at++)
+                        if (shown(p.part[k].ends, i, p.part[k].size) != (flip ? first + count - 1 - at : first + at)) wrong++;
+                }
+                if (at != count) wrong++;
+                twice += p.count == 2;
+            }
+    CHECK_EQ(wrong, 0);
+    CHECK_EQ(twice, 62);
+    CHECK_EQ(texrect::parts(0, 16, 32, true).count, 1);
     // No room for one past the end.
     CHECK_EQ(texrect::ends(240, 16, 16, false).to, 255);
     CHECK_EQ(texrect::ends(0, 16, 16, true).to, 0);
